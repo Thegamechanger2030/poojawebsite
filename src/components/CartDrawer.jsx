@@ -1,0 +1,680 @@
+import React, { useRef, useState } from 'react';
+import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole } from 'lucide-react';
+import confetti from 'canvas-confetti';
+
+function getTodayInIndia() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: 'Asia/Kolkata'
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+const INITIAL_BOOKING_DATE = getTodayInIndia();
+
+const normalizeIndianPhone = (phone) => {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return digits;
+};
+
+const validateEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
+
+function InlineError({ field, errors }) {
+  if (!errors[field]) return null;
+  return (
+    <p className="mt-1 flex items-start gap-1 text-[10px] font-semibold text-rose-700" role="alert">
+      <AlertCircle className="mt-px h-3 w-3 shrink-0" />
+      <span>{errors[field]}</span>
+    </p>
+  );
+}
+
+function createOrderId() {
+  const randomPart = Math.floor(100000 + Math.random() * 900000);
+  return `MRP-${randomPart}`;
+}
+
+function getOrderDate() {
+  return new Date().toLocaleDateString();
+}
+
+export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, onClearCart, onCreateBooking }) {
+  const [checkoutStep, setCheckoutStep] = useState('cart'); // 'cart' | 'details' | 'success'
+  const [submissionError, setSubmissionError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [touched, setTouched] = useState({});
+  const submissionLock = useRef(false);
+
+  const [bookingDetails, setBookingDetails] = useState({
+    name: '',
+    phone: '',
+    email: '',
+    date: INITIAL_BOOKING_DATE,
+    timeSlot: '08:00 AM - 10:30 AM',
+    city: '',
+    address: '',
+    house: '',
+    locality: '',
+    state: 'Uttar Pradesh',
+    pincode: '',
+    pujaMode: 'in-person',
+    language: 'Hindi (हिंदी)',
+    paymentMode: 'upi'
+  });
+
+  const [confirmedOrder, setConfirmedOrder] = useState(null);
+
+  const totalPrice = cartItems.reduce((acc, item) => acc + (item.price * (item.quantity || 1)), 0);
+  const hasPujaBooking = cartItems.some(item => item.type === 'puja');
+
+  const updatePujaMode = (pujaMode) => {
+    setBookingDetails({
+      ...bookingDetails,
+      pujaMode,
+      paymentMode: pujaMode === 'online' ? 'upi' : bookingDetails.paymentMode
+    });
+    setErrors(current => ({ ...current, address: '', house: '', locality: '', city: '', pincode: '' }));
+  };
+
+  const validateBooking = (details) => {
+    const nextErrors = {};
+    const name = details.name.trim();
+    const phone = normalizeIndianPhone(details.phone);
+    const email = details.email.trim();
+
+    if (name.length < 2) nextErrors.name = 'Please enter your full name.';
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      nextErrors.phone = 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9.';
+    }
+    if (!validateEmail(email)) nextErrors.email = 'Enter a valid email address.';
+    if (!details.date) nextErrors.date = 'Please select a booking or delivery date.';
+    if (details.date && details.date < getTodayInIndia()) {
+      nextErrors.date = 'Past dates are not allowed. Please select today or a future date.';
+    }
+    if (!details.timeSlot) nextErrors.timeSlot = 'Please select a time slot.';
+
+    if (details.pujaMode === 'in-person') {
+      if (details.house.trim().length < 3) nextErrors.house = 'Enter house/flat number or building name.';
+      if (details.address.trim().length < 8) nextErrors.address = 'Enter street, colony or landmark (minimum 8 characters).';
+      if (details.locality.trim().length < 2) nextErrors.locality = 'Enter a valid locality or area.';
+      if (details.city.trim().length < 2) nextErrors.city = 'Enter a valid city.';
+      if (!/^[1-9][0-9]{5}$/.test(details.pincode.trim())) {
+        nextErrors.pincode = 'Enter a valid 6-digit Indian PIN code.';
+      }
+    } else if (details.city.trim().length < 2) {
+      nextErrors.city = 'Enter your city and country or location.';
+    }
+
+    if (!details.language) nextErrors.language = 'Please select a pandit language.';
+    if (!details.paymentMode) nextErrors.paymentMode = 'Please select a payment method.';
+    return nextErrors;
+  };
+
+  const updateField = (field, value) => {
+    setBookingDetails(current => ({ ...current, [field]: value }));
+    setTouched(current => ({ ...current, [field]: true }));
+    setErrors(current => {
+      if (!current[field]) return current;
+      return { ...current, [field]: '' };
+    });
+  };
+
+  const touchField = (field) => {
+    setTouched(current => ({ ...current, [field]: true }));
+    const validation = validateBooking(bookingDetails);
+    setErrors(current => ({ ...current, [field]: validation[field] || '' }));
+  };
+
+  const fieldClass = (field) => (
+    `w-full bg-white rounded-xl px-3 py-2.5 text-xs text-stone-900 outline-none transition ${
+      (touched[field] || errors[field])
+        ? (errors[field] ? 'border border-rose-500 ring-2 ring-rose-100' : 'border border-emerald-400')
+        : 'border border-amber-300 focus:border-amber-600 focus:ring-2 focus:ring-amber-100'
+    }`
+  );
+
+
+  const handlePlaceOrder = async (e) => {
+    e.preventDefault();
+    if (submissionLock.current) return;
+
+    setSubmissionError('');
+    const nextErrors = validateBooking(bookingDetails);
+    setErrors(nextErrors);
+    setTouched(Object.keys(bookingDetails).reduce((acc, key) => ({ ...acc, [key]: true }), {}));
+    if (Object.keys(nextErrors).length > 0) {
+      document.querySelector('[role="alert"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+
+    submissionLock.current = true;
+    setIsSubmitting(true);
+    const fullAddress = bookingDetails.pujaMode === 'in-person'
+      ? [
+          bookingDetails.house,
+          bookingDetails.address,
+          bookingDetails.locality,
+          bookingDetails.city,
+          bookingDetails.state,
+          `PIN ${bookingDetails.pincode}`
+        ].filter(Boolean).join(', ')
+      : bookingDetails.city;
+    const normalizedDetails = {
+      ...bookingDetails,
+      name: bookingDetails.name.trim(),
+      phone: normalizeIndianPhone(bookingDetails.phone),
+      email: bookingDetails.email.trim(),
+      address: fullAddress
+    };
+    const orderData = {
+      orderId: createOrderId(),
+      items: cartItems,
+      total: totalPrice,
+      customer: {
+        ...normalizedDetails,
+        pujaSelections: cartItems
+          .filter(item => item.type === 'puja')
+          .map(item => ({
+            id: item.id,
+            name: item.name,
+            packageName: item.packageName,
+            price: item.price
+          }))
+      },
+      date: getOrderDate()
+    };
+    try {
+      await onCreateBooking(orderData);
+    } catch (error) {
+      setSubmissionError(error.message);
+      setIsSubmitting(false);
+      submissionLock.current = false;
+      return;
+    }
+    setConfirmedOrder(orderData);
+    setCheckoutStep('success');
+    setIsSubmitting(false);
+    confetti({ particleCount: 80, spread: 80, origin: { y: 0.5 } });
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex justify-end">
+      <div className="bg-amber-50 w-full max-w-lg h-full shadow-2xl flex flex-col justify-between border-l-2 border-amber-400 animate-fade-in text-stone-900">
+        
+        {/* Drawer Header */}
+        <div className="bg-rose-950 text-white p-5 flex items-center justify-between border-b border-amber-500/30">
+          <div className="flex items-center gap-2">
+            <span className="text-amber-400 text-xl">🪷</span>
+            <h3 className="text-lg font-bold font-serif text-amber-300">
+              {checkoutStep === 'cart' && 'Your Shopping & Booking Cart'}
+              {checkoutStep === 'details' && 'Slot & Address Checkout'}
+              {checkoutStep === 'success' && 'Booking Confirmation'}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="p-1 text-amber-200 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Close cart"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        {/* STEP 1: CART LIST */}
+        {checkoutStep === 'cart' && (
+          <div className="p-5 flex-1 overflow-y-auto space-y-4">
+            {cartItems.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center space-y-3 text-stone-500">
+                <span className="text-4xl">🛒</span>
+                <p className="font-semibold text-sm">Your cart is currently empty</p>
+                <p className="text-xs max-w-xs">Add a Vedic Puja booking or Samagri kit from the store to proceed.</p>
+              </div>
+            ) : (
+              cartItems.map((item, idx) => (
+                <div key={idx} className="bg-white p-3.5 rounded-2xl border border-amber-200 shadow-sm flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    {item.image && (
+                      <span className="w-14 h-14 shrink-0 rounded-xl border border-amber-200 bg-orange-50 text-[#A83200] flex items-center justify-center font-serif font-bold" aria-hidden="true">श्री</span>
+                    )}
+                    <div>
+                      <span className="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
+                        {item.type === 'puja' ? 'Vedic Puja Booking' : 'Store Product'}
+                      </span>
+                      <h4 className="font-bold text-xs text-stone-900 mt-1">{item.name}</h4>
+                      {item.packageName && (
+                        <p className="text-[10px] text-rose-900 font-medium">Package: {item.packageName}</p>
+                      )}
+                      <p className="text-sm font-bold text-rose-950 font-serif mt-0.5">₹{item.price.toLocaleString()}</p>
+                    </div>
+                  </div>
+
+                  <button 
+                    onClick={() => onRemoveItem(idx)}
+                    className="p-2 text-rose-800 hover:bg-rose-50 rounded-lg"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* STEP 2: CHECKOUT DETAILS */}
+        {checkoutStep === 'details' && (
+          <form onSubmit={handlePlaceOrder} noValidate className="p-5 flex-1 overflow-y-auto space-y-4 text-xs">
+            {submissionError && (
+              <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs font-medium text-rose-900">
+                {submissionError}
+              </p>
+            )}
+            {hasPujaBooking && (
+              <div className="rounded-2xl border border-amber-300 bg-gradient-to-br from-amber-50 to-white p-3">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-amber-800">Selected Puja</p>
+                <div className="space-y-2">
+                  {cartItems.filter(item => item.type === 'puja').map((item, index) => (
+                    <div key={`${item.id}-${index}`} className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-white px-3 py-2.5">
+                      <div>
+                        <p className="font-bold text-stone-900">{item.name}</p>
+                        {item.packageName && <p className="mt-0.5 text-[10px] text-amber-800">Package: {item.packageName}</p>}
+                      </div>
+                      <p className="font-serif text-sm font-bold text-rose-950">₹{item.price.toLocaleString()}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="bg-amber-100/70 p-3 rounded-xl border border-amber-300 font-medium">
+              <span className="text-stone-600 block">Total Order Value:</span>
+              <span className="text-xl font-bold font-serif text-rose-950">₹{totalPrice.toLocaleString()}</span>
+            </div>
+
+            <div className="space-y-3">
+              {hasPujaBooking && (
+                <fieldset className="space-y-2">
+                  <legend className="font-semibold text-stone-800">Pooja Mode / पूजा का तरीका</legend>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 ${bookingDetails.pujaMode === 'in-person' ? 'border-amber-600 bg-amber-100/70' : 'border-amber-300 bg-white'}`}>
+                      <input
+                        type="radio"
+                        name="pujaMode"
+                        checked={bookingDetails.pujaMode === 'in-person'}
+                        onChange={() => updatePujaMode('in-person')}
+                      />
+                      <span>
+                        <span className="block font-bold">At your location</span>
+                        <span className="mt-0.5 block text-[10px] text-stone-600">Pandit ji performs the puja in person</span>
+                      </span>
+                    </label>
+                    <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 ${bookingDetails.pujaMode === 'online' ? 'border-amber-600 bg-amber-100/70' : 'border-amber-300 bg-white'}`}>
+                      <input
+                        type="radio"
+                        name="pujaMode"
+                        checked={bookingDetails.pujaMode === 'online'}
+                        onChange={() => updatePujaMode('online')}
+                      />
+                      <span>
+                        <span className="block font-bold">E-Pooja (Online)</span>
+                        <span className="mt-0.5 block text-[10px] text-stone-600">Join online from anywhere</span>
+                      </span>
+                    </label>
+                  </div>
+                  {bookingDetails.pujaMode === 'online' && (
+                    <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[10px] leading-relaxed text-emerald-900">
+                      E-Pooja ke liye aapko apne ghar par pandit bulane ki zaroorat nahi. Booking confirm hone ke baad team aapke WhatsApp par online join karne ki details share karegi.
+                    </p>
+                  )}
+                </fieldset>
+              )}
+
+              <div>
+                <label className="block font-semibold text-stone-800 mb-1">Your Full Name <span className="text-rose-700">*</span></label>
+                <input 
+                  type="text" 
+                  required
+                  autoComplete="name"
+                  placeholder="Enter your name"
+                  value={bookingDetails.name}
+                  onChange={e => updateField('name', e.target.value)}
+                  onBlur={() => touchField('name')}
+                  className={fieldClass('name')}
+                />
+                <InlineError field="name" errors={errors} />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-stone-800 mb-1">WhatsApp Mobile Number <span className="text-rose-700">*</span></label>
+                <input 
+                  type="tel" 
+                  required
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  maxLength={14}
+                  placeholder="+91 98765 43210"
+                  value={bookingDetails.phone}
+                  onChange={e => updateField('phone', e.target.value)}
+                  onBlur={() => touchField('phone')}
+                  className={fieldClass('phone')}
+                />
+                <InlineError field="phone" errors={errors} />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-stone-800 mb-1">Email Address <span className="text-rose-700">*</span></label>
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={bookingDetails.email}
+                  onChange={e => updateField('email', e.target.value)}
+                  onBlur={() => touchField('email')}
+                  className={fieldClass('email')}
+                />
+                <InlineError field="email" errors={errors} />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-stone-800 mb-1">Puja/Delivery Date <span className="text-rose-700">*</span></label>
+                  <input 
+                    type="date" 
+                    required
+                    min={getTodayInIndia()}
+                    value={bookingDetails.date}
+                    onChange={e => updateField('date', e.target.value)}
+                    onBlur={() => touchField('date')}
+                    className={fieldClass('date')}
+                  />
+                  <InlineError field="date" errors={errors} />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-stone-800 mb-1">Time Slot <span className="text-rose-700">*</span></label>
+                  <select 
+                    value={bookingDetails.timeSlot}
+                    required
+                    onChange={e => updateField('timeSlot', e.target.value)}
+                    onBlur={() => touchField('timeSlot')}
+                    className={fieldClass('timeSlot')}
+                  >
+                    <option value="">Select time slot</option>
+                    <option>07:00 AM - 09:30 AM</option>
+                    <option>09:30 AM - 12:00 PM</option>
+                    <option>02:00 PM - 04:30 PM</option>
+                    <option>05:00 PM - 07:30 PM</option>
+                  </select>
+                  <InlineError field="timeSlot" errors={errors} />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-stone-800 mb-1">Pandit Language Preference <span className="text-rose-700">*</span></label>
+                <select 
+                  value={bookingDetails.language}
+                  required
+                  onChange={e => updateField('language', e.target.value)}
+                  onBlur={() => touchField('language')}
+                  className={fieldClass('language')}
+                >
+                  <option>Hindi (हिंदी)</option>
+                  <option>Sanskrit (संस्कृत)</option>
+                  <option>Bhojpuri (भोजपुरी)</option>
+                  <option>Punjabi (पंजाबी)</option>
+                </select>
+              </div>
+
+              {bookingDetails.pujaMode === 'online' ? (
+                <div>
+                  <label className="block font-semibold text-stone-800 mb-1">City / Country <span className="text-rose-700">*</span></label>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="address-level2"
+                    placeholder="City, Country (e.g., Dubai, UAE)"
+                    value={bookingDetails.city}
+                    onChange={e => updateField('city', e.target.value)}
+                    onBlur={() => touchField('city')}
+                    className={fieldClass('city')}
+                  />
+                  <InlineError field="city" errors={errors} />
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-amber-300 bg-amber-50/50 p-3 space-y-3">
+                  <div className="flex items-center gap-2 text-rose-950">
+                    <MapPin className="h-4 w-4 text-amber-700" />
+                    <p className="font-bold">Puja Location / Home Address <span className="text-rose-700">*</span></p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-stone-800">House / Flat / Building</label>
+                      <input
+                        type="text"
+                        required
+                        autoComplete="address-line1"
+                        placeholder="House 21, Tower B"
+                        value={bookingDetails.house}
+                        onChange={e => updateField('house', e.target.value)}
+                        onBlur={() => touchField('house')}
+                        className={fieldClass('house')}
+                      />
+                      <InlineError field="house" errors={errors} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-stone-800">Locality / Area</label>
+                      <input
+                        type="text"
+                        required
+                        autoComplete="address-level3"
+                        placeholder="Civil Lines"
+                        value={bookingDetails.locality}
+                        onChange={e => updateField('locality', e.target.value)}
+                        onBlur={() => touchField('locality')}
+                        className={fieldClass('locality')}
+                      />
+                      <InlineError field="locality" errors={errors} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-stone-800">Street / Colony / Landmark</label>
+                    <textarea
+                      required
+                      rows="2"
+                      autoComplete="street-address"
+                      placeholder="Street name, colony, nearby landmark"
+                      value={bookingDetails.address}
+                      onChange={e => updateField('address', e.target.value)}
+                      onBlur={() => touchField('address')}
+                      className={fieldClass('address')}
+                    />
+                    <InlineError field="address" errors={errors} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block font-semibold text-stone-800">City</label>
+                      <input
+                        type="text"
+                        required
+                        autoComplete="address-level2"
+                        placeholder="Bareilly"
+                        value={bookingDetails.city}
+                        onChange={e => updateField('city', e.target.value)}
+                        onBlur={() => touchField('city')}
+                        className={fieldClass('city')}
+                      />
+                      <InlineError field="city" errors={errors} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-stone-800">PIN Code</label>
+                      <input
+                        type="text"
+                        required
+                        inputMode="numeric"
+                        autoComplete="postal-code"
+                        maxLength={6}
+                        placeholder="243001"
+                        value={bookingDetails.pincode}
+                        onChange={e => updateField('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        onBlur={() => touchField('pincode')}
+                        className={fieldClass('pincode')}
+                      />
+                      <InlineError field="pincode" errors={errors} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-stone-800">State</label>
+                    <input
+                      type="text"
+                      autoComplete="address-level1"
+                      value={bookingDetails.state}
+                      onChange={e => updateField('state', e.target.value)}
+                      className={fieldClass('state')}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-semibold text-stone-800 mb-1">Payment Method <span className="text-rose-700">*</span></label>
+                <div className={`grid gap-2 font-medium ${bookingDetails.pujaMode === 'online' ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                  <label className="flex items-center gap-1.5 p-2 bg-white rounded-lg border border-amber-300 cursor-pointer">
+                    <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'upi'} onChange={() => updateField('paymentMode', 'upi')} />
+                    <span>UPI / QR Scan</span>
+                  </label>
+
+                  {bookingDetails.pujaMode !== 'online' && (
+                    <label className="flex items-center gap-1.5 p-2 bg-white rounded-lg border border-amber-300 cursor-pointer">
+                      <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'cash'} onChange={() => updateField('paymentMode', 'cash')} />
+                      <span>{hasPujaBooking ? 'Cash after Puja' : 'Cash on Delivery'}</span>
+                    </label>
+                  )}
+                </div>
+              </div>
+            </div>
+          </form>
+        )}
+
+        {/* STEP 3: SUCCESS & WHATSAPP PREVIEW */}
+        {checkoutStep === 'success' && confirmedOrder && (
+          <div className="p-5 flex-1 overflow-y-auto space-y-5 text-xs">
+            <div className="bg-emerald-100 border border-emerald-300 text-emerald-950 p-4 rounded-2xl text-center space-y-2">
+              <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
+              <h4 className="text-lg font-bold font-serif">
+                {confirmedOrder.items.some(item => item.type === 'puja') ? 'Booking Request Saved!' : 'Order Request Saved!'}
+              </h4>
+              <p className="text-xs">Order ID: <strong className="font-mono">{confirmedOrder.orderId}</strong></p>
+            </div>
+
+            {/* WhatsApp notification */}
+            <div className="bg-emerald-900 text-emerald-100 p-4 rounded-2xl border border-emerald-400 space-y-3">
+              <div className="flex items-center justify-between text-xs font-bold border-b border-emerald-700 pb-2 text-amber-300">
+                <span className="flex items-center gap-1">
+                  <Phone className="w-3.5 h-3.5" />
+                  WhatsApp Booking Follow-up
+                </span>
+                <span className="text-[10px] bg-emerald-800 px-2 py-0.5 rounded">Acharya Ankit Mishra</span>
+              </div>
+              <p className="text-[11px] leading-relaxed">
+                "Pranam <strong>{confirmedOrder.customer.name}</strong> ji, your {confirmedOrder.items.some(item => item.type === 'puja') ? (confirmedOrder.customer.pujaMode === 'online' ? 'E-Pooja online booking request' : 'puja booking request') : 'store order request'} for <strong>{confirmedOrder.customer.date}</strong> at <strong>{confirmedOrder.customer.timeSlot}</strong> has been saved. Our team will contact you at <strong>{confirmedOrder.customer.phone}</strong>{confirmedOrder.customer.pujaMode === 'online' ? ' with online joining details after confirming the booking.' : ' to confirm the order details.'}"
+              </p>
+              <div className="flex flex-wrap items-center gap-x-1 text-[10px] font-semibold text-emerald-300">
+                <span>Need help?</span>
+                <a href="tel:9410202087" className="underline hover:text-white">Call 9410202087</a>
+                <span>or email</span>
+                <a href="mailto:info@maarajrajeshwari.com" className="break-all underline hover:text-white">info@maarajrajeshwari.com</a>
+              </div>
+            </div>
+
+            {/* Order Items Summary */}
+            <div className="bg-white p-3.5 rounded-xl border border-amber-200 space-y-2">
+              <span className="font-bold text-stone-800 text-xs block">Order Summary:</span>
+              {confirmedOrder.items.map((it, i) => (
+                <div key={i} className="flex justify-between text-xs text-stone-700">
+                  <span>{it.name}</span>
+                  <span className="font-bold font-serif">₹{it.price.toLocaleString()}</span>
+                </div>
+              ))}
+              <div className="border-t border-stone-200 pt-2 flex justify-between font-bold text-rose-950 text-sm">
+                <span>Total Amount</span>
+                <span>₹{confirmedOrder.total.toLocaleString()}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Drawer Footer Actions */}
+        <div className="p-4 bg-white border-t border-amber-200 flex items-center justify-between gap-3">
+          {checkoutStep === 'cart' && (
+            <>
+              <div>
+                <span className="text-[10px] text-stone-500 uppercase block font-semibold">Subtotal</span>
+                <span className="text-xl font-bold font-serif text-rose-950">₹{totalPrice.toLocaleString()}</span>
+              </div>
+
+              <button 
+                disabled={cartItems.length === 0}
+                onClick={() => setCheckoutStep('details')}
+                className="btn-primary text-xs py-3 px-6 shadow-lg disabled:opacity-50"
+              >
+                <span>Proceed to Checkout</span>
+              </button>
+            </>
+          )}
+
+          {checkoutStep === 'details' && (
+            <>
+              <button 
+                type="button"
+                onClick={() => setCheckoutStep('cart')}
+                disabled={isSubmitting}
+                className="text-xs font-semibold text-stone-600 hover:text-stone-900"
+              >
+                Back to Cart
+              </button>
+
+              <button 
+                type="button"
+                onClick={handlePlaceOrder}
+                disabled={isSubmitting}
+                className="btn-gold text-xs py-3 px-6 shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? (
+                  <>
+                    <LockKeyhole className="h-3.5 w-3.5 animate-pulse" />
+                    <span>Saving securely…</span>
+                  </>
+                ) : (
+                  <span>Confirm & Place Order</span>
+                )}
+              </button>
+            </>
+          )}
+
+          {checkoutStep === 'success' && (
+            <button 
+              onClick={() => {
+                onClearCart();
+                setCheckoutStep('cart');
+                onClose();
+              }}
+              className="w-full btn-primary justify-center py-3 text-xs"
+            >
+              <span>Done (Back to Store)</span>
+            </button>
+          )}
+        </div>
+
+      </div>
+    </div>
+  );
+}

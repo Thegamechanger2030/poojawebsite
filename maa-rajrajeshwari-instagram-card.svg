@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" role="img" aria-labelledby="title description">
+  <title id="title">माँ राजराजेश्वरी पूजा — पूजा, ज्योतिष और आध्यात्मिक सेवाएं</title>
+  <desc id="description">आचार्य अंकित मिश्रा, बरेली। पूजा-अनुष्ठान, कुंडली, ग्रहदोष निवारण, राशि रत्न, पूजा सामग्री और विशेष साधना।</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#361019"/>
+      <stop offset=".52" stop-color="#7c2024"/>
+      <stop offset="1" stop-color="#44121d"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffe9ad"/>
+      <stop offset="1" stop-color="#d89a35"/>
+    </linearGradient>
+    <linearGradient id="cream" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#f4e3c2"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#e6a543" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#e6a543" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hero-panel" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fff5df" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#ffcf72" stop-opacity=".035"/>
+    </linearGradient>
+    <filter id="soft-shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+      <feOffset dy="5"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".18"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1080" height="1350" fill="url(#bg)"/>
+  <circle cx="540" cy="223" r="470" fill="url(#aura)"/>
+  <rect x="28" y="28" width="1024" height="1294" rx="26" fill="none" stroke="#e8bd70" stroke-width="2"/>
+  <rect x="39" y="39" width="1002" height="1272" rx="21" fill="none" stroke="#f8e4ba" stroke-opacity=".3"/>
+  <path d="M75 82h180M825 82h180M75 1268h180M825 1268h180" stroke="#d9a344" stroke-opacity=".65" stroke-width="2"/>
+  <circle cx="75" cy="82" r="4" fill="#ffe6aa"/><circle cx="1005" cy="82" r="4" fill="#ffe6aa"/>
+  <circle cx="75" cy="1268" r="4" fill="#ffe6aa"/><circle cx="1005" cy="1268" r="4" fill="#ffe6aa"/>
+
+  <rect x="74" y="54" width="932" height="345" rx="34" fill="url(#hero-panel)" stroke="#f4d18a" stroke-opacity=".52" stroke-width="1.5"/>
+
+  <rect x="74" y="54" width="932" height="345" rx="34" fill="url(#hero-panel)" stroke="#f4d18a" stroke-opacity=".52" stroke-width="1.5"/>
+  <rect x="334" y="79" width="412" height="35" rx="17" fill="#fff2d6" fill-opacity=".1" stroke="#f5d591" stroke-opacity=".42"/>
+  <text x="540" y="102" text-anchor="middle" fill="#ffe8b4" font-family="Arial, 'Nirmala UI', sans-serif" font-size="13" font-weight="700" letter-spacing="2">FAITH  •  TRADITION  •  DIVINE CARE</text>
+  <circle cx="540" cy="168" r="43" fill="#f6cb74" fill-opacity=".08" stroke="#f4d18a" stroke-opacity=".8" stroke-width="1.5"/>
+  <circle cx="540" cy="168" r="35" fill="none" stroke="#f7e1b4" stroke-opacity=".5" stroke-dasharray="2 7"/>
+  <g transform="translate(540 168) scale(.72)" fill="url(#gold)">
+    <path d="M0 20C-18-1-16-24 0-44 16-24 18-1 0 20zm-12 3C-39 21-53 5-59-19-36-11-19 0-12 23zm24 0C39 21 53 5 59-19 36-11 19 0 12 23z"/>
+    <path d="M-9 24C-38 31-57 21-72 0-43 1-23 8-9 24zm18 0C38 31 57 21 72 0 43 1 23 8 9 24z"/>
+    <circle cy="27" r="4.5"/>
+  </g>
+  <text x="540" y="249" text-anchor="middle" fill="#fff8e9" font-family="Georgia, 'Nirmala UI', serif" font-size="48" font-weight="700">माँ राजराजेश्वरी</text>
+  <text x="540" y="286" text-anchor="middle" fill="#f5d28a" font-family="Georgia, 'Nirmala UI', serif" font-size="23">ज्योतिष एवं राशि रत्न केंद्र</text>
+  <text x="540" y="318" text-anchor="middle" fill="#ffefd1" font-family="Georgia, 'Nirmala UI', serif" font-size="17">आचार्य अंकित मिश्रा  •  बरेली, उत्तर प्रदेश</text>
+  <g font-family="Georgia, 'Nirmala UI', serif" font-size="14" text-anchor="middle">
+    <rect x="276" y="345" width="150" height="35" rx="17" fill="#fff6e2" fill-opacity=".12" stroke="#f2d18a" stroke-opacity=".52"/>
+    <text x="351" y="368" fill="#fff0d0">वैदिक पूजा</text>
+    <rect x="465" y="345" width="150" height="35" rx="17" fill="#fff6e2" fill-opacity=".12" stroke="#f2d18a" stroke-opacity=".52"/>
+    <text x="540" y="368" fill="#fff0d0">कुंडली</text>
+    <rect x="654" y="345" width="150" height="35" rx="17" fill="#fff6e2" fill-opacity=".12" stroke="#f2d18a" stroke-opacity=".52"/>
+    <text x="729" y="368" fill="#fff0d0">ऑनलाइन ई-पूजा</text>
+  </g>
+
+  <text x="540" y="426" text-anchor="middle" fill="#ffe9ad" font-family="Georgia, 'Nirmala UI', serif" font-size="25" font-weight="700">आपकी आध्यात्मिक ज़रूरतों के लिए</text>
+  <text x="540" y="458" text-anchor="middle" fill="#f9e9d1" font-family="Georgia, 'Nirmala UI', serif" font-size="19">श्रद्धा और वैदिक विधि के साथ सेवाएं</text>
+
+  <g filter="url(#soft-shadow)" font-family="Georgia, 'Nirmala UI', serif">
+    <rect x="78" y="488" width="296" height="151" rx="20" fill="url(#cream)"/>
+    <circle cx="116" cy="529" r="20" fill="#8a2427"/><text x="116" y="537" text-anchor="middle" fill="#ffe6aa" font-size="20">ॐ</text>
+    <text x="148" y="535" fill="#692027" font-size="21" font-weight="700">पूजा एवं अनुष्ठान</text>
+    <text x="99" y="578" fill="#65504a" font-size="16">गृह प्रवेश • रुद्राभिषेक</text>
+    <text x="99" y="608" fill="#65504a" font-size="16">हवन • व्रत-कथा • देवी पूजा</text>
+
+    <rect x="392" y="488" width="296" height="151" rx="20" fill="url(#cream)"/>
+    <circle cx="430" cy="529" r="20" fill="#8a2427"/><text x="430" y="536" text-anchor="middle" fill="#ffe6aa" font-size="15">कु</text>
+    <text x="462" y="535" fill="#692027" font-size="21" font-weight="700">कुंडली परामर्श</text>
+    <text x="413" y="578" fill="#65504a" font-size="16">जन्मपत्री • विवाह • करियर</text>
+    <text x="413" y="608" fill="#65504a" font-size="16">Basic और Detailed रिपोर्ट</text>
+
+    <rect x="706" y="488" width="296" height="151" rx="20" fill="url(#cream)"/>
+    <circle cx="744" cy="529" r="20" fill="#8a2427"/><text x="744" y="536" text-anchor="middle" fill="#ffe6aa" font-size="15">श्री</text>
+    <text x="776" y="535" fill="#692027" font-size="21" font-weight="700">ग्रहदोष निवारण</text>
+    <text x="727" y="578" fill="#65504a" font-size="16">शनि • कालसर्प • पितृ दोष</text>
+    <text x="727" y="608" fill="#65504a" font-size="16">ग्रह शांति एवं वैदिक उपाय</text>
+
+    <rect x="78" y="655" width="296" height="151" rx="20" fill="url(#cream)"/>
+    <circle cx="116" cy="696" r="20" fill="#8a2427"/><text x="116" y="704" text-anchor="middle" fill="#ffe6aa" font-size="20">◆</text>
+    <text x="148" y="702" fill="#692027" font-size="21" font-weight="700">राशि रत्न</text>
+    <text x="99" y="745" fill="#65504a" font-size="16">रत्न चयन एवं परामर्श</text>
+    <text x="99" y="775" fill="#65504a" font-size="16">प्रमाणित रत्न विकल्प</text>
+
+    <rect x="392" y="655" width="296" height="151" rx="20" fill="url(#cream)"/>
+    <circle cx="430" cy="696" r="20" fill="#8a2427"/><text x="430" y="703" text-anchor="middle" fill="#ffe6aa" font-size="15">पू</text>
+    <text x="462" y="702" fill="#692027" font-size="21" font-weight="700">पूजा सामग्री</text>
+    <text x="413" y="745" fill="#65504a" font-size="16">हवन किट • धूप • कुमकुम</text>
+    <text x="413" y="775" fill="#65504a" font-size="16">चंदन • हस्तनिर्मित जनेऊ</text>
+
+    <rect x="706" y="655" width="296" height="151" rx="20" fill="url(#cream)"/>
+    <circle cx="744" cy="696" r="20" fill="#8a2427"/><text x="744" y="703" text-anchor="middle" fill="#ffe6aa" font-size="17">ॐ</text>
+    <text x="776" y="702" fill="#692027" font-size="21" font-weight="700">विशेष साधना</text>
+    <text x="727" y="745" fill="#65504a" font-size="16">बगलामुखी • नवचंडी</text>
+    <text x="727" y="775" fill="#65504a" font-size="16">गौ सेवा एवं दान</text>
+  </g>
+
+  <rect x="78" y="827" width="924" height="96" rx="20" fill="#fff5df" fill-opacity=".1" stroke="#dfb35f" stroke-opacity=".6"/>
+  <g text-anchor="middle" font-family="Georgia, 'Nirmala UI', serif">
+    <text x="195" y="870" fill="#ffdc8c" font-size="26" font-weight="700">100%</text>
+    <text x="195" y="898" fill="#fff1d2" font-size="15">शास्त्र सम्मत विधि</text>
+    <path d="M310 845v60" stroke="#f2d394" stroke-opacity=".35"/>
+    <text x="425" y="870" fill="#ffdc8c" font-size="26" font-weight="700">100+</text>
+    <text x="425" y="898" fill="#fff1d2" font-size="15">अनुभवी पंडित</text>
+    <path d="M540 845v60" stroke="#f2d394" stroke-opacity=".35"/>
+    <text x="655" y="870" fill="#ffdc8c" font-size="26" font-weight="700">25+</text>
+    <text x="655" y="898" fill="#fff1d2" font-size="15">शहरों में सेवा</text>
+    <path d="M770 845v60" stroke="#f2d394" stroke-opacity=".35"/>
+    <text x="885" y="870" fill="#ffdc8c" font-size="24" font-weight="700">ई-पूजा</text>
+    <text x="885" y="898" fill="#fff1d2" font-size="15">ऑनलाइन उपलब्ध</text>
+  </g>
+
+  <text x="540" y="1015" text-anchor="middle" fill="#ffe7b0" font-family="Georgia, 'Nirmala UI', serif" font-size="18">बरेली • दिल्ली NCR • लखनऊ • ऑनलाइन ई-पूजा</text>
+  <rect x="130" y="1040" width="820" height="111" rx="27" fill="url(#gold)"/>
+  <g text-anchor="middle" font-family="Georgia, 'Nirmala UI', serif">
+    <text x="540" y="1077" fill="#4a1518" font-size="18" font-weight="700" letter-spacing="1">पूजा बुकिंग • परामर्श • सामग्री ऑर्डर</text>
+    <text x="540" y="1115" fill="#40151a" font-size="29" font-weight="700">94102 02087  •  99975 86365</text>
+    <text x="540" y="1139" fill="#52251e" font-size="14">maarajrajeshwari2026@gmail.com</text>
+  </g>
+  <text x="540" y="1217" text-anchor="middle" fill="#f7dfb0" font-family="Georgia, 'Nirmala UI', serif" font-size="17">माँ की कृपा, आपके परिवार पर बनी रहे</text>
+</svg>
