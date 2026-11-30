@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Mail, MessageCircle, User } from 'lucide-react';
 
 const PANDIT_WHATSAPP = '919410202087';
-const PANDIT_EMAIL = 'maarajrajeshwari2026@gmail.com';
+const PANDIT_EMAIL = 'shreemrr26@gmail.com';
 
 export default function KundaliCalculator({
   compact = false,

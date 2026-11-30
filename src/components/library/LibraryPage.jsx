@@ -211,35 +211,56 @@ export default function LibraryPage({ onOpenContent }) {
   return (
     <div className="min-h-[65vh] bg-[#f7f1e8] px-4 pb-16 pt-8 text-[#382820] sm:px-6 sm:pt-12">
       <div className="mx-auto max-w-6xl">
-        <header className="mb-7 max-w-3xl">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9b542b]">Maa Rajrajeshwari Pooja</p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold leading-tight text-[#482923] sm:text-4xl">
-            Digital Hindu Library
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-[#70594b] sm:text-base">
-            A calm, searchable collection of aarti, stotra, mantra and puja guidance.
-          </p>
-        </header>
+        <section aria-labelledby="library-hero-title" className="premium-hero relative mb-8 grid overflow-hidden rounded-[2rem] border border-[#ead9bd] bg-[#fffaf2] shadow-[0_24px_70px_-42px_rgba(87,48,25,0.42)] lg:grid-cols-[1.08fr_0.92fr]">
+          <div className="pointer-events-none absolute -left-24 -top-28 h-64 w-64 rounded-full bg-[#f4dfbb]/45 blur-3xl" aria-hidden="true" />
+          <div className="relative z-10 flex flex-col justify-start p-6 pt-8 sm:p-9 sm:pt-10 lg:p-12">
+            <h1 id="library-hero-title" className="mt-0 max-w-xl font-serif text-[2.35rem] font-semibold leading-[1.12] tracking-tight text-[#482923] sm:text-5xl">
+              Welcome to Maa Rajrajeshwari Pooja <span className="text-[#a4512e]">Digital Library</span>
+            </h1>
+            <p className="mt-4 max-w-xl text-sm leading-7 text-[#70594b] sm:text-base">
+              Aapke roz ke paath aur chintan ke liye aarti, stotra, mantra aur Sanatani gyan ka ek shaant, khojne-yogya sangrah.
+            </p>
 
-        <div className="mb-5">
-          <label htmlFor="library-search" className="sr-only">Search title, deity or keywords</label>
-          <div className="flex items-center gap-3 rounded-2xl border border-[#e4d6c3] bg-white px-4 py-3 shadow-sm focus-within:border-[#c9843b] focus-within:ring-2 focus-within:ring-[#eacb9e]/50">
-            <Search className="h-5 w-5 shrink-0 text-[#9a6a4b]" aria-hidden="true" />
-            <input
-              id="library-search"
-              type="search"
-              value={search}
-              onChange={event => setSearch(event.target.value)}
-              placeholder="Search title, deity or keywords"
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#9b8a7b] sm:text-base"
-            />
-            {search && (
-              <button type="button" onClick={() => setSearch('')} className="rounded-full p-1 text-[#806554] hover:bg-[#f5ead8]" aria-label="Clear search">
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
+            <div className="mt-6">
+              <label htmlFor="library-search" className="sr-only">Search title, deity or keywords</label>
+              <div className="flex items-center gap-3 rounded-2xl border border-[#e4d6c3] bg-white px-4 py-3 shadow-[0_8px_24px_-18px_rgba(87,48,25,0.55)] transition focus-within:border-[#c9843b] focus-within:ring-2 focus-within:ring-[#eacb9e]/50">
+                <Search className="h-5 w-5 shrink-0 text-[#9a6a4b]" aria-hidden="true" />
+                <input
+                  id="library-search"
+                  type="search"
+                  value={search}
+                  onChange={event => setSearch(event.target.value)}
+                  placeholder="Search title, deity or keywords..."
+                  className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#9b8a7b] sm:text-base"
+                />
+                {search && (
+                  <button type="button" onClick={() => setSearch('')} className="rounded-full p-1 text-[#806554] hover:bg-[#f5ead8]" aria-label="Clear search">
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <p className="mt-2 text-xs text-[#8b7565]">Search the collection by title, topic or keyword.</p>
+            </div>
           </div>
-        </div>
+
+          <div className="relative flex min-h-[420px] flex-col items-center justify-center gap-3 overflow-hidden bg-[radial-gradient(ellipse_at_55%_45%,rgba(246,219,166,0.58),rgba(255,250,242,0)_70%)] px-7 py-6 sm:min-h-[480px] sm:px-10 lg:min-h-[500px] lg:px-8 lg:py-10">
+            <div className="relative aspect-[1080/1379] w-full max-w-[18rem] overflow-hidden rounded-[2rem] border-[5px] border-white bg-white shadow-[0_24px_50px_-25px_rgba(112,53,21,0.55)] sm:max-w-[20rem] lg:max-w-[18rem]">
+              <img
+                src="/gyan-sanatani.jpeg"
+                alt="A traditional guru teaching Sanatani knowledge to students beside a river"
+                fetchPriority="high"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div className="flex items-center gap-2.5 rounded-2xl border border-[#ead9bd] bg-[#fffaf2]/95 px-3 py-2.5 shadow-lg">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f5e6ca] font-serif text-lg font-bold text-[#9a4c26]" aria-hidden="true">ॐ</span>
+              <span>
+                <span className="block text-xs font-bold text-[#573329]">सनातन ज्ञान</span>
+                <span className="mt-0.5 block text-[10px] text-[#80695a]">Guru-shishya parampara · Read and reflect</span>
+              </span>
+            </div>
+          </div>
+        </section>
 
         <div className="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Content language">
           <span className="mr-1 text-xs font-semibold text-[#786153]">Language</span>

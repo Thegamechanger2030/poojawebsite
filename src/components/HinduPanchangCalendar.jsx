@@ -165,7 +165,7 @@ export default function HinduPanchangCalendar({
     '',
     'मेरा सवाल:'
   ].join('\n');
-  const panchangEmailUrl = `mailto:info@maarajrajeshwari.com?subject=${encodeURIComponent(
+  const panchangEmailUrl = `mailto:shreemrr26@gmail.com?subject=${encodeURIComponent(
     `पंचांग प्रश्न - ${HINDI_DATE_FORMAT.format(selectedDate)}`
   )}&body=${encodeURIComponent(panchangEmailBody)}`;
   const monthObservances = monthPanchang.flatMap((panchang, dayIndex) => (
