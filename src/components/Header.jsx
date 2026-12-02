@@ -1,15 +1,29 @@
 import React, { useState } from 'react';
-import { ShoppingBag, Menu, X } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarDays,
+  Gem,
+  Flower2,
+  Home,
+  Image,
+  Phone,
+  ShoppingBag,
+  Sun,
+  UsersRound,
+  Video
+} from 'lucide-react';
 
 const NAV_ITEMS = [
-  { label: 'Home', tab: 'home' },
-  { label: 'Pooja', tab: 'pooja', target: 'pooja-section-root' },
-  { label: 'Library', tab: 'library' },
-  { label: 'Panchang', tab: 'panchang', target: 'panchang-section' },
-  { label: 'Gallery', tab: 'home', target: 'gallery-section' },
-  { label: 'Shop', tab: 'shop', target: 'shop-section' },
-  { label: 'Kundali', tab: 'home', target: 'kundali-section' },
-  { label: 'Contact', tab: 'home', target: 'contact-section' }
+  { label: 'Home', tab: 'home', icon: Home },
+  { label: 'Pooja', tab: 'pooja', target: 'pooja-section-root', icon: Flower2 },
+  { label: 'E-Pooja', tab: 'epooja', icon: Video },
+  { label: 'Gemstones', tab: 'gemstones', icon: Gem },
+  { label: 'Library', tab: 'library', icon: BookOpen },
+  { label: 'Panchang', tab: 'panchang', target: 'panchang-section', icon: CalendarDays },
+  { label: 'Gallery', tab: 'home', target: 'gallery-section', icon: Image },
+  { label: 'Shop', tab: 'shop', target: 'shop-section', icon: ShoppingBag },
+  { label: 'Kundali', tab: 'home', target: 'kundali-section', icon: Sun },
+  { label: 'Contact', tab: 'home', target: 'contact-section', icon: Phone }
 ];
 
 function SwastikMark() {
@@ -30,7 +44,6 @@ export default function Header({
   onOpenPartnerModal,
   activeTab
 }) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedNavigation, setSelectedNavigation] = useState(() => (
     /^\/library(?:\/|$)/.test(window.location.pathname) ? 'Library' : 'Home'
   ));
@@ -72,13 +85,14 @@ export default function Header({
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    setMobileMenuOpen(false);
   };
 
   const activeNavigation = {
     library: 'Library',
     pooja: 'Pooja',
     pujas: 'Pooja',
+    epooja: 'E-Pooja',
+    gemstones: 'Gemstones',
     panchang: 'Panchang',
     shop: 'Shop'
   }[activeTab] || selectedNavigation;
@@ -88,10 +102,10 @@ export default function Header({
       ? 'scale-[1.03] bg-gradient-to-r from-[#d84d08] to-[#b83305] text-white shadow-md'
       : 'text-[#482923] hover:bg-[#fff0d8]'
   }`;
-  const mobileLinkClass = (label) => `flex w-full items-center rounded-xl px-4 py-3 text-left text-sm font-semibold transition-all duration-300 hover:translate-x-1 ${
+  const mobileLinkClass = (label) => `inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors ${
     isActive(label)
-      ? 'bg-gradient-to-r from-[#d84d08] to-[#b83305] text-white shadow-sm'
-      : 'text-[#482923] hover:bg-[#fff0d8] hover:text-[#a83200]'
+      ? 'border-[#d14115] bg-[#d14115] text-white shadow-sm'
+      : 'border-[#c7ad7f] bg-[#fff9ed] text-[#54251f] hover:bg-[#f7ead5]'
   }`;
 
   return (
@@ -156,15 +170,6 @@ export default function Header({
               </span>
             )}
           </button>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((open) => !open)}
-            className="rounded-xl border border-amber-300/80 bg-white/70 p-2 text-[#741b1b] transition-colors hover:bg-amber-100 xl:hidden"
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
         </div>
       </div>
 
@@ -187,47 +192,42 @@ export default function Header({
         <span className="sr-only">॥ जय गौ माता • जय गोपाल • जय महामायी ॥</span>
       </div>
 
-      {mobileMenuOpen && (
-        <nav
-          aria-label="Mobile navigation"
-          className="animate-menu-in border-t border-amber-300/80 bg-[#f7eedf] px-4 py-3 shadow-lg xl:hidden"
+      <nav
+        aria-label="Mobile main navigation"
+        className="mobile-main-nav-scroll flex gap-2 overflow-x-auto px-4 py-2.5 xl:hidden"
+      >
+        {NAV_ITEMS.map(({ label, tab, target, icon: Icon }) => target ? (
+          <a
+            key={label}
+            href={`#${target}`}
+            aria-current={isActive(label) ? 'location' : undefined}
+            onClick={(event) => handleNavClick(event, tab, target, label)}
+            className={mobileLinkClass(label)}
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {label}
+          </a>
+        ) : (
+          <button
+            key={label}
+            type="button"
+            aria-current={isActive(label) ? 'page' : undefined}
+            onClick={(event) => handleNavClick(event, tab, null, label)}
+            className={mobileLinkClass(label)}
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={onOpenPartnerModal}
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[#c7ad7f] bg-[#fff9ed] px-3.5 py-2 text-xs font-bold text-[#54251f] transition-colors hover:bg-[#f7ead5]"
         >
-          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-1 sm:grid-cols-2">
-            {NAV_ITEMS.map(({ label, tab, target }) => (
-              target ? (
-                <a
-                  key={label}
-                  href={`#${target}`}
-                  aria-current={isActive(label) ? 'location' : undefined}
-                  onClick={(event) => handleNavClick(event, tab, target, label)}
-                  className={mobileLinkClass(label)}
-                >
-                  {label}
-                </a>
-              ) : (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={(event) => handleNavClick(event, tab, null, label)}
-                  className={mobileLinkClass(label)}
-                >
-                  {label}
-                </button>
-              )
-            ))}
-            <button
-              type="button"
-              onClick={() => {
-                onOpenPartnerModal();
-                setMobileMenuOpen(false);
-              }}
-              className="rounded-xl bg-gradient-to-r from-[#d84d08] to-[#b83305] px-4 py-3 text-left text-sm font-bold text-white shadow-sm transition hover:brightness-105 sm:col-span-2"
-            >
-              Pandit / Astrologer Partner
-            </button>
-          </div>
-        </nav>
-      )}
+          <UsersRound className="h-4 w-4" aria-hidden="true" />
+          Pandit / Astrologer Partner
+        </button>
+      </nav>
     </header>
   );
 }

@@ -137,6 +137,19 @@ body {
   .kundali-home-hero {
     background-position: center, 58% center;
   }
+
+  .kundali-home-hero .hero-main-title {
+    font-size: 2rem;
+    line-height: 1.15;
+  }
+
+  .hero-copy-panel {
+    border: 1px solid rgba(199, 173, 127, 0.58);
+    border-radius: 1.5rem;
+    padding: 1.25rem;
+    background: linear-gradient(145deg, rgba(255, 249, 237, 0.96), rgba(255, 240, 216, 0.88));
+    box-shadow: 0 18px 42px -30px rgba(84, 37, 31, 0.55);
+  }
 }
 
 .hero-visual-card {
@@ -454,6 +467,20 @@ body {
   animation: bhakti-mark-glow 3.2s ease-in-out infinite;
 }
 
+.mobile-main-nav-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.mobile-main-nav-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.hero-copy-panel {
+  position: relative;
+  z-index: 1;
+}
+
 @keyframes bhakti-gentle-glow {
   0%, 100% {
     opacity: 0.88;
@@ -482,9 +509,34 @@ body {
   transition-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 
+.cream-card {
+  transition-property: transform, box-shadow;
+  transition-duration: 260ms;
+}
+
 .quick-service-card:hover,
 .cream-card:hover {
   box-shadow: 0 16px 34px -20px rgba(168, 50, 0, 0.45);
+}
+
+.cream-card:hover {
+  transform: translateY(-3px);
+}
+
+.hero-devotional-icon {
+  animation: devotional-bloom 3.2s ease-in-out infinite;
+}
+
+@keyframes devotional-bloom {
+  0%, 100% {
+    filter: drop-shadow(0 0 0 rgba(214, 161, 60, 0));
+    transform: scale(0.96);
+  }
+
+  50% {
+    filter: drop-shadow(0 2px 6px rgba(214, 161, 60, 0.55));
+    transform: scale(1.08);
+  }
 }
 
 .quick-service-card--saffron-gold {
@@ -517,6 +569,208 @@ body {
 
   50% {
     background-position: 100% 50%;
+  }
+}
+
+.library-category-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  animation: library-category-enter 520ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.library-category-card::before {
+  position: absolute;
+  z-index: 0;
+  inset: -45%;
+  background: radial-gradient(circle, rgba(214, 161, 60, 0.24), transparent 62%);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.72);
+  transition: opacity 240ms ease, transform 360ms ease;
+}
+
+.library-category-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.library-category-card:hover,
+.library-category-card:focus-visible {
+  transform: translateY(-4px);
+}
+
+.library-category-card:hover {
+  box-shadow: 0 14px 28px -20px rgba(100, 44, 26, 0.72);
+}
+
+.library-category-card:hover::before,
+.library-category-card[aria-pressed="true"]::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.library-category-card__icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid rgba(168, 83, 36, 0.14);
+  border-radius: 0.9rem;
+  background: linear-gradient(145deg, #fff4df, #f1dfbf);
+  color: #a75324;
+  transition: transform 240ms ease, box-shadow 240ms ease;
+}
+
+.library-category-card:hover .library-category-card__icon,
+.library-category-card[aria-pressed="true"] .library-category-card__icon {
+  box-shadow: 0 5px 14px -8px rgba(168, 83, 36, 0.8);
+  transform: translateY(-2px) rotate(-4deg) scale(1.06);
+}
+
+.library-category-card__om {
+  font-family: "Nirmala UI", serif;
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.library-hero-shloka {
+  animation: library-shloka-fade 620ms ease both;
+}
+
+.library-filter-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.library-filter-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.library-daily-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  animation: library-daily-enter 760ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.library-daily-card::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: radial-gradient(ellipse at 92% 10%, rgba(231, 193, 122, 0.22), transparent 44%);
+  content: "";
+  pointer-events: none;
+}
+
+.library-daily-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.library-daily-om {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid #e8d2aa;
+  border-radius: 9999px;
+  background: linear-gradient(145deg, #fff4df, #f1dfbf);
+  color: #9a4c26;
+  font-family: "Nirmala UI", serif;
+  font-size: 1.45rem;
+  font-weight: 700;
+  animation: library-om-glow 3.2s ease-in-out infinite;
+}
+
+.library-daily-verse {
+  display: block;
+  border-radius: 0.75rem;
+  animation: library-verse-enter 850ms 120ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  transition: color 200ms ease, text-shadow 200ms ease;
+}
+
+.library-daily-verse:hover {
+  color: #8d3e21;
+  text-shadow: 0 4px 18px rgba(168, 83, 36, 0.14);
+}
+
+.library-result-item {
+  min-width: 0;
+  animation: library-result-enter 460ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+@keyframes library-category-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes library-shloka-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes library-daily-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes library-verse-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes library-result-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes library-om-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 rgba(214, 161, 60, 0);
+  }
+
+  50% {
+    box-shadow: 0 0 18px rgba(214, 161, 60, 0.32);
   }
 }
 

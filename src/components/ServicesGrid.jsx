@@ -1,5 +1,5 @@
 import React from 'react';
-import { Compass, Gem, Flame, ShieldAlert, Feather, Sparkles, HeartHandshake, Crown, ArrowRight } from 'lucide-react';
+import { Compass, Gem, Flame, ShieldAlert, Feather, Flower2, HeartHandshake, Crown, ArrowRight } from 'lucide-react';
 
 const iconMap = {
   Compass,
@@ -7,7 +7,7 @@ const iconMap = {
   Flame,
   ShieldAlert,
   Feather,
-  Sparkles,
+  Flower2,
   HeartHandshake,
   Crown
 };
@@ -23,17 +23,17 @@ export default function ServicesGrid({ services, onSelectService }) {
             <span>हमारी मुख्य सेवाएं</span>
           </div>
           <h2 className="text-3xl md:text-4xl font-bold font-serif text-stone-900">
-            वैदिक ज्योतिष एवं पूजार्थ मुख्य सेवाएं
+            वैदिक ज्योतिष एवं पूजा की प्रमुख सेवाएँ
           </h2>
           <p className="text-stone-600 text-sm md:text-base">
-            आचार्य अंकित मिश्रा द्वारा शास्त्र सम्मत विधि विधान से संचालित आठ प्रमुख आध्यात्मिक सेवाएं
+            आचार्य अंकित मिश्रा के मार्गदर्शन में शास्त्रसम्मत विधि से संचालित आठ प्रमुख आध्यात्मिक सेवाएँ।
           </p>
         </div>
 
         {/* 8 Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {services.map((service) => {
-            const IconComp = iconMap[service.iconName] || Sparkles;
+            const IconComp = iconMap[service.iconName] || Flower2;
             return (
               <div 
                 key={service.id}

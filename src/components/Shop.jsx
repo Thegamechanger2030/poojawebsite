@@ -2,12 +2,19 @@ import React, { useState } from 'react';
 import { ShoppingBag, ShieldCheck, Filter } from 'lucide-react';
 import DevotionalArtwork from './DevotionalArtwork';
 
-export default function Shop({ products, onAddToCart, searchQuery }) {
+const GEMSTONE_CATEGORY = 'Certified Rashi Ratna';
+
+export default function Shop({ products, onAddToCart, searchQuery, showGemstones = false }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
 
-  const categories = ['All', ...new Set(products.map(product => product.category))];
+  const visibleProducts = products.filter(product => (
+    showGemstones
+      ? product.category === GEMSTONE_CATEGORY
+      : product.category !== GEMSTONE_CATEGORY
+  ));
+  const categories = ['All', ...new Set(visibleProducts.map(product => product.category))];
 
-  const filteredProducts = products.filter(prod => {
+  const filteredProducts = visibleProducts.filter(prod => {
     const matchesCategory = selectedCategory === 'All' || prod.category === selectedCategory;
     const matchesSearch = !searchQuery || 
       prod.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -17,26 +24,30 @@ export default function Shop({ products, onAddToCart, searchQuery }) {
   });
 
   return (
-    <section id="shop-section" className="py-16 bg-gradient-to-b from-amber-50 to-white">
+    <section id={showGemstones ? 'gemstones-section' : 'shop-section'} className="py-16 bg-gradient-to-b from-amber-50 to-white">
       <div className="max-w-7xl mx-auto px-4 space-y-8">
         
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-amber-200 pb-6">
           <div>
             <div className="inline-flex items-center gap-1.5 bg-amber-100 px-3 py-1 rounded-full text-xs font-bold text-amber-950 uppercase tracking-wide mb-2">
-              <ShoppingBag className="w-3.5 h-3.5 text-rose-900" />
-              <span>Samagri & Certified Gemstones Store</span>
+              {showGemstones
+                ? <ShieldCheck className="w-3.5 h-3.5 text-rose-900" />
+                : <ShoppingBag className="w-3.5 h-3.5 text-rose-900" />}
+              <span>{showGemstones ? 'Certified Gemstones' : 'Pooja Samagri Store'}</span>
             </div>
             <h2 className="text-3xl font-bold font-serif text-stone-900">
-              पूजा सामग्री एवं प्रमाणित राशि रत्न दुकान
+              {showGemstones ? 'प्रमाणित राशि रत्न' : 'पूजा सामग्री दुकान'}
             </h2>
             <p className="text-stone-600 text-sm mt-1">
-              Handcrafted Yagyopaveet, Pure Ashtagandha Chandan, Occasion Puja Kits & ISO Certified Gemstones.
+              {showGemstones
+                ? 'Explore certified natural gemstones with lab verification and traditional mantra energization.'
+                : 'Handcrafted Yagyopaveet, Pure Ashtagandha Chandan and occasion puja kits.'}
             </p>
           </div>
 
           {/* Category Filter */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+          {!showGemstones && <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
             <Filter className="w-4 h-4 text-amber-700 flex-shrink-0" />
             {categories.map(cat => (
               <button
@@ -51,7 +62,7 @@ export default function Shop({ products, onAddToCart, searchQuery }) {
                 {cat}
               </button>
             ))}
-          </div>
+          </div>}
         </div>
 
         {/* Product Cards Grid */}

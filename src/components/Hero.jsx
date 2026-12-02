@@ -1,6 +1,7 @@
 import React from 'react';
-import { Sparkles, Calendar, ShoppingBag, Award, CheckCircle, Mail } from 'lucide-react';
+import { Flower2, Sun, Calendar, ShoppingBag, Award, CheckCircle, Mail } from 'lucide-react';
 import DevotionalArtwork from './DevotionalArtwork';
+import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK } from '../config/contact';
 
 export default function Hero({ onNavigate }) {
   return (
@@ -18,12 +19,12 @@ export default function Hero({ onNavigate }) {
         {/* Left Column: Devotional Copy & 3 Main CTAs */}
         <div className="lg:col-span-7 space-y-6">
           <div className="inline-flex items-center gap-2 bg-rose-100/80 border border-rose-300 text-rose-950 px-3.5 py-1.5 rounded-full text-xs font-semibold">
-            <Sparkles className="w-4 h-4 text-amber-600 animate-spin" style={{ animationDuration: '6s' }} />
-            <span>शास्त्र सम्मत वैदिक अनुष्ठान एवं सटीक ज्योतिष समाधान</span>
+            <Flower2 className="hero-devotional-icon w-4 h-4 text-amber-600" />
+            <span>शास्त्रसम्मत वैदिक अनुष्ठान एवं ज्योतिषीय परामर्श</span>
           </div>
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold font-serif text-stone-900 leading-tight">
-            मां राजराजेश्वरी <br />
+            माँ राजराजेश्वरी <br />
             <span className="gold-gradient-text italic font-normal">दिव्य आशीर्वाद एवं वैदिक पूजन</span>
           </h1>
 
@@ -32,8 +33,7 @@ export default function Hero({ onNavigate }) {
           </p>
 
           <p className="text-stone-700 text-sm sm:text-base max-w-2xl leading-relaxed">
-            बरेली के सुप्रसिद्ध <strong className="text-rose-900">आचार्य अंकित मिश्रा</strong> द्वारा संचालित। 
-            अपने गृह प्रवेश, वास्तु शांति, नवग्रह दोष निवारण या राशि रत्न परामर्श के लिए अनुभवी वैदिक ब्राह्मणों की बुकिंग करें एवं 100% शुद्ध सामग्री अपने द्वार पाएं।
+            <strong className="text-rose-900">आचार्य अंकित मिश्रा</strong> के मार्गदर्शन में गृह प्रवेश, वास्तु शांति, नवग्रह शांति और राशि रत्न परामर्श के लिए अनुभवी वैदिक पंडित बुक करें। शुद्ध पूजा-सामग्री आपके घर तक पहुँचाई जाती है।
           </p>
 
           {/* Main action buttons */}
@@ -58,7 +58,7 @@ export default function Hero({ onNavigate }) {
               onClick={() => onNavigate('kundali')}
               className="btn-gold text-base py-3.5 px-6 text-stone-900"
             >
-              <Sparkles className="w-5 h-5 text-amber-950" />
+              <Sun className="w-5 h-5 text-amber-950" />
               <span>Free Kundali Report</span>
             </button>
           </div>
@@ -71,11 +71,11 @@ export default function Hero({ onNavigate }) {
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-              <span>Complete Samagri Kit Included</span>
+              <span>Complete Puja Samagri Kit Included</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-              <span>Instant WhatsApp Confirm</span>
+              <span>Instant WhatsApp Confirmation</span>
             </div>
           </div>
         </div>
@@ -118,13 +118,13 @@ export default function Hero({ onNavigate }) {
               <div className="bg-rose-900/80 border border-amber-400/40 rounded-xl p-3 space-y-1.5 text-xs">
                 <div className="text-amber-300 font-semibold flex flex-wrap items-center justify-center gap-1">
                   <span>संपर्क सूत्र:</span>
-                  <a href="tel:9410202087" className="underline hover:text-white font-mono text-sm">9410202087</a>
+                  <a href={`tel:${CONTACT_PHONE_LINK}`} className="underline hover:text-white font-mono text-sm">{CONTACT_PHONE_DISPLAY}</a>
                 </div>
-                <a href="mailto:info@maarajrajeshwari.com" className="flex items-center justify-center gap-1 text-amber-100 underline hover:text-white">
+                <a href={`mailto:${CONTACT_EMAIL}`} className="flex items-center justify-center gap-1 text-amber-100 underline hover:text-white">
                   <Mail className="h-3.5 w-3.5" />
-                  <span>info@maarajrajeshwari.com</span>
+                  <span>{CONTACT_EMAIL}</span>
                 </a>
-                <p className="text-[11px] text-amber-100/70">मां राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र, बरेली (उ.प्र.)</p>
+                <p className="text-[11px] text-amber-100/70">माँ राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र, बरेली (उ.प्र.)</p>
               </div>
 
               {/* Quick Trust Badges */}

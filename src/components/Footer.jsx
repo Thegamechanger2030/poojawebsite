@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Phone, Mail, MapPin, Heart } from 'lucide-react';
+import { Phone, Mail, MapPin, Heart, MessageCircle } from 'lucide-react';
+import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, WHATSAPP_NUMBER } from '../config/contact';
 
 export default function Footer({ onNavigate }) {
   const [activePolicyModal, setActivePolicyModal] = useState(null);
@@ -15,11 +16,11 @@ export default function Footer({ onNavigate }) {
     },
     astrology: {
       title: 'Astrology Disclaimer (ज्योतिष परामर्श डिस्क्लेमर)',
-      text: 'Astrological guidance and Kundali reports are based on ancient Vedic calculations. Results vary based on individual karma. We never make fear-inducing or false guaranteed claim statements.'
+      text: 'Astrological guidance and Kundali reports are based on traditional Vedic calculations. Results may vary. We do not make fear-inducing claims or guarantee specific outcomes.'
     },
     terms: {
       title: 'Terms of Service & Privacy (सेवा शर्तें एवं गोपनीयता)',
-      text: 'Your birth details and Kundali data are strictly confidential and protected under strict privacy protocols.'
+      text: 'Your birth details and Kundali data are handled confidentially in accordance with our privacy practices.'
     }
   };
 
@@ -55,15 +56,21 @@ export default function Footer({ onNavigate }) {
             <div className="p-3 bg-black/40 border border-amber-400/30 rounded-2xl space-y-1.5 text-xs text-amber-200">
               <div className="flex items-center gap-2 font-mono">
                 <Phone className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                <a href="tel:9410202087" className="hover:underline">9410202087</a>
+                <a href={`tel:${CONTACT_PHONE_LINK}`} className="hover:underline">{CONTACT_PHONE_DISPLAY}</a>
+              </div>
+              <div className="flex items-center gap-2">
+                <MessageCircle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noreferrer" className="hover:underline">
+                  WhatsApp: {CONTACT_PHONE_DISPLAY}
+                </a>
               </div>
               <div className="flex items-center gap-2 break-all">
                 <Mail className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                <a href="mailto:info@maarajrajeshwari.com" className="hover:underline">info@maarajrajeshwari.com</a>
+                <a href={`mailto:${CONTACT_EMAIL}`} className="hover:underline">{CONTACT_EMAIL}</a>
               </div>
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                <span>मां राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र, बरेली (उ.प्र.)</span>
+                <span>                माँ राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र, बरेली (उ.प्र.)</span>
               </div>
             </div>
           </div>

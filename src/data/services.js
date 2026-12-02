@@ -23,7 +23,7 @@ export const SERVICES = [
     titleEng: 'Puja Path & Anushthan',
     subTitle: 'गृह प्रवेश, भूमि पूजन, यज्ञ, जप, हवन आदि',
     iconName: 'Flame',
-    desc: 'Vedic standard rituals performed by expert Brahmins at your home, office, or online (E-Puja).',
+    desc: 'Vedic rituals performed by experienced Brahmins at your home, office, or online (E-Puja).',
     badge: 'Vedic Vidhi'
   },
   {
@@ -49,7 +49,7 @@ export const SERVICES = [
     titleHindi: 'हर्बल कुमकुम / तिलक / चंदन',
     titleEng: 'Herbal Kumkum & Chandan',
     subTitle: 'प्राकृतिक एवं शुद्ध अष्टगन्ध एवं चंदन',
-    iconName: 'Sparkles',
+    iconName: 'Flower2',
     desc: '100% natural, chemical-free herbal tilak made from saffron, Kasturi sandalwood, and sacred flowers.',
     badge: 'Natural'
   },

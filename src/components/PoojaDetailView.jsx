@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { 
-  X, Clock, Users, ShieldCheck, Sparkles, CheckCircle, 
+  X, Clock, Users, ShieldCheck, Video, CheckCircle,
   HelpCircle, ChevronDown, Flower2, AlertCircle, BookOpen
 } from 'lucide-react';
 import { PUJA_IMAGE_OVERRIDES } from '../data/pujas';
 import DevotionalArtwork from './DevotionalArtwork';
 import PujaPhoto from './PujaPhoto';
 
-export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, onSelectRelatedPuja }) {
+export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, onSelectRelatedPuja, isEpooja = false }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [selectedPkgIndex, setSelectedPkgIndex] = useState(0);
   const [expandedFaq, setExpandedFaq] = useState(null);
@@ -138,7 +138,9 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
               <Users className="w-4 h-4 text-amber-700" />
               <div>
                 <span className="text-[10px] text-stone-500 block uppercase font-semibold">Vedic Pandits</span>
-                <span className="font-bold text-stone-800">{currentPackage.pandits || puja.panditCount} Gurukul Verified</span>
+                <span className="font-bold text-stone-800">
+                  {currentPackage.pandits || puja.panditCount} Gurukul-verified {((currentPackage.pandits || puja.panditCount) === 1) ? 'Pandit' : 'Pandits'}
+                </span>
               </div>
             </div>
 
@@ -151,7 +153,9 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
             </div>
 
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-600" />
+              {isEpooja
+                ? <Video className="w-4 h-4 text-amber-600" />
+                : <Flower2 className="w-4 h-4 text-amber-600" />}
               <div>
                 <span className="text-[10px] text-stone-500 block uppercase font-semibold">Guidance</span>
                 <span className="font-bold text-[#D94E1F]">Acharya Ankit Mishra</span>
@@ -242,7 +246,7 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
               <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl space-y-3 shadow-sm">
                 <h4 className="font-bold text-emerald-900 flex items-center gap-2 text-sm">
                   <CheckCircle className="w-5 h-5 text-emerald-700" />
-                  <span>Items Supplied By Pandit Ji (पंडित जी द्वारा)</span>
+                  <span>Items Supplied by Pandit Ji (पंडित जी द्वारा)</span>
                 </h4>
                 <ul className="space-y-2 text-xs text-stone-700">
                   {(puja.details?.samagriByPandit || ['Desi Cow Ghee', 'Hawan Herbs & Wood', 'Kumkum, Akshat, Chandan', 'Mouli & Janeyu', 'Gangajal']).map((item, i) => (
@@ -257,7 +261,7 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
               <div className="bg-amber-50 border border-amber-300/80 p-4 rounded-2xl space-y-3 shadow-sm">
                 <h4 className="font-bold text-amber-900 flex items-center gap-2 text-sm">
                   <AlertCircle className="w-5 h-5 text-amber-700" />
-                  <span>Items Arranged By Host (यजमान द्वारा)</span>
+                  <span>Items Arranged by the Host (यजमान द्वारा)</span>
                 </h4>
                 <ul className="space-y-2 text-xs text-stone-700">
                   {(puja.details?.samagriByHost || ['Fresh Flowers & Garland', 'Fresh Fruits & Bananas', 'Coconut', 'Clean Utensils & Diya Lamps']).map((item, i) => (
@@ -275,7 +279,7 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
           {activeTab === 'packages' && (
             <div className="space-y-4 animate-fadeIn">
               <h3 className="font-serif font-bold text-base text-[#D94E1F]">
-                Select Package Option (उपलब्ध पूजा पैकेज)
+                Select a Package (उपलब्ध पूजा पैकेज)
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -303,7 +307,7 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
                       <p className="text-xs text-stone-600 leading-relaxed">{pkg.desc}</p>
                       <div className="text-[11px] text-amber-800 font-medium flex items-center gap-1">
                         <Users className="w-3.5 h-3.5 text-[#D94E1F]" />
-                        <span>{pkg.pandits || puja.panditCount} Gurukul Trained Pandits</span>
+                        <span>{pkg.pandits || puja.panditCount} Gurukul-trained Vedic {(pkg.pandits || puja.panditCount) === 1 ? 'Pandit' : 'Pandits'}</span>
                       </div>
                     </div>
 

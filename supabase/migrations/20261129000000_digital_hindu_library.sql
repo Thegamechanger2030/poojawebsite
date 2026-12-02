@@ -31,17 +31,32 @@ create table if not exists public.library_contents (
   is_published boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  search_vector tsvector generated always as (
-    to_tsvector(
-      'simple'::regconfig,
-      coalesce(title, '') || ' '
-      || coalesce(deity, '') || ' '
-      || coalesce(category, '') || ' '
-      || coalesce(summary, '') || ' '
-      || coalesce(array_to_string(keywords, ' '), '')
-    )
-  ) stored
+  search_vector tsvector not null default ''::tsvector
 );
+
+create or replace function public.set_library_search_vector()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.search_vector := to_tsvector(
+    'simple'::regconfig,
+    coalesce(new.title, '') || ' '
+    || coalesce(new.deity, '') || ' '
+    || coalesce(new.category, '') || ' '
+    || coalesce(new.summary, '') || ' '
+    || coalesce(array_to_string(new.keywords, ' '), '')
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists library_contents_search_vector_update on public.library_contents;
+create trigger library_contents_search_vector_update
+  before insert or update of title, deity, category, summary, keywords
+  on public.library_contents
+  for each row execute function public.set_library_search_vector();
 
 create unique index if not exists library_contents_slug_idx
   on public.library_contents (slug);
@@ -235,3 +250,5 @@ set puja_vidhi_steps = '[
 ]'::jsonb
 where slug = 'maa-rajrajeshwari-puja-vidhi'
   and puja_vidhi_steps = '[]'::jsonb;
+
+notify pgrst, 'reload schema';

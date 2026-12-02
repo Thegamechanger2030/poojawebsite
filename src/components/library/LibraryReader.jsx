@@ -312,7 +312,7 @@ export default function LibraryReader({ slug, onOpenContent, onBackToLibrary, on
         {shouldShowBooking && (
           <section className="mt-8 rounded-3xl border border-[#e3d2b8] bg-[#f2e4cd] p-5 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6">
             <p className="max-w-2xl text-sm leading-6 text-[#5b4030]">
-              Want to perform this Puja authentically with an experienced Vedic Pandit?
+              Would you like an experienced Vedic pandit to perform this puja?
             </p>
             <button
               type="button"

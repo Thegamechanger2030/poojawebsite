@@ -49,7 +49,9 @@ export default function PujaDetailModal({ puja, onClose, onBookPackage }) {
               <Users className="w-5 h-5 text-amber-700" />
               <div>
                 <span className="text-[10px] text-stone-500 block">Pandits</span>
-                <span className="font-bold text-stone-800">{currentPackage.pandits || puja.panditCount} Gurukul Verified</span>
+                <span className="font-bold text-stone-800">
+                  {currentPackage.pandits || puja.panditCount} Gurukul-verified {((currentPackage.pandits || puja.panditCount) === 1) ? 'Pandit' : 'Pandits'}
+                </span>
               </div>
             </div>
 
@@ -73,7 +75,7 @@ export default function PujaDetailModal({ puja, onClose, onBookPackage }) {
 
           {/* Package selection */}
           <div className="space-y-3">
-            <h3 className="font-serif font-bold text-rose-950 text-base">Select Package (पैकेज चुनें)</h3>
+            <h3 className="font-serif font-bold text-rose-950 text-base">Select a Package (पैकेज चुनें)</h3>
             
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {puja.packages.map((pkg, idx) => (
@@ -106,7 +108,7 @@ export default function PujaDetailModal({ puja, onClose, onBookPackage }) {
             <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl space-y-2">
               <h4 className="font-bold text-emerald-900 flex items-center gap-1.5 text-xs">
                 <CheckCircle className="w-4 h-4 text-emerald-700" />
-                <span>Items Provided By Pandit (पंडित जी लाएंगे)</span>
+                <span>Items provided by the pandit (पंडित जी लाएँगे)</span>
               </h4>
               <ul className="space-y-1 text-xs text-stone-700 list-disc list-inside">
                 {puja.details.samagriByPandit.map((item, i) => (
@@ -118,7 +120,7 @@ export default function PujaDetailModal({ puja, onClose, onBookPackage }) {
             <div className="bg-amber-50 border border-amber-300 p-3.5 rounded-2xl space-y-2">
               <h4 className="font-bold text-amber-900 flex items-center gap-1.5 text-xs">
                 <AlertCircle className="w-4 h-4 text-amber-700" />
-                <span>Items Arranged By Host (यजमान द्वारा)</span>
+                <span>Items arranged by the host (यजमान द्वारा)</span>
               </h4>
               <ul className="space-y-1 text-xs text-stone-700 list-disc list-inside">
                 {puja.details.samagriByHost.map((item, i) => (

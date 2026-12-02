@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { PUJA_IMAGE_OVERRIDES } from '../data/pujas';
 import { PUJA_GALLERY } from '../data/pujaGallery';
 import { 
-  Search, Filter, Sparkles, Clock, Users, Flower2,
+  Search, Filter, Video, Clock, Users, Flower2,
   Calendar, Check
 } from 'lucide-react';
 import DevotionalArtwork from './DevotionalArtwork';
@@ -14,7 +14,8 @@ export default function PoojaSection({
   festivals,
   onSelectPuja,
   onBookPuja,
-  initialSearchQuery = ''
+  initialSearchQuery = '',
+  isEpooja = false
 }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
@@ -38,7 +39,7 @@ export default function PoojaSection({
   );
 
   // Filtered Poojas List
-  const filteredPujas = pujas.filter(puja => {
+  const filteredPujas = pujas.filter(puja => puja.id !== 'saraswati-pooja' && puja.slug !== 'saraswati-pooja').filter(puja => {
     const matchesCategory = selectedCategory === 'All' || puja.category === selectedCategory;
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch = !q || 
@@ -48,6 +49,8 @@ export default function PoojaSection({
       puja.category.toLowerCase().includes(q);
     return matchesCategory && matchesSearch;
   });
+  const HeroIcon = isEpooja ? Video : Flower2;
+
   return (
     <div id="pooja-section-root" className="min-h-screen bg-[#FFF9F0] py-8 sm:py-12 space-y-12 sm:space-y-16">
       
@@ -60,16 +63,18 @@ export default function PoojaSection({
           
           <div className="relative z-10 max-w-3xl space-y-4">
             <div className="inline-flex items-center gap-2 bg-black/30 border border-amber-400/40 px-3.5 py-1 rounded-full text-xs font-bold text-amber-300 uppercase tracking-widest backdrop-blur-md">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Vedic Rituals & Anushthan</span>
+              <HeroIcon className="w-3.5 h-3.5 text-amber-400" />
+              <span>{isEpooja ? 'घर बैठे ऑनलाइन पूजा' : 'Vedic Rituals & Anushthan'}</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-extrabold font-serif text-amber-300 leading-tight tracking-tight">
-              पवित्र वैदिक पूजा एवं अनुष्ठान
+              {isEpooja ? 'ऑनलाइन वैदिक ई-पूजा एवं संकल्प' : 'पवित्र वैदिक पूजा एवं अनुष्ठान'}
             </h1>
 
             <p className="text-amber-100/95 text-sm sm:text-base leading-relaxed font-sans font-normal max-w-2xl">
-              Select from over 25+ authentic Vedic pujas, kathas, and yagnas. Performed by verified Gurukul Brahmins under the expert guidance of Acharya Ankit Mishra.
+              {isEpooja
+                ? 'घर बैठे अपनी पसंद की वैदिक पूजा बुक करें। बुकिंग की पुष्टि के बाद WhatsApp पर ऑनलाइन जुड़ने की जानकारी साझा की जाएगी। चेकआउट में ई-पूजा विकल्प पहले से चुना रहेगा।'
+                : 'Choose from 25+ authentic Vedic pujas, kathas, and yagnas, performed by verified Gurukul-trained Brahmins under Acharya Ankit Mishra’s guidance.'}
             </p>
 
             {/* Live Search Bar */}
@@ -103,7 +108,7 @@ export default function PoojaSection({
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-[#D94E1F]" />
             <h2 className="text-lg font-serif font-bold text-stone-900">
-              Browse by Pooja Category
+              {isEpooja ? 'ई-पूजा की श्रेणी चुनें' : 'Browse by Pooja Category'}
             </h2>
           </div>
 
@@ -129,7 +134,9 @@ export default function PoojaSection({
       <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold font-serif text-stone-900">
-            {selectedCategory === 'All' ? 'All Vedic Poojas & Anushthans (पवित्र वैदिक अनुष्ठान)' : `${selectedCategory} (${filteredPujas.length})`}
+            {selectedCategory === 'All'
+              ? (isEpooja ? 'सभी ऑनलाइन पूजाएं' : 'All Vedic Poojas & Anushthans (पवित्र वैदिक अनुष्ठान)')
+              : `${selectedCategory} (${filteredPujas.length})`}
           </h2>
           <span className="text-xs text-stone-600 font-medium">
             Showing {filteredPujas.length} Rituals
@@ -212,11 +219,11 @@ export default function PoojaSection({
                     <div className="space-y-1.5 text-xs text-stone-700 font-medium">
                       <div className="flex items-center gap-2">
                         <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                        <span>Includes complete Ghee & Hawan Samagri</span>
+                        <span>{isEpooja ? 'आचार्य जी द्वारा वैदिक विधि से पूजा' : 'Includes complete Ghee & Hawan Samagri'}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                        <span>Mantra Chanting & Custom Sankalp</span>
+                        <span>{isEpooja ? 'बुकिंग पुष्टि पर WhatsApp से जुड़ने की जानकारी' : 'Mantra Chanting & Custom Sankalp'}</span>
                       </div>
                     </div>
                   </div>
@@ -225,7 +232,9 @@ export default function PoojaSection({
                 {/* Card Action Footer */}
                 <div className="p-5 pt-0 border-t border-amber-100 flex items-center justify-between gap-3 mt-4">
                   <div>
-                    <span className="text-[10px] text-stone-500 uppercase block font-semibold">Starting Price</span>
+                    <span className="text-[10px] text-stone-500 uppercase block font-semibold">
+                      {isEpooja ? 'ई-पूजा का शुरुआती मूल्य' : 'Starting Price'}
+                    </span>
                     <span className="text-xl font-bold text-[#D94E1F] font-serif">₹{puja.startingPrice.toLocaleString()}</span>
                   </div>
 
@@ -242,7 +251,7 @@ export default function PoojaSection({
                       className="bg-[#D94E1F] hover:bg-[#A83200] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md hover:shadow-lg transition cursor-pointer flex items-center gap-1"
                     >
                       <Flower2 className="w-3.5 h-3.5 text-amber-300" />
-                      <span>Book Now</span>
+                      <span>{isEpooja ? 'ई-पूजा बुक करें' : 'Book Now'}</span>
                     </button>
                   </div>
                 </div>

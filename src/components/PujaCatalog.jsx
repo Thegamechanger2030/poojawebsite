@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PUJAS } from '../data/pujas';
-import { Clock, Users, Check, Sparkles, Filter } from 'lucide-react';
+import { Clock, Users, Check, Flower2, Filter } from 'lucide-react';
 import DevotionalArtwork from './DevotionalArtwork';
 
 export default function PujaCatalog({ onSelectPuja, onBookPuja, searchQuery }) {
@@ -25,14 +25,14 @@ export default function PujaCatalog({ onSelectPuja, onBookPuja, searchQuery }) {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-amber-200 pb-6">
           <div>
             <div className="inline-flex items-center gap-1.5 bg-rose-100 px-3 py-1 rounded-full text-xs font-bold text-rose-950 uppercase tracking-wide mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+              <Flower2 className="w-3.5 h-3.5 text-amber-600" />
               <span>Maa Rajrajeshwari Puja Booking</span>
             </div>
             <h2 className="text-3xl font-bold font-serif text-stone-900">
               वैदिक पूजन सूची (Book a Vedic Pandit)
             </h2>
             <p className="text-stone-600 text-sm mt-1">
-              Select an auspicious puja package with authentic pandit verification & complete samagri delivery.
+              Choose an auspicious puja package with verified pandits and complete samagri delivery.
             </p>
           </div>
 
@@ -98,7 +98,7 @@ export default function PujaCatalog({ onSelectPuja, onBookPuja, searchQuery }) {
                     </div>
                     <div className="flex items-center gap-1.5 font-medium">
                       <Users className="w-4 h-4 text-amber-700" />
-                      <span>{puja.panditCount} Learned Pandits</span>
+                      <span>{puja.panditCount} Experienced Vedic {puja.panditCount === 1 ? 'Pandit' : 'Pandits'}</span>
                     </div>
                   </div>
 

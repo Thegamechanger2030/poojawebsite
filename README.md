@@ -9,7 +9,7 @@ Official website for **Maa Rajrajeshwari Puja Platform**, using the site's own d
 - **Brand**: मां राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र (Maa Rajrajeshwari Puja)
 - **Acharya**: आचार्य अंकित मिश्रा (Acharya Ankit Mishra)
 - **Location**: बरेली (उ.प्र.) [Bareilly, Uttar Pradesh]
-- **Contact**: +91 9410202087, info@maarajrajeshwari.com
+- **Contact**: +91 9410202087, shremrr26@gmail.com
 - **Services**: Kundali Vishleshan, Certified Rashi Ratna, Puja & Anushthan, Grah Dosh Nivaran, Yagyopaveet, Herbal Kumkum & Chandan, Gau Seva & Vishesh Sadhna (Baglamukhi, Navchandi, Mahamrityunjay).
 
 ---
@@ -124,5 +124,12 @@ claiming a request was saved.
 The Digital Hindu Library is available at `/library`. Its migration adds
 published library records and public-read/admin-write policies; the initial
 published entries can be edited in the Supabase SQL Editor by an authorized
-site administrator. Configure the production host to serve the app entry point
-for `/library` and `/library/:slug` so direct links and refreshes work.
+site administrator. For a fresh project, apply all migrations in timestamp
+order. If the earlier site/admin migrations are already applied but the Library
+reports that `public.library_contents` cannot be found, apply
+`20261129000000_digital_hindu_library.sql` first, then
+`20261202000000_add_scanned_stotras.sql` in the Supabase SQL Editor. The first
+migration creates the table; the second inserts the additional stotras. Both
+request a PostgREST schema refresh after running. Configure the production host
+to serve the app entry point for `/library` and `/library/:slug` so direct
+links and refreshes work.

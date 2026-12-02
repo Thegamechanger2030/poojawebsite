@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Calendar, BookOpen, ArrowRight, CheckCircle2, Crown } from 'lucide-react';
 import KundaliCalculator from './KundaliCalculator';
-import kalashArtwork from '../../ChatGPT Image Sep 30, 2026, 12_08_01 AM.png';
+import TrustStrip from './TrustStrip';
+import kalashArtwork from '../../Kalash.png';
 
 export default function SampleHero({ onNavigate }) {
   const [selectedPackage, setSelectedPackage] = useState('');
@@ -24,7 +25,7 @@ export default function SampleHero({ onNavigate }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           
           {/* Left Column: Heading, Subtitle, Sanskrit Shloka & CTA Buttons */}
-          <div className="lg:col-span-7 space-y-5 text-left">
+          <div className="hero-copy-panel lg:col-span-7 space-y-5 text-left">
             <div className="shloka-tag font-hindi text-[#7b1e1b] font-bold text-sm sm:text-base tracking-wide flex items-center gap-2">
               <span>॥ जय माँ राजराजेश्वरी ॥</span>
             </div>
@@ -63,6 +64,7 @@ export default function SampleHero({ onNavigate }) {
                 <span>Explore Services</span>
               </button>
             </div>
+            <TrustStrip />
           </div>
 
           {/* Kundali form is the primary action on the homepage */}
@@ -147,7 +149,7 @@ export default function SampleHero({ onNavigate }) {
             </div>
             <div>
               <h4 className="font-bold text-[#67231b] text-base font-serif group-hover:text-[#9e3510] transition-colors">Pooja Services</h4>
-              <p className="text-xs text-[#68472e] font-medium mt-0.5">Various Pooja & Anushthan</p>
+              <p className="text-xs text-[#68472e] font-medium mt-0.5">Pooja and Anushthan</p>
             </div>
           </div>
 
@@ -201,7 +203,7 @@ export default function SampleHero({ onNavigate }) {
             <div className="rounded-2xl overflow-hidden border-2 border-amber-300/80 shadow-md h-full min-h-[280px] bg-amber-50">
               <img
                 src={kalashArtwork}
-                alt="Mangal pavitra golden kalash"
+                alt="A sacred golden kalash"
                 className="w-full h-[320px] sm:h-[370px] object-cover object-center hover:scale-105 transition-transform duration-500"
               />
             </div>

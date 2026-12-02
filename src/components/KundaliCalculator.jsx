@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { Mail, MessageCircle, User } from 'lucide-react';
-
-const PANDIT_WHATSAPP = '919410202087';
-const PANDIT_EMAIL = 'shreemrr26@gmail.com';
+import { CONTACT_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
 
 export default function KundaliCalculator({
   compact = false,
@@ -42,8 +40,8 @@ export default function KundaliCalculator({
         'Kripya full Kundali ki fees aur aage ki prakriya batayein.'
       ].join('\n')
     : '';
-  const whatsappUrl = `https://wa.me/${PANDIT_WHATSAPP}?text=${encodeURIComponent(requestMessage)}`;
-  const emailUrl = `mailto:${PANDIT_EMAIL}?subject=${encodeURIComponent('Vedic Kundali request')}&body=${encodeURIComponent(requestMessage)}`;
+  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(requestMessage)}`;
+  const emailUrl = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Vedic Kundali request')}&body=${encodeURIComponent(requestMessage)}`;
 
   if (compact) {
     const compactInputClass = 'w-full rounded-lg border border-[#d5a84e] bg-[#fff9ed] px-3 py-2.5 text-sm text-[#452017] placeholder-[#9b8174] outline-none transition focus:border-amber-300 focus:ring-2 focus:ring-amber-300/30';
@@ -144,7 +142,7 @@ export default function KundaliCalculator({
               className="kundali-home-submit mt-1 inline-flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
             >
               <MessageCircle className="h-4 w-4" />
-              कुंडली Summary प्राप्त करें
+              कुंडली का अनुरोध भेजें
             </button>
             {selectedPackage && onSelectPackage && (
               <button
@@ -173,7 +171,7 @@ export default function KundaliCalculator({
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200/50 bg-white/10 px-3 py-2.5 text-xs font-bold text-[#fff1d2] transition hover:bg-white/15"
               >
                 <Mail className="h-4 w-4" />
-                Email पर भेजें
+                ईमेल से भेजें
               </a>
             </div>
           )}
@@ -307,18 +305,18 @@ export default function KundaliCalculator({
               </div>
               <div className="space-y-2">
                 <h4 className="text-xl font-bold font-serif text-[#7C2D12]">
-                  {requestDetails ? 'अपनी कुंडली का अनुरोध भेजें' : 'Pandit ji से अपनी कुंडली मंगाएं'}
+                  {requestDetails ? 'अपनी कुंडली का अनुरोध भेजें' : 'पंडित जी से अपनी कुंडली मँगाएँ'}
                 </h4>
                 <p className="text-sm text-[#51351F] max-w-lg">
                   {requestDetails
-                    ? `आपकी जन्म जानकारी ${requestDetails.name} के नाम से message में जोड़ दी गई है। भेजने से पहले details जांच लें।`
-                    : 'जन्म विवरण भरने के बाद WhatsApp या email से Pandit ji को अनुरोध भेजें।'}
+                    ? `आपकी जन्म जानकारी ${requestDetails.name} के नाम से संदेश में जोड़ दी गई है। भेजने से पहले जानकारी जाँच लें।`
+                    : 'जन्म विवरण भरने के बाद WhatsApp या ईमेल से पंडित जी को अनुरोध भेजें।'}
                 </p>
               </div>
               <div className="rounded-2xl border border-[#D6A13C]/50 bg-[#FFF3D4] px-5 py-4 text-sm">
                 <p className="font-semibold text-[#713B16]">विस्तृत / Full Kundali सशुल्क है।</p>
                 <p className="mt-1 text-xs text-[#51351F]">
-                  शुल्क और प्रक्रिया Pandit ji से अनुरोध भेजने पर confirm करें।
+                  शुल्क और प्रक्रिया जानने के लिए पंडित जी से संपर्क करें।
                 </p>
               </div>
               {requestDetails && (
@@ -337,7 +335,7 @@ export default function KundaliCalculator({
                     className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#A83200]/50 bg-[#FFF3D4] px-4 py-3 text-sm font-bold text-[#7C2D12] transition-colors hover:bg-[#FFE3A6]"
                   >
                     <Mail className="h-4 w-4" />
-                    Email पर भेजें
+                    ईमेल से भेजें
                   </a>
                 </div>
               )}

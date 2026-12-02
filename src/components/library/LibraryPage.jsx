@@ -1,26 +1,43 @@
-import React, { useEffect, useState } from 'react';
-import { BookOpen, Flame, Heart, Languages, Music2, Search, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, BookOpenText, Flower2, Flame, Heart, Music2, ScrollText, Search, Sparkles, Sun, X } from 'lucide-react';
 import { copyLibraryText, createLibraryShareText, readLibraryBookmarks } from '../../lib/libraryStorage';
 import { fetchDailyShloks, fetchLibraryContents, PAGE_SIZE } from '../../lib/library';
 import { LibraryCard, LibraryError, LibrarySkeletons } from './LibraryCards';
+import { CATEGORY_LABELS } from './libraryLabels';
 
 const DAILY_CYCLE_DAY = Math.floor(Date.now() / 86400000);
 const DEITIES = ['All', 'Maa Rajrajeshwari', 'Shiv', 'Hanuman', 'Ganesh', 'Durga', 'Vishnu'];
 const LANGUAGES = [
-  { id: 'hi', label: 'Hindi' },
-  { id: 'sa', label: 'Sanskrit' },
+  { id: 'hi', label: 'हिंदी' },
+  { id: 'sa', label: 'संस्कृत' },
   { id: 'en', label: 'English' }
 ];
-const CATEGORIES = [
-  { id: 'aarti', label: 'Aarti', icon: Flame },
-  { id: 'stotra', label: 'Stotra', icon: BookOpen },
-  { id: 'mantra', label: 'Mantra', icon: Sparkles },
-  { id: 'shlok', label: 'Shlok', icon: Languages },
-  { id: 'chaupai', label: 'Chaupai', icon: Music2 },
-  { id: 'puja_vidhi', label: 'Puja Vidhi', icon: Heart }
+const HERO_SHLOKAS = [
+  { verse: 'सा विद्या या विमुक्तये', meaning: 'सच्ची विद्या वही है जो मुक्ति और प्रकाश दे' },
+  { verse: 'न हि ज्ञानेन सदृशं पवित्रमिह विद्यते', meaning: 'इस संसार में ज्ञान के समान पवित्र कुछ भी नहीं है' },
+  { verse: 'विद्या ददाति विनयं, विनयाद् याति पात्रताम्', meaning: 'विद्या से विनम्रता और योग्यता आती है' }
 ];
+const CATEGORIES = [
+  { id: 'aarti', label: 'Aarti', detail: 'Sacred Aartis', icon: Flame },
+  { id: 'stotra', label: 'Stotra', detail: 'Devotional Stotras', icon: ScrollText },
+  { id: 'mantra', label: 'Mantra', detail: 'Sacred Mantras', mark: 'ॐ' },
+  { id: 'shlok', label: 'Shlok', detail: 'Wisdom in Shlokas', icon: BookOpenText },
+  { id: 'chaupai', label: 'Chaupai', detail: 'Devotional Chaupais', icon: Music2 },
+  { id: 'puja_vidhi', label: 'Puja Vidhi', detail: 'Ritual guides', icon: Flower2 }
+];
+const DEITY_ICONS = {
+  All: Sparkles,
+  'Maa Rajrajeshwari': Flower2,
+  Shiv: Flame,
+  Hanuman: Sun,
+  Ganesh: BookOpenText,
+  Durga: Flower2,
+  Vishnu: Sparkles
+};
 
 export default function LibraryPage({ onOpenContent }) {
+  const resultsRef = useRef(null);
+  const [heroShlokaIndex, setHeroShlokaIndex] = useState(0);
   const [search, setSearch] = useState('');
   const [deferredSearch, setDeferredSearch] = useState('');
   const [language, setLanguage] = useState('hi');
@@ -50,6 +67,13 @@ export default function LibraryPage({ onOpenContent }) {
   });
   const [actionMessage, setActionMessage] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setHeroShlokaIndex(index => (index + 1) % HERO_SHLOKAS.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const filterKey = JSON.stringify({ category, deity, language, search: deferredSearch });
   const currentRecent = recentState.key === filterKey
     ? recentState
@@ -165,10 +189,27 @@ export default function LibraryPage({ onOpenContent }) {
     ? dailyShloks[DAILY_CYCLE_DAY % dailyShloks.length]
     : null;
   const dailyText = dailyShlok?.content_by_language?.hi || '';
-  const resultTitle = search || category || deity
-    ? 'Library results'
-    : 'Recently added';
+  const resultTitle = category
+    ? `${CATEGORY_LABELS[category]} collection`
+    : deity
+      ? `${deity} content`
+      : search
+        ? 'Search results'
+        : 'Recently added';
   const recentHasMore = currentRecent.items.length < currentRecent.count;
+  const selectCategory = id => {
+    const nextCategory = category === id ? '' : id;
+    setCategory(nextCategory);
+
+    if (nextCategory) {
+      window.requestAnimationFrame(() => {
+        resultsRef.current?.scrollIntoView({
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          block: 'start'
+        });
+      });
+    }
+  };
   const retryContent = () => {
     setDailyLoading(true);
     setPopularLoading(true);
@@ -189,7 +230,7 @@ export default function LibraryPage({ onOpenContent }) {
   const handleCopyDaily = async () => {
     try {
       await copyLibraryText(dailyText);
-      setActionMessage('Shlok copied.');
+      setActionMessage('Shloka copied.');
     } catch (error) {
       setActionMessage(error.message);
     }
@@ -209,47 +250,62 @@ export default function LibraryPage({ onOpenContent }) {
   };
 
   return (
-    <div className="min-h-[65vh] bg-[#f7f1e8] px-4 pb-16 pt-8 text-[#382820] sm:px-6 sm:pt-12">
+    <div className="min-h-[65vh] bg-[radial-gradient(ellipse_at_top,#FFFDF8_0%,#FAF3E6_52%,#F7EEDB_100%)] px-4 pb-16 pt-8 text-[#3E1F14] sm:px-6 sm:pt-12">
       <div className="mx-auto max-w-6xl">
-        <section aria-labelledby="library-hero-title" className="premium-hero relative mb-8 grid overflow-hidden rounded-[2rem] border border-[#ead9bd] bg-[#fffaf2] shadow-[0_24px_70px_-42px_rgba(87,48,25,0.42)] lg:grid-cols-[1.08fr_0.92fr]">
+        <section aria-labelledby="library-hero-title" className="premium-hero relative mb-8 grid min-w-0 overflow-hidden rounded-[2rem] border border-[#E6C79C] bg-[#FFFDF8]/90 shadow-[0_24px_70px_-42px_rgba(87,48,25,0.42)] lg:grid-cols-[1.08fr_0.92fr]">
           <div className="pointer-events-none absolute -left-24 -top-28 h-64 w-64 rounded-full bg-[#f4dfbb]/45 blur-3xl" aria-hidden="true" />
-          <div className="relative z-10 flex flex-col justify-start p-6 pt-8 sm:p-9 sm:pt-10 lg:p-12">
-            <h1 id="library-hero-title" className="mt-0 max-w-xl font-serif text-[2.35rem] font-semibold leading-[1.12] tracking-tight text-[#482923] sm:text-5xl">
-              Welcome to Maa Rajrajeshwari Pooja <span className="text-[#a4512e]">Digital Library</span>
+          <div className="relative z-10 flex min-w-0 flex-col justify-center p-6 pt-7 sm:p-9 lg:p-12">
+            <div className="mb-6 flex w-fit max-w-full items-center gap-3 rounded-full border border-[#E6C79C] bg-white/90 py-2 pl-2 pr-4 shadow-[0_8px_24px_-18px_rgba(87,48,25,0.6)]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#8B261D] font-serif text-xl font-bold text-[#FFF7E9] shadow-sm" aria-hidden="true">ॐ</span>
+              <span key={heroShlokaIndex} className="library-hero-shloka min-w-0 text-left" aria-live="polite" aria-atomic="true">
+                <span className="library-devanagari block break-words font-serif text-sm font-bold leading-5 text-[#3E1F14] sm:text-base">{HERO_SHLOKAS[heroShlokaIndex].verse}</span>
+                <span className="library-devanagari mt-0.5 block text-xs leading-5 text-[#6B4E37]">{HERO_SHLOKAS[heroShlokaIndex].meaning}</span>
+              </span>
+            </div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C88A36]">Welcome to Maa Rajrajeshwari Pooja</p>
+            <h1 id="library-hero-title" className="mt-2 max-w-xl font-serif text-[2.35rem] font-semibold leading-[1.12] tracking-tight text-[#3E1F14] sm:text-5xl">
+              Digital <span className="text-[#8B261D]">Sanatan</span> Library
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-7 text-[#70594b] sm:text-base">
-              Aapke roz ke paath aur chintan ke liye aarti, stotra, mantra aur Sanatani gyan ka ek shaant, khojne-yogya sangrah.
+              दैनिक पाठ और चिंतन के लिए आरती, स्तोत्र, मंत्र और सनातन ज्ञान का एक शांत एवं प्रमाणिक संग्रह।
             </p>
 
-            <div className="mt-6">
-              <label htmlFor="library-search" className="sr-only">Search title, deity or keywords</label>
-              <div className="flex items-center gap-3 rounded-2xl border border-[#e4d6c3] bg-white px-4 py-3 shadow-[0_8px_24px_-18px_rgba(87,48,25,0.55)] transition focus-within:border-[#c9843b] focus-within:ring-2 focus-within:ring-[#eacb9e]/50">
-                <Search className="h-5 w-5 shrink-0 text-[#9a6a4b]" aria-hidden="true" />
+            <form
+              className="mt-6"
+              onSubmit={event => {
+                event.preventDefault();
+                setDeferredSearch(search);
+              }}
+            >
+              <label htmlFor="library-search" className="sr-only">Search titles, deities, or keywords</label>
+              <div className="flex min-w-0 items-center gap-2 rounded-full border-[1.5px] border-[#C88A36] bg-white p-1.5 shadow-[0_12px_30px_-20px_rgba(87,48,25,0.62)] transition focus-within:ring-2 focus-within:ring-[#E6C79C]/60 sm:gap-3 sm:p-2">
+                <Search className="ml-2 h-5 w-5 shrink-0 text-[#8B261D] sm:ml-3" aria-hidden="true" />
                 <input
                   id="library-search"
                   type="search"
                   value={search}
                   onChange={event => setSearch(event.target.value)}
-                  placeholder="Search title, deity or keywords..."
-                  className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#9b8a7b] sm:text-base"
+                  placeholder="शीर्षक, देवी-देवता या विषय खोजें..."
+                  className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm outline-none placeholder:text-[#9b8a7b] sm:px-2 sm:text-base"
                 />
                 {search && (
                   <button type="button" onClick={() => setSearch('')} className="rounded-full p-1 text-[#806554] hover:bg-[#f5ead8]" aria-label="Clear search">
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
+                <button type="submit" className="shrink-0 rounded-full bg-[#8B261D] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#6F1D17] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B261D] sm:px-5 sm:text-sm">खोजें</button>
               </div>
-              <p className="mt-2 text-xs text-[#8b7565]">Search the collection by title, topic or keyword.</p>
-            </div>
+              <p className="mt-2 text-xs text-[#6B4E37]">शीर्षक, विषय या कीवर्ड से खोजें।</p>
+            </form>
           </div>
 
-          <div className="relative flex min-h-[420px] flex-col items-center justify-center gap-3 overflow-hidden bg-[radial-gradient(ellipse_at_55%_45%,rgba(246,219,166,0.58),rgba(255,250,242,0)_70%)] px-7 py-6 sm:min-h-[480px] sm:px-10 lg:min-h-[500px] lg:px-8 lg:py-10">
-            <div className="relative aspect-[1080/1379] w-full max-w-[18rem] overflow-hidden rounded-[2rem] border-[5px] border-white bg-white shadow-[0_24px_50px_-25px_rgba(112,53,21,0.55)] sm:max-w-[20rem] lg:max-w-[18rem]">
+          <div className="relative flex min-w-0 min-h-[360px] flex-col items-center justify-center gap-3 overflow-hidden bg-[radial-gradient(ellipse_at_55%_45%,rgba(246,219,166,0.58),rgba(255,250,242,0)_70%)] px-6 py-7 sm:min-h-[480px] sm:px-10 lg:min-h-[500px] lg:px-8 lg:py-10">
+            <div className="relative aspect-[1080/1379] w-full max-w-[18rem] overflow-hidden rounded-[160px_160px_20px_20px] border-[5px] border-[#E6C79C] bg-gradient-to-br from-[#FFF8E9] via-[#C88A36] to-[#8B261D] p-1 shadow-[0_24px_50px_-25px_rgba(112,53,21,0.55)] sm:max-w-[20rem] lg:max-w-[18rem]">
               <img
                 src="/gyan-sanatani.jpeg"
                 alt="A traditional guru teaching Sanatani knowledge to students beside a river"
                 fetchPriority="high"
-                className="h-full w-full object-contain"
+                className="h-full w-full rounded-[156px_156px_17px_17px] object-cover"
               />
             </div>
             <div className="flex items-center gap-2.5 rounded-2xl border border-[#ead9bd] bg-[#fffaf2]/95 px-3 py-2.5 shadow-lg">
@@ -262,42 +318,46 @@ export default function LibraryPage({ onOpenContent }) {
           </div>
         </section>
 
-        <div className="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Content language">
-          <span className="mr-1 text-xs font-semibold text-[#786153]">Language</span>
-          {LANGUAGES.map(item => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={language === item.id}
-              onClick={() => setLanguage(item.id)}
-              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                language === item.id
-                  ? 'border-[#a83200] bg-[#a83200] text-white'
-                  : 'border-[#dfd0bc] bg-white/70 text-[#66483a] hover:border-[#c9843b]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <span className="text-xs font-semibold text-[#6B4E37]">भाषा</span>
+          <div className="inline-flex max-w-full rounded-full border border-[#E6C79C] bg-white/70 p-1 shadow-sm" role="group" aria-label="Content language">
+            {LANGUAGES.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={language === item.id}
+                onClick={() => setLanguage(item.id)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:px-4 ${
+                  language === item.id
+                    ? 'bg-[#8B261D] text-white shadow-sm'
+                    : 'text-[#6B4E37] hover:bg-[#FAF3E6]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <section aria-label="Filter by deity" className="mb-9">
-          <div className="flex gap-2 overflow-x-auto pb-2">
+          <div className="library-filter-scroll flex gap-2 overflow-x-auto pb-2">
             {DEITIES.map(item => {
               const value = item === 'All' ? '' : item;
               const active = deity === value;
+              const Icon = DEITY_ICONS[item];
               return (
                 <button
                   key={item}
                   type="button"
                   aria-pressed={active}
                   onClick={() => setDeity(value)}
-                  className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition ${
                     active
-                      ? 'border-[#d2a052] bg-[#f1dfbf] text-[#642c1a]'
-                      : 'border-[#e3d5c2] bg-white/70 text-[#71584a] hover:bg-white'
+                      ? 'border-[#C88A36] bg-[#F3E4C9] text-[#642c1a]'
+                      : 'border-[#E6C79C] bg-white/70 text-[#6B4E37] hover:bg-white'
                   }`}
                 >
+                  <Icon className="h-3.5 w-3.5 text-[#9C6333]" aria-hidden="true" />
                   {item}
                 </button>
               );
@@ -312,39 +372,52 @@ export default function LibraryPage({ onOpenContent }) {
               <button type="button" onClick={clearFilters} className="text-xs font-semibold text-[#9b4b1f] hover:underline">Clear filters</button>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {CATEGORIES.map(({ id, label, icon: Icon }) => (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {CATEGORIES.map(({ id, label, detail, icon: Icon, mark }, index) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={category === id}
-                onClick={() => setCategory(current => current === id ? '' : id)}
-                className={`flex min-h-24 flex-col items-start justify-between rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-sm ${
+                onClick={() => selectCategory(id)}
+                style={{ animationDelay: `${index * 55}ms` }}
+                className={`library-category-card group relative flex min-h-36 min-w-0 flex-col items-start justify-between rounded-2xl border p-4 text-left shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B261D] sm:min-h-40 sm:p-5 ${
                   category === id
-                    ? 'border-[#d2a052] bg-[#f3e4c9] text-[#642c1a]'
-                    : 'border-[#e4d7c6] bg-white/75 text-[#60473b] hover:border-[#d2a052]'
+                    ? 'border-[#C88A36] bg-[#FFF8E9] text-[#642c1a]'
+                    : 'border-[#E6C79C] bg-white/80 text-[#3E1F14] hover:border-[#C88A36]'
                 }`}
               >
-                <Icon className="h-5 w-5 text-[#a75324]" aria-hidden="true" />
-                <span className="mt-3 text-sm font-semibold">{label}</span>
+                <span className="flex w-full items-start justify-between gap-2">
+                  <span className="library-category-card__icon !h-12 !w-12 !rounded-full bg-gradient-to-br from-[#FFF2D9] to-[#F2D8AD]" aria-hidden="true">
+                    {mark ? <span className="library-category-card__om">{mark}</span> : <Icon className="h-5 w-5" />}
+                  </span>
+                  <ArrowUpRight className="h-5 w-5 shrink-0 text-[#8B261D] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                </span>
+                <span className="mt-4 min-w-0">
+                  <span className="block text-base font-bold">{label}</span>
+                  <span className="mt-1 block text-xs leading-5 text-[#6B4E37]">{detail}</span>
+                </span>
               </button>
             ))}
           </div>
         </section>
 
         {dailyShlok && (
-          <section aria-labelledby="daily-shlok-title" className="mb-10 rounded-3xl border border-[#e4d4bc] bg-[#fffaf2] p-5 shadow-sm sm:p-7">
+          <section aria-labelledby="daily-shlok-title" className="library-daily-card mb-10 rounded-3xl border border-[#e4d4bc] bg-[#fffaf2] p-5 shadow-sm sm:p-7">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#a45a2e]">A moment of reflection</p>
-                <h2 id="daily-shlok-title" className="mt-1 font-serif text-xl font-semibold text-[#482923]">Daily Shlok</h2>
+              <div className="flex items-center gap-3">
+                <span className="library-daily-om" aria-hidden="true">ॐ</span>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#a45a2e]">A moment of reflection</p>
+                  <h2 id="daily-shlok-title" className="mt-1 font-serif text-xl font-semibold text-[#482923]">Daily Shloka</h2>
+                </div>
               </div>
               <span className="rounded-full bg-[#f3e5ce] px-3 py-1 text-xs font-semibold text-[#76503b]">{dailyShlok.deity}</span>
             </div>
             <button
               type="button"
               onClick={() => onOpenContent(dailyShlok.slug)}
-              className="library-devanagari mt-4 whitespace-pre-line text-left font-serif text-lg leading-8 text-[#573329] sm:text-xl"
+              aria-label={`Read full shloka: ${dailyShlok.title}`}
+              className="library-daily-verse library-devanagari mt-4 whitespace-pre-line text-left font-serif text-lg leading-8 text-[#573329] sm:text-xl"
             >
               {dailyText}
             </button>
@@ -352,12 +425,12 @@ export default function LibraryPage({ onOpenContent }) {
             <div className="mt-5 flex flex-wrap gap-2">
               <button type="button" onClick={handleCopyDaily} className="rounded-full border border-[#d9c6ac] px-4 py-2 text-xs font-semibold text-[#694332] hover:bg-[#f7eddc]">Copy</button>
               <button type="button" onClick={handleShareDaily} className="rounded-full bg-[#287447] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1d6038]">Share on WhatsApp</button>
-              <button type="button" onClick={() => onOpenContent(dailyShlok.slug)} className="rounded-full px-4 py-2 text-xs font-semibold text-[#a2471e] hover:bg-[#f7eddc]">Read shlok</button>
+              <button type="button" onClick={() => onOpenContent(dailyShlok.slug)} className="rounded-full px-4 py-2 text-xs font-semibold text-[#a2471e] hover:bg-[#f7eddc]">Read full shloka</button>
             </div>
           </section>
         )}
         {dailyLoading && (
-          <div className="mb-10 animate-pulse rounded-3xl border border-[#e4d4bc] bg-[#fffaf2] p-6" aria-label="Loading daily shlok">
+          <div className="mb-10 animate-pulse rounded-3xl border border-[#e4d4bc] bg-[#fffaf2] p-6" aria-label="Loading daily shloka">
             <div className="h-4 w-28 rounded bg-[#eadfce]" />
             <div className="mt-4 h-6 w-2/3 rounded bg-[#f0e7da]" />
             <div className="mt-4 h-3 w-full max-w-xl rounded bg-[#f0e7da]" />
@@ -403,7 +476,7 @@ export default function LibraryPage({ onOpenContent }) {
           )}
         </section>
 
-        <section id="library-recent" aria-labelledby="recent-library-title">
+        <section ref={resultsRef} id="library-recent" aria-labelledby="recent-library-title" className="scroll-mt-24">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9b542b]">Explore the collection</p>
@@ -421,7 +494,11 @@ export default function LibraryPage({ onOpenContent }) {
           ) : currentRecent.items.length ? (
             <>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {currentRecent.items.map(item => <LibraryCard key={item.id} item={item} onOpen={onOpenContent} />)}
+                {currentRecent.items.map((item, index) => (
+                  <div key={item.id} className="library-result-item" style={{ animationDelay: `${Math.min(index * 55, 330)}ms` }}>
+                    <LibraryCard item={item} onOpen={onOpenContent} />
+                  </div>
+                ))}
               </div>
               {recentHasMore && (
                 <div className="mt-6 text-center">

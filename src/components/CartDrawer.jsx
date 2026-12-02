@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK } from '../config/contact';
 
 function getTodayInIndia() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -43,7 +44,15 @@ function getOrderDate() {
   return new Date().toLocaleDateString();
 }
 
-export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, onClearCart, onCreateBooking }) {
+export default function CartDrawer({
+  isOpen,
+  onClose,
+  cartItems,
+  onRemoveItem,
+  onClearCart,
+  onCreateBooking,
+  initialPujaMode = 'in-person'
+}) {
   const [checkoutStep, setCheckoutStep] = useState('cart'); // 'cart' | 'details' | 'success'
   const [submissionError, setSubmissionError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -63,7 +72,7 @@ export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, o
     locality: '',
     state: 'Uttar Pradesh',
     pincode: '',
-    pujaMode: 'in-person',
+    pujaMode: initialPujaMode,
     language: 'Hindi (हिंदी)',
     paymentMode: 'upi'
   });
@@ -331,7 +340,7 @@ export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, o
                   </div>
                   {bookingDetails.pujaMode === 'online' && (
                     <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[10px] leading-relaxed text-emerald-900">
-                      E-Pooja ke liye aapko apne ghar par pandit bulane ki zaroorat nahi. Booking confirm hone ke baad team aapke WhatsApp par online join karne ki details share karegi.
+                      ई-पूजा के लिए आपको घर पर पंडित बुलाने की आवश्यकता नहीं है। बुकिंग की पुष्टि के बाद टीम WhatsApp पर ऑनलाइन जुड़ने की जानकारी साझा करेगी।
                     </p>
                   )}
                 </fieldset>
@@ -589,9 +598,9 @@ export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, o
               </p>
               <div className="flex flex-wrap items-center gap-x-1 text-[10px] font-semibold text-emerald-300">
                 <span>Need help?</span>
-                <a href="tel:9410202087" className="underline hover:text-white">Call 9410202087</a>
+                <a href={`tel:${CONTACT_PHONE_LINK}`} className="underline hover:text-white">Call {CONTACT_PHONE_DISPLAY}</a>
                 <span>or email</span>
-                <a href="mailto:info@maarajrajeshwari.com" className="break-all underline hover:text-white">info@maarajrajeshwari.com</a>
+                <a href={`mailto:${CONTACT_EMAIL}`} className="break-all underline hover:text-white">{CONTACT_EMAIL}</a>
               </div>
             </div>
 

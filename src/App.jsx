@@ -1,12 +1,13 @@
 import React, { lazy, Suspense, useState } from 'react';
+import { MessageCircle } from 'lucide-react';
 import Header from './components/Header';
 import SampleHero from './components/SampleHero';
-import TrustStrip from './components/TrustStrip';
 import ServicesGrid from './components/ServicesGrid';
 import PoojaSection from './components/PoojaSection';
 import Shop from './components/Shop';
 import PartnerModal from './components/PartnerModal';
 import Footer from './components/Footer';
+import { WHATSAPP_NUMBER } from './config/contact';
 
 const PoojaDetailView = lazy(() => import('./components/PoojaDetailView'));
 const CartDrawer = lazy(() => import('./components/CartDrawer'));
@@ -191,7 +192,6 @@ export default function App() {
               onNavigate={setActiveTab} 
               onOpenBookingModal={() => setActiveTab('pooja')} 
             />
-            <TrustStrip />
             <ServicesGrid services={content.services} onSelectService={handleSelectService} />
             <PoojaSection 
               pujas={content.pujas}
@@ -227,6 +227,31 @@ export default function App() {
               onSelectPuja={(puja) => setSelectedPujaDetail(puja)}
               onBookPuja={(puja) => setSelectedPujaDetail(puja)}
               initialSearchQuery={searchQuery}
+            />
+          </div>
+        )}
+
+        {activeTab === 'epooja' && (
+          <div className="py-4">
+            <PoojaSection
+              pujas={content.pujas}
+              categories={content.pujaCategories}
+              festivals={content.festivals}
+              onSelectPuja={(puja) => setSelectedPujaDetail(puja)}
+              onBookPuja={(puja) => setSelectedPujaDetail(puja)}
+              initialSearchQuery=""
+              isEpooja
+            />
+          </div>
+        )}
+
+        {activeTab === 'gemstones' && (
+          <div className="py-8">
+            <Shop
+              products={content.products}
+              onAddToCart={handleAddToCartProduct}
+              searchQuery=""
+              showGemstones
             />
           </div>
         )}
@@ -292,6 +317,7 @@ export default function App() {
             onClose={() => setSelectedPujaDetail(null)}
             onBookPackage={handleBookPujaPackage}
             onSelectRelatedPuja={(related) => setSelectedPujaDetail(related)}
+            isEpooja={activeTab === 'epooja'}
           />
         </Suspense>
       )}
@@ -305,6 +331,7 @@ export default function App() {
             onRemoveItem={handleRemoveCartItem}
             onClearCart={handleClearCart}
             onCreateBooking={createBooking}
+            initialPujaMode={activeTab === 'epooja' ? 'online' : 'in-person'}
           />
         </Suspense>
       )}
@@ -313,6 +340,25 @@ export default function App() {
         isOpen={partnerModalOpen}
         onClose={() => setPartnerModalOpen(false)}
       />
+
+      <a
+        href={`https://wa.me/${WHATSAPP_NUMBER}`}
+        target="_blank"
+        rel="noreferrer"
+        title="Chat with Pandit ji"
+        className="group fixed bottom-5 right-5 z-50 inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg transition hover:scale-105 hover:bg-[#1fb95a] hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128c4a]"
+        aria-label="Chat with Pandit ji on WhatsApp"
+      >
+        <span className="relative flex h-7 w-7 items-center justify-center" aria-hidden="true">
+          <MessageCircle className="absolute inset-0 h-7 w-7" />
+          <span className="absolute inset-0 flex items-center justify-center pt-0.5">
+            <span className="text-[11px] font-bold">☎</span>
+          </span>
+        </span>
+        <span className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-lg bg-[#281713] px-3 py-2 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          Chat with Pandit ji
+        </span>
+      </a>
 
     </div>
   );

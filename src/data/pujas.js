@@ -123,7 +123,7 @@ export const PUJAS = [
     category: 'Vrat & Katha',
     tag: 'Sacred Vrat Ritual',
     isFeatured: false,
-    shortDesc: 'Vedic Udyapan ritual performed after completing 24 Ekadashi fasts to seal spiritual vows and receive Lord Vishnu supreme grace.',
+    shortDesc: "Vedic Udyapan ritual performed after completing 24 Ekadashi fasts to honor spiritual vows and seek Lord Vishnu's grace.",
     duration: '3 - 4 Hours',
     panditCount: 2,
     startingPrice: 3100,
@@ -166,7 +166,7 @@ export const PUJAS = [
     category: 'Vrat & Katha',
     tag: 'Vighnaharta Ritual',
     isFeatured: false,
-    shortDesc: 'Lord Ganesha worship with 108 Durva grass offerings, Ganapati Atharvashirsha path, and Modak Hawan for obstacle removal.',
+    shortDesc: 'Worship of Lord Ganesha with 108 Durva grass offerings, Ganapati Atharvashirsha recitation, and Modak Hawan.',
     duration: '2 - 3 Hours',
     panditCount: 2,
     startingPrice: 2500,
@@ -194,7 +194,7 @@ export const PUJAS = [
       samagriByPandit: ['Fresh Durva Grass (108 stems)', 'Rakt Chandan & Sindoor', 'Modak Hawan Mix', 'Pure Cow Ghee', 'Red Cloth & Mouli'],
       samagriByHost: ['Fresh Red Flowers (Hibiscus / Roses)', '21 Modaks / Besan Laddoos', 'Bananas & Seasonal Fruits', 'Coconuts (2 Pcs)'],
       faqs: [
-        { q: 'Why is Durva grass essential for Lord Ganesha?', a: 'According to Puranic legend, Durva grass possesses unique sattvic cooling properties that absorb and retain Lord Ganesha divine energy.' },
+        { q: 'Why is Durva grass essential for Lord Ganesha?', a: "According to Puranic legend, Durva grass has sattvic cooling properties and is associated with Lord Ganesha's divine energy." },
         { q: 'What is the significance of Ganapati Atharvashirsha?', a: 'Atharvashirsha is a sacred Upanishadic hymn praising Lord Ganesha as the supreme cosmic reality.' }
       ],
       relatedSlugs: ['satyanarayan-katha', 'navgraha-shanti']
@@ -265,7 +265,7 @@ export const PUJAS = [
       { name: 'Laghu Rudra Abhishek', price: 7500, pandits: 4, desc: '11 Recitations of Rudram, Bhasma Shringhar & 108 Bilva Patra Archana.' }
     ],
     details: {
-      introduction: 'Maha Rudrabhishek is the most supreme Vedic worship of Lord Shiva in his Rudra form, detailed in Yajurveda and Shiva Purana. Chanting Namakam and Chamakam while pouring sacred Panchamrit and Gangajal over Narmadeshwar Shivling neutralizes planetary afflictions and bestows inner peace.',
+      introduction: 'Maha Rudrabhishek is a revered Vedic form of worship of Lord Shiva in his Rudra form, described in the Yajurveda and Shiva Purana. Chanting Namakam and Chamakam while offering Panchamrit and Gangajal to a Narmadeshwar Shivling is traditionally associated with inner peace.',
       benefits: [
         'Traditionally believed to alleviate chronic health ailments, mental stress, and planetary doshas (Kaal Sarp, Shani Mahadasha).',
         'Provides divine protection against negative energies, bad omens, and evil eyes.',
