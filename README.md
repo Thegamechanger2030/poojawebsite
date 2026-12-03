@@ -43,6 +43,9 @@ maa-rajrajeshwari-puja/
 │       ├── FestivalCalendar.jsx # Upcoming festival dates & Vrat
 │       ├── Reviews.jsx       # Customer testimonials
 │       └── Footer.jsx        # Policies, Bareilly address & phone links
+├── public/
+│   └── product-images/
+│       └── gemstones/        # Locally stored gemstone product photos
 ```
 
 ---
@@ -97,7 +100,9 @@ private Supabase Storage bucket and are accessible only to registered admins.
    `20261001000000_admin_content_and_bookings.sql` and
    `20261128000000_partner_registration.sql` and
    `20261128000001_partner_document_cleanup.sql` and
-   `20261129000000_digital_hindu_library.sql`.
+   `20261129000000_digital_hindu_library.sql`,
+   `20261202000000_add_scanned_stotras.sql`, and
+   `20261203000000_add_navagraha_gemstones.sql`.
 4. In Supabase Authentication, create the administrator's email/password user.
    Public sign-up is not needed. Add that user's UUID to `public.admin_users`
    from the SQL Editor:
@@ -133,3 +138,11 @@ migration creates the table; the second inserts the additional stotras. Both
 request a PostgREST schema refresh after running. Configure the production host
 to serve the app entry point for `/library` and `/library/:slug` so direct
 links and refreshes work.
+
+The gemstone starter listings are bundled with the site, with gemstone photos
+stored locally in `public/product-images/gemstones/`. If the `products`
+collection has already been saved in `public.site_content`, also run
+`20261203000000_add_navagraha_gemstones.sql` in the Supabase SQL Editor. It
+updates the existing Pukhraj and Neelam listings to inquiry-only and appends
+the other Navagraha and additional gemstone listings without replacing other
+saved products.

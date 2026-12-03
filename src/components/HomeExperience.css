@@ -1,0 +1,71 @@
+.home-announcement-ticker {
+  overflow: hidden;
+  border-bottom: 1px solid #e6c79c;
+  background: #b91c1c;
+  color: #fffdf9;
+  touch-action: pan-y;
+}
+
+.home-announcement-ticker:focus-visible {
+  outline: 2px solid #e6c79c;
+  outline-offset: -2px;
+}
+
+.home-announcement-track {
+  display: flex;
+  width: max-content;
+  animation: home-announcement-marquee 54s linear infinite;
+}
+
+.home-announcement-track--paused {
+  animation-play-state: paused;
+}
+
+.home-announcement-group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 1.15rem;
+  padding: 0.65rem 1.1rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
+}
+
+.home-announcement-divider {
+  color: #e6c79c;
+  font-size: 0.8rem;
+}
+
+.home-carousel-slide {
+  animation: home-carousel-enter 500ms ease-out both;
+}
+
+@keyframes home-announcement-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes home-carousel-enter {
+  from {
+    opacity: 0.35;
+    transform: translateY(0.65rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-announcement-track,
+  .home-carousel-slide {
+    animation: none;
+  }
+
+  .home-carousel-slide {
+    transition: none;
+  }
+}

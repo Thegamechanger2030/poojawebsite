@@ -14,8 +14,8 @@ export const SERVICES = [
     titleEng: 'Rashi Ratna Vishleshan',
     subTitle: 'जागृत राशि रत्न, ग्रह रत्न एवं उचित परामर्श',
     iconName: 'Gem',
-    desc: 'Scientific and astrological guidance on wearing authentic, lab-certified gemstones energized with Vedic mantras.',
-    badge: '100% Certified'
+    desc: 'Traditional astrological guidance on gemstone selection. Ask us about each stone’s availability and certification.',
+    badge: 'By Consultation'
   },
   {
     id: 'puja-anushthan',

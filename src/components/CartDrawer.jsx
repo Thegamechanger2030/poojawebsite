@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK } from '../config/contact';
+import ProductImage from './ProductImage';
 
 function getTodayInIndia() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -252,8 +253,12 @@ export default function CartDrawer({
               cartItems.map((item, idx) => (
                 <div key={idx} className="bg-white p-3.5 rounded-2xl border border-amber-200 shadow-sm flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    {item.image && (
-                      <span className="w-14 h-14 shrink-0 rounded-xl border border-amber-200 bg-orange-50 text-[#A83200] flex items-center justify-center font-serif font-bold" aria-hidden="true">श्री</span>
+                    {item.type === 'product' && (
+                      <ProductImage
+                        productId={item.id}
+                        label={item.name}
+                        className="h-14 w-14 shrink-0 rounded-xl border border-amber-200 bg-amber-50 object-contain p-1"
+                      />
                     )}
                     <div>
                       <span className="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
@@ -267,9 +272,11 @@ export default function CartDrawer({
                     </div>
                   </div>
 
-                  <button 
+                  <button
+                    type="button"
                     onClick={() => onRemoveItem(idx)}
                     className="p-2 text-rose-800 hover:bg-rose-50 rounded-lg"
+                    aria-label={`Remove ${item.name} from cart`}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

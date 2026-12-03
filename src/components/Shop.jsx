@@ -1,16 +1,21 @@
 import React, { useState } from 'react';
-import { ShoppingBag, ShieldCheck, Filter } from 'lucide-react';
-import DevotionalArtwork from './DevotionalArtwork';
+import { ShoppingBag, ShieldCheck, Filter, MessageCircle, Gem } from 'lucide-react';
+import ProductImage from './ProductImage';
+import { WHATSAPP_NUMBER } from '../config/contact';
 
-const GEMSTONE_CATEGORY = 'Certified Rashi Ratna';
+const GEMSTONE_CATEGORIES = new Set([
+  'Certified Rashi Ratna',
+  'Navagraha Rashi Ratna',
+  'Additional Gemstones'
+]);
 
 export default function Shop({ products, onAddToCart, searchQuery, showGemstones = false }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
 
   const visibleProducts = products.filter(product => (
     showGemstones
-      ? product.category === GEMSTONE_CATEGORY
-      : product.category !== GEMSTONE_CATEGORY
+      ? GEMSTONE_CATEGORIES.has(product.category)
+      : !GEMSTONE_CATEGORIES.has(product.category)
   ));
   const categories = ['All', ...new Set(visibleProducts.map(product => product.category))];
 
@@ -19,6 +24,7 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
     const matchesSearch = !searchQuery || 
       prod.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       prod.nameHindi.includes(searchQuery) ||
+      prod.planetaryBody?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       prod.desc.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
@@ -32,16 +38,16 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
           <div>
             <div className="inline-flex items-center gap-1.5 bg-amber-100 px-3 py-1 rounded-full text-xs font-bold text-amber-950 uppercase tracking-wide mb-2">
               {showGemstones
-                ? <ShieldCheck className="w-3.5 h-3.5 text-rose-900" />
+                ? <Gem className="w-3.5 h-3.5 text-rose-900" />
                 : <ShoppingBag className="w-3.5 h-3.5 text-rose-900" />}
-              <span>{showGemstones ? 'Certified Gemstones' : 'Pooja Samagri Store'}</span>
+              <span>{showGemstones ? 'Gemstones' : 'Pooja Samagri Store'}</span>
             </div>
             <h2 className="text-3xl font-bold font-serif text-stone-900">
-              {showGemstones ? 'प्रमाणित राशि रत्न' : 'पूजा सामग्री दुकान'}
+              {showGemstones ? 'रत्न संग्रह' : 'पूजा सामग्री दुकान'}
             </h2>
             <p className="text-stone-600 text-sm mt-1">
               {showGemstones
-                ? 'Explore certified natural gemstones with lab verification and traditional mantra energization.'
+                ? 'Explore traditional Navagraha associations and additional gemstones. Contact us for availability and pricing; certification details are noted where applicable.'
                 : 'Handcrafted Yagyopaveet, Pure Ashtagandha Chandan and occasion puja kits.'}
             </p>
           </div>
@@ -75,14 +81,13 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
               <div>
                 {/* Product Image */}
                 <div className="relative h-44 rounded-xl overflow-hidden mb-4 bg-amber-100">
-                  <DevotionalArtwork label={prod.name} className="w-full h-full transition-transform duration-500 group-hover:scale-105" />
+                  <ProductImage productId={prod.id} label={prod.name} className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105" />
                   {prod.tag && (
                     <span className="absolute top-2 left-2 bg-rose-900 text-amber-200 font-bold text-[10px] px-2 py-0.5 rounded border border-amber-400">
                       {prod.tag}
                     </span>
                   )}
                 </div>
-
                 {/* Content */}
                 <div className="space-y-1.5">
                   <span className="text-[10px] font-semibold text-amber-700 uppercase tracking-wider">
@@ -103,25 +108,46 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
               {/* Price & Add to Cart */}
               <div className="pt-4 mt-4 border-t border-amber-100 flex items-center justify-between gap-2">
                 <div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-lg font-bold text-rose-950 font-serif">₹{prod.price.toLocaleString()}</span>
-                    {prod.originalPrice && (
-                      <span className="text-xs text-stone-400 line-through">₹{prod.originalPrice.toLocaleString()}</span>
-                    )}
-                  </div>
-                  <span className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" />
-                    In Stock (Free Delivery)
-                  </span>
+                  {prod.contactOnly ? (
+                    <>
+                      <div className="text-sm font-bold text-rose-950 font-serif">Price on request</div>
+                      <span className="text-[10px] text-stone-600 font-semibold">Contact for availability</span>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-lg font-bold text-rose-950 font-serif">₹{prod.price.toLocaleString()}</span>
+                        {prod.originalPrice && (
+                          <span className="text-xs text-stone-400 line-through">₹{prod.originalPrice.toLocaleString()}</span>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
+                        <ShieldCheck className="w-3 h-3" />
+                        In Stock (Free Delivery)
+                      </span>
+                    </>
+                  )}
                 </div>
 
-                <button 
-                  onClick={() => onAddToCart(prod)}
-                  className="btn-primary text-xs py-2 px-3 flex items-center gap-1 shadow"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5" />
-                  <span>Add</span>
-                </button>
+                {prod.contactOnly ? (
+                  <a
+                    href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Namaste, I am interested in ${prod.name} (${prod.nameHindi}). Please share the current price, availability, and product details.`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-primary text-xs py-2 px-3 flex items-center gap-1 shadow"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>Inquire</span>
+                  </a>
+                ) : (
+                  <button
+                    onClick={() => onAddToCart(prod)}
+                    className="btn-primary text-xs py-2 px-3 flex items-center gap-1 shadow"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>Add</span>
+                  </button>
+                )}
               </div>
             </div>
           ))}

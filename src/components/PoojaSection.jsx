@@ -2,11 +2,75 @@ import React, { useState } from 'react';
 import { PUJA_IMAGE_OVERRIDES } from '../data/pujas';
 import { PUJA_GALLERY } from '../data/pujaGallery';
 import { 
-  Search, Filter, Video, Clock, Users, Flower2,
+  Search, Filter, Video, Clock, Users, Flower2, MessageCircle,
   Calendar, Check
 } from 'lucide-react';
 import DevotionalArtwork from './DevotionalArtwork';
 import PujaPhoto from './PujaPhoto';
+import { WHATSAPP_NUMBER } from '../config/contact';
+
+const MONTH_INDEX = new Map([
+  ['january', 0], ['february', 1], ['march', 2], ['april', 3],
+  ['may', 4], ['june', 5], ['july', 6], ['august', 7],
+  ['september', 8], ['october', 9], ['november', 10], ['december', 11]
+]);
+
+const VISHESH_POOJAS = [
+  {
+    name: 'Maa Baglamukhi Pooja',
+    nameHindi: 'माँ बगलामुखी पूजा',
+    image: '/poojas/maa-baglamukhi-vishesh-pooja.jpeg',
+    imagePosition: 'center 55%',
+    description: 'विधि, संकल्प और उपयुक्त मुहूर्त की जानकारी के लिए संपर्क करें।'
+  },
+  {
+    name: 'Kaal Sarp Dosh Pooja',
+    nameHindi: 'कालसर्प दोष पूजा',
+    image: '/poojas/kaal-sarp-dosh-pooja.jpeg',
+    imagePosition: 'center',
+    description: 'पूजा की प्रक्रिया और आवश्यक विवरण आचार्य जी से जानें।'
+  },
+  {
+    name: 'Kumbh Vivah',
+    nameHindi: 'कुंभ विवाह',
+    image: '/poojas/kumbh-vivah.jpeg',
+    imagePosition: 'center 55%',
+    description: 'अनुष्ठान की जानकारी और परामर्श के लिए संपर्क करें।'
+  },
+  {
+    name: 'Pitru Poojan',
+    nameHindi: 'पितृ पूजन',
+    image: '/poojas/pitru-poojan.jpeg',
+    imagePosition: 'center 62%',
+    description: 'संकल्प, तिथि और पूजा-विधि की जानकारी प्राप्त करें।'
+  }
+];
+
+function getCurrentIndiaMonthKey() {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: '2-digit',
+    timeZone: 'Asia/Kolkata'
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}`;
+}
+
+function getFestivalEndMonthKey(dateLabel) {
+  if (typeof dateLabel !== 'string') return null;
+
+  const isoDate = dateLabel.match(/^(\d{4})-(\d{2})-\d{2}$/);
+  if (isoDate) return `${isoDate[1]}-${isoDate[2]}`;
+
+  const monthDate = dateLabel.match(/([A-Za-z]+)(?:\s*-\s*([A-Za-z]+))?\s+(\d{4})/);
+  if (!monthDate) return null;
+
+  const month = (monthDate[2] || monthDate[1]).toLowerCase();
+  const monthIndex = MONTH_INDEX.get(month);
+  if (monthIndex === undefined) return null;
+
+  return `${monthDate[3]}-${String(monthIndex + 1).padStart(2, '0')}`;
+}
 
 export default function PoojaSection({
   pujas,
@@ -14,6 +78,7 @@ export default function PoojaSection({
   festivals,
   onSelectPuja,
   onBookPuja,
+  onNavigatePanchang,
   initialSearchQuery = '',
   isEpooja = false
 }) {
@@ -49,6 +114,11 @@ export default function PoojaSection({
       puja.category.toLowerCase().includes(q);
     return matchesCategory && matchesSearch;
   });
+  const currentMonthKey = getCurrentIndiaMonthKey();
+  const upcomingFestivals = festivals.filter(festival => {
+    const festivalMonthKey = getFestivalEndMonthKey(festival.date);
+    return !festivalMonthKey || festivalMonthKey >= currentMonthKey;
+  });
   const HeroIcon = isEpooja ? Video : Flower2;
 
   return (
@@ -74,7 +144,7 @@ export default function PoojaSection({
             <p className="text-amber-100/95 text-sm sm:text-base leading-relaxed font-sans font-normal max-w-2xl">
               {isEpooja
                 ? 'घर बैठे अपनी पसंद की वैदिक पूजा बुक करें। बुकिंग की पुष्टि के बाद WhatsApp पर ऑनलाइन जुड़ने की जानकारी साझा की जाएगी। चेकआउट में ई-पूजा विकल्प पहले से चुना रहेगा।'
-                : 'Choose from 25+ authentic Vedic pujas, kathas, and yagnas, performed by verified Gurukul-trained Brahmins under Acharya Ankit Mishra’s guidance.'}
+                : 'Explore authentic Vedic pujas, kathas, and yagnas, performed by verified Gurukul-trained Brahmins under Acharya Ankit Mishra’s guidance.'}
             </p>
 
             {/* Live Search Bar */}
@@ -83,6 +153,7 @@ export default function PoojaSection({
                 <Search className="w-5 h-5 text-amber-700 ml-3.5 flex-shrink-0" />
                 <input 
                   type="text"
+                  aria-label="Search pooja by name"
                   placeholder="Search pooja by name (e.g. Rudrabhishek, Satyanarayan, Lakshmi Pooja)..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -101,6 +172,77 @@ export default function PoojaSection({
           </div>
         </div>
       </section>
+
+      {!isEpooja && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6" aria-labelledby="vishesh-pooja-heading">
+          <div className="relative overflow-hidden rounded-3xl border-2 border-amber-400/80 bg-gradient-to-br from-[#4b170c] via-[#76220f] to-[#351308] p-5 shadow-2xl sm:p-8">
+            <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-amber-300/10 blur-3xl" />
+            <div className="relative z-10 space-y-6">
+              <div className="flex flex-col gap-3 border-b border-amber-200/20 pb-5 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-100/10 px-3 py-1 text-[11px] font-bold tracking-wide text-amber-200">
+                    <Flower2 className="h-3.5 w-3.5" />
+                    विशेष वैदिक अनुष्ठान
+                  </span>
+                  <h2 id="vishesh-pooja-heading" className="mt-3 font-serif text-2xl font-extrabold text-amber-100 sm:text-3xl">
+                    विशेष पूजा एवं संस्कार
+                  </h2>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-amber-100/75">
+                    पूजा-विधि, मुहूर्त और बुकिंग की जानकारी के लिए सीधे संपर्क करें।
+                  </p>
+                </div>
+                <span className="w-fit rounded-full bg-amber-300 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#4b170c]">
+                  व्यक्तिगत परामर्श उपलब्ध
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {VISHESH_POOJAS.map((pooja) => {
+                  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                    `Namaste, mujhe ${pooja.name} (${pooja.nameHindi}) ke baare mein jankari chahiye. Kripya vidhi, muhurat aur booking details batayein.`
+                  )}`;
+
+                  return (
+                    <article
+                      key={pooja.name}
+                      className="group overflow-hidden rounded-2xl border border-amber-200/25 bg-[#fff9f0] shadow-lg transition duration-300 hover:-translate-y-1 hover:border-amber-300 hover:shadow-2xl"
+                    >
+                      <div className="relative aspect-[4/3] overflow-hidden bg-stone-950">
+                        <img
+                          src={pooja.image}
+                          alt={pooja.name}
+                          loading="lazy"
+                          decoding="async"
+                          style={{ objectPosition: pooja.imagePosition }}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-stone-950/45 via-transparent to-transparent" />
+                        <span className="absolute left-3 top-3 rounded-full border border-amber-200 bg-white/90 px-2.5 py-1 text-[9px] font-bold text-amber-900 shadow-sm">
+                          विशेष पूजा
+                        </span>
+                      </div>
+                      <div className="flex min-h-44 flex-col p-4">
+                        <h3 className="font-serif text-lg font-bold leading-tight text-stone-900">{pooja.name}</h3>
+                        <p className="mt-1 text-sm font-semibold text-[#a83200]">{pooja.nameHindi}</p>
+                        <p className="mt-3 flex-1 text-xs leading-relaxed text-stone-600">{pooja.description}</p>
+                        <a
+                          href={whatsappUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-[#287447] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1d6038] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d6038]"
+                        >
+                          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                          WhatsApp पर जानकारी लें
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 2. CATEGORY FILTER TABS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -131,7 +273,7 @@ export default function PoojaSection({
       </section>
 
       {/* 3. MAIN POOJA CARDS GRID */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
+      <section id="pooja-catalog" className="scroll-mt-32 max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold font-serif text-stone-900">
             {selectedCategory === 'All'
@@ -139,7 +281,7 @@ export default function PoojaSection({
               : `${selectedCategory} (${filteredPujas.length})`}
           </h2>
           <span className="text-xs text-stone-600 font-medium">
-            Showing {filteredPujas.length} Rituals
+            Showing {filteredPujas.length} {filteredPujas.length === 1 ? 'Ritual' : 'Rituals'}
           </span>
         </div>
 
@@ -278,7 +420,7 @@ export default function PoojaSection({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {festivals.map(fest => (
+            {upcomingFestivals.map(fest => (
               <div 
                 key={fest.id} 
                 className="bg-white p-4 rounded-2xl border border-amber-300/80 shadow-sm flex items-center gap-4 hover:shadow-md transition group"
@@ -296,6 +438,20 @@ export default function PoojaSection({
               </div>
             ))}
           </div>
+          {upcomingFestivals.length === 0 && (
+            <div className="rounded-2xl border border-amber-300 bg-white p-5 text-center">
+              <p className="text-sm text-stone-700">
+                Upcoming festival dates are being updated. Check the Panchang for current tithis and timings.
+              </p>
+              <button
+                type="button"
+                onClick={onNavigatePanchang}
+                className="mt-3 rounded-full bg-[#D94E1F] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#A83200]"
+              >
+                View Panchang
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -307,7 +463,7 @@ export default function PoojaSection({
             Sacred Rituals & Yagna Gallery
           </h2>
           <p className="text-xs sm:text-sm text-stone-600">
-            Empirical moments of authentic Vedic Yagnas, Rudrabhishekam, and Mandap Sthapana.
+            Moments from Vedic Yagnas, Rudrabhishekam, and Mandap Sthapana.
           </p>
         </div>
 

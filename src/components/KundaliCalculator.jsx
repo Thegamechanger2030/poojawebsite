@@ -9,10 +9,10 @@ export default function KundaliCalculator({
 }) {
   const [formData, setFormData] = useState({
     name: '',
-    dob: '1998-05-15',
-    tob: '10:30',
-    pob: 'Bareilly, U.P.',
-    gender: 'male'
+    dob: '',
+    tob: '',
+    pob: '',
+    gender: ''
   });
 
   const [requestDetails, setRequestDetails] = useState(null);

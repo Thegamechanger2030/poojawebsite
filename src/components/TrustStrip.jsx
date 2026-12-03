@@ -3,7 +3,7 @@ import { Gem, UsersRound, Video } from 'lucide-react';
 
 export default function TrustStrip() {
   const stats = [
-    { icon: Gem, label: '100% Certified Gemstones' },
+    { icon: Gem, label: 'Gemstone Guidance Available' },
     { icon: UsersRound, label: 'Experienced Vedic Pandits' },
     { icon: Video, label: 'Live E-Pooja & Video Sankalp' }
   ];

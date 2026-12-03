@@ -1,6 +1,10 @@
 import React, { lazy, Suspense, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import Header from './components/Header';
+import HomeAnnouncementTicker from './components/HomeAnnouncementTicker';
+import HomeHeroCarousel from './components/HomeHeroCarousel';
+import HomeQuickAccess from './components/HomeQuickAccess';
+import './components/HomeExperience.css';
 import SampleHero from './components/SampleHero';
 import ServicesGrid from './components/ServicesGrid';
 import PoojaSection from './components/PoojaSection';
@@ -32,6 +36,7 @@ function getInitialTab() {
 export default function App() {
   const { content, createBooking } = useSiteContent();
   const [activeTab, setActiveTabState] = useState(getInitialTab);
+  const isHomePage = activeTab === 'home' && window.location.pathname === '/';
   const [librarySlug, setLibrarySlug] = useState(getLibrarySlug);
   const navigateToLibrary = (slug = null) => {
     const nextPath = slug ? `/library/${encodeURIComponent(slug)}` : '/library';
@@ -142,19 +147,36 @@ export default function App() {
     }
   };
 
+  const navigateToSection = (tab, sectionId) => {
+    setActiveTab(tab);
+    let attempts = 0;
+    const scrollToTarget = () => {
+      const target = document.getElementById(sectionId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+
+      attempts += 1;
+      if (attempts < 60) {
+        window.requestAnimationFrame(scrollToTarget);
+      } else {
+        console.error(`Service navigation target "${sectionId}" was not found.`);
+      }
+    };
+
+    window.requestAnimationFrame(scrollToTarget);
+  };
+
   const handleSelectService = (serviceId) => {
-    if (serviceId === 'kundali-analysis' || serviceId === 'ratna-analysis') {
-      setActiveTab('home');
-      const el = document.getElementById('kundali-section');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-    } else if (serviceId === 'herbal-kumkum' || serviceId === 'yagyopaveet' || serviceId === 'ratna-analysis') {
-      setActiveTab('shop');
-      const el = document.getElementById('shop-section');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    if (serviceId === 'kundali-analysis') {
+      navigateToSection('home', 'kundali-section');
+    } else if (serviceId === 'ratna-analysis') {
+      navigateToSection('gemstones', 'gemstones-section');
+    } else if (serviceId === 'herbal-kumkum' || serviceId === 'yagyopaveet') {
+      navigateToSection('shop', 'shop-section');
     } else {
-      setActiveTab('pooja');
-      const el = document.getElementById('pooja-section-root');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      navigateToSection('pooja', 'pooja-section-root');
     }
   };
 
@@ -170,6 +192,7 @@ export default function App() {
       )}
 
       {/* Header Bar */}
+      {isHomePage && <HomeAnnouncementTicker />}
       <Header 
         setActiveTab={setActiveTab}
         cartCount={cartItems.length}
@@ -188,6 +211,16 @@ export default function App() {
         {/* Homepage */}
         {activeTab === 'home' && (
           <>
+            {isHomePage && <HomeHeroCarousel
+              onNavigate={setActiveTab}
+              onNavigateToPoojaPackages={() => navigateToSection('home', 'pooja-catalog')}
+              onNavigateToKundali={() => navigateToSection('home', 'kundali-section')}
+              onNavigateToKundaliPackages={() => navigateToSection('home', 'kundali-packages-title')}
+            />}
+            {isHomePage && <HomeQuickAccess
+              onNavigate={setActiveTab}
+              onNavigateToKundali={() => navigateToSection('home', 'kundali-section')}
+            />}
             <SampleHero 
               onNavigate={setActiveTab} 
               onOpenBookingModal={() => setActiveTab('pooja')} 
@@ -199,6 +232,7 @@ export default function App() {
               festivals={content.festivals}
               onSelectPuja={(puja) => setSelectedPujaDetail(puja)}
               onBookPuja={(puja) => setSelectedPujaDetail(puja)}
+              onNavigatePanchang={() => setActiveTab('panchang')}
               initialSearchQuery={searchQuery}
             />
             <Shop 
@@ -226,6 +260,7 @@ export default function App() {
               festivals={content.festivals}
               onSelectPuja={(puja) => setSelectedPujaDetail(puja)}
               onBookPuja={(puja) => setSelectedPujaDetail(puja)}
+              onNavigatePanchang={() => setActiveTab('panchang')}
               initialSearchQuery={searchQuery}
             />
           </div>
@@ -239,6 +274,7 @@ export default function App() {
               festivals={content.festivals}
               onSelectPuja={(puja) => setSelectedPujaDetail(puja)}
               onBookPuja={(puja) => setSelectedPujaDetail(puja)}
+              onNavigatePanchang={() => setActiveTab('panchang')}
               initialSearchQuery=""
               isEpooja
             />

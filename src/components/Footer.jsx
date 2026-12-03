@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Phone, Mail, MapPin, Heart, MessageCircle } from 'lucide-react';
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, WHATSAPP_NUMBER } from '../config/contact';
 
+const currentYear = new Date().getFullYear();
+
 export default function Footer({ onNavigate }) {
   const [activePolicyModal, setActivePolicyModal] = useState(null);
 
@@ -12,7 +14,7 @@ export default function Footer({ onNavigate }) {
     },
     shipping: {
       title: 'Shipping Policy (शिपिंग नीति)',
-      text: 'All Samagri Kits and Certified Gemstones are dispatched via express courier with real-time tracking code sent on WhatsApp within 24-48 hours.'
+      text: 'For confirmed orders, the available shipping method, estimated dispatch timeline, and tracking details are shared at the time of confirmation.'
     },
     astrology: {
       title: 'Astrology Disclaimer (ज्योतिष परामर्श डिस्क्लेमर)',
@@ -98,7 +100,7 @@ export default function Footer({ onNavigate }) {
                   }}
                   className="hover:text-amber-300 transition"
                 >
-                  Free Kundali Generator
+                  Request a Kundali
                 </button>
               </li>
             </ul>
@@ -150,7 +152,7 @@ export default function Footer({ onNavigate }) {
 
         {/* Footer Bottom */}
         <div className="pt-8 border-t border-amber-200/30 flex flex-col md:flex-row justify-between items-center text-xs text-amber-100/75 gap-4">
-          <p>© 2026 Maa Rajrajeshwari Puja Platform. Brand Founder: आचार्य अंकित मिश्रा (बरेली).</p>
+          <p>© {currentYear} Maa Rajrajeshwari Puja Platform. Brand Founder: आचार्य अंकित मिश्रा (बरेली).</p>
           <div className="flex items-center gap-1 text-amber-200/80">
             <span>Designed with Vedic Purity</span>
             <Heart className="w-3.5 h-3.5 fill-amber-400 text-amber-400 inline" />
