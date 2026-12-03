@@ -17,7 +17,7 @@ function AnnouncementGroup() {
         <React.Fragment key={announcement}>
           <span>{announcement}</span>
           {index < ANNOUNCEMENTS.length - 1 && (
-            <span className="home-announcement-divider" aria-hidden="true">✦</span>
+            <span className="home-announcement-divider" aria-hidden="true">॥</span>
           )}
         </React.Fragment>
       ))}
@@ -50,7 +50,7 @@ export default function HomeAnnouncementTicker() {
         <AnnouncementGroup />
         <AnnouncementGroup />
       </div>
-      <span className="sr-only">{ANNOUNCEMENTS.join(' ✦ ')}</span>
+      <span className="sr-only">{ANNOUNCEMENTS.join(' ॥ ')}</span>
     </div>
   );
 }
