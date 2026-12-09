@@ -1,5 +1,5 @@
 /* oxlint-disable react/only-export-components */
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { PUJAS, POOJA_CATEGORIES, UPCOMING_FESTIVALS } from '../data/pujas';
 import { PRODUCTS } from '../data/products';
 import { SERVICES } from '../data/services';
@@ -15,6 +15,11 @@ const DEFAULT_CONTENT = {
   reviews: REVIEWS
 };
 
+const DEFAULT_SITE_SETTINGS = {
+  announcement_ticker: '॥ जय गौ माता • जय गोपाल • जय महामायी ॥',
+  daily_panchang: null
+};
+
 const REMOVED_PUJA_IDS = new Set(['annaprashan', 'mundan', 'pitru-tarpan']);
 
 function filterRemovedPujas(pujas) {
@@ -22,6 +27,43 @@ function filterRemovedPujas(pujas) {
     !REMOVED_PUJA_IDS.has(String(puja.id))
     && !REMOVED_PUJA_IDS.has(String(puja.slug))
   ));
+}
+
+function mergeRecordsById(defaultRecords, savedRecords) {
+  const merged = new Map(defaultRecords.map(record => [String(record.id), record]));
+  savedRecords.forEach(record => {
+    const key = String(record.id);
+    merged.set(key, { ...merged.get(key), ...record });
+  });
+  return [...merged.values()];
+}
+
+function mergeCollection(key, savedValue) {
+  if (key === 'pujas' || key === 'products') {
+    return mergeRecordsById(DEFAULT_CONTENT[key], savedValue);
+  }
+  return savedValue;
+}
+
+async function fetchSavedContent() {
+  const { data, error } = await supabase
+    .from('site_content')
+    .select('content_key, value');
+
+  if (error) throw new Error(`Could not load saved site content: ${error.message}`);
+
+  const savedContent = {};
+  for (const row of data || []) {
+    if (!(row.content_key in DEFAULT_CONTENT)) continue;
+    if (!isValidCollection(row.content_key, row.value)) {
+      throw new Error(`Saved content "${row.content_key}" has an invalid format.`);
+    }
+    const value = mergeCollection(row.content_key, row.value);
+    savedContent[row.content_key] = row.content_key === 'pujas'
+      ? filterRemovedPujas(value)
+      : value;
+  }
+  return savedContent;
 }
 
 const SiteContentContext = createContext(null);
@@ -42,6 +84,44 @@ function isValidCollection(key, value) {
 export function SiteContentProvider({ children }) {
   const [content, setContent] = useState(DEFAULT_CONTENT);
   const [loadError, setLoadError] = useState('');
+  const [siteSettings, setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
+  const [homepageInstructions, setHomepageInstructions] = useState([]);
+  const [siteUpdatesError, setSiteUpdatesError] = useState('');
+
+  const refreshContent = useCallback(async () => {
+    if (!supabase) throw new Error('Website content is not connected to Supabase.');
+    try {
+      const savedContent = await fetchSavedContent();
+      setContent(current => ({ ...current, ...savedContent }));
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error.message);
+      throw error;
+    }
+  }, []);
+
+  const refreshSiteUpdates = useCallback(async () => {
+    if (!supabase) return;
+
+    const [settingsResult, instructionsResult] = await Promise.all([
+      supabase.from('site_settings').select('setting_key, value'),
+      supabase
+        .from('important_instructions')
+        .select('id, title, body, priority')
+        .eq('is_active', true)
+        .eq('show_on_homepage', true)
+        .order('created_at', { ascending: false })
+    ]);
+    if (settingsResult.error) throw new Error(`Could not load website settings: ${settingsResult.error.message}`);
+    if (instructionsResult.error) throw new Error(`Could not load homepage notices: ${instructionsResult.error.message}`);
+
+    setSiteSettings({
+      ...DEFAULT_SITE_SETTINGS,
+      ...Object.fromEntries((settingsResult.data || []).map(row => [row.setting_key, row.value]))
+    });
+    setHomepageInstructions(instructionsResult.data || []);
+    setSiteUpdatesError('');
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -49,30 +129,14 @@ export function SiteContentProvider({ children }) {
     let active = true;
 
     async function loadContent() {
-      const { data, error } = await supabase
-        .from('site_content')
-        .select('content_key, value');
-
-      if (error) {
-        if (active) setLoadError(`Could not load saved site content: ${error.message}`);
-        return;
-      }
-
-      const savedContent = {};
-      for (const row of data) {
-        if (!(row.content_key in DEFAULT_CONTENT)) continue;
-        if (!isValidCollection(row.content_key, row.value)) {
-          if (active) setLoadError(`Saved content "${row.content_key}" has an invalid format.`);
-          return;
+      try {
+        const savedContent = await fetchSavedContent();
+        if (active) {
+          setContent(current => ({ ...current, ...savedContent }));
+          setLoadError('');
         }
-        savedContent[row.content_key] = row.content_key === 'pujas'
-          ? filterRemovedPujas(row.value)
-          : row.value;
-      }
-
-      if (active) {
-        setContent(current => ({ ...current, ...savedContent }));
-        setLoadError('');
+      } catch (error) {
+        if (active) setLoadError(error.message);
       }
     }
 
@@ -82,18 +146,35 @@ export function SiteContentProvider({ children }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    refreshSiteUpdates().catch(error => {
+      if (!active) return;
+      setSiteUpdatesError(error.message);
+      console.error('Could not load homepage settings and notices.', error);
+    });
+    return () => { active = false; };
+  }, [refreshSiteUpdates]);
+
   const value = useMemo(() => ({
     content,
     defaults: DEFAULT_CONTENT,
     loadError,
+    siteSettings,
+    homepageInstructions,
+    siteUpdatesError,
     isConfigured: isSupabaseConfigured,
+    refreshContent,
+    refreshSiteUpdates,
     async saveCollection(key, value) {
       if (!supabase) throw new Error('Admin content editing is unavailable.');
       if (!(key in DEFAULT_CONTENT)) throw new Error('Unknown content collection.');
       if (!isValidCollection(key, value)) {
         throw new Error('Each record must be an object with an ID, and puja categories must include "All".');
       }
-      const savedValue = key === 'pujas' ? filterRemovedPujas(value) : value;
+      const mergedValue = mergeCollection(key, value);
+      const savedValue = key === 'pujas' ? filterRemovedPujas(mergedValue) : mergedValue;
 
       const { error } = await supabase.from('site_content').upsert({
         content_key: key,
@@ -189,7 +270,9 @@ export function SiteContentProvider({ children }) {
         throw new Error('Past booking dates are not allowed.');
       }
       if (!String(customer.timeSlot || '').trim()) throw new Error('Please select a time slot.');
-      if (!String(customer.language || '').trim()) throw new Error('Please select a language preference.');
+      if (!['Hindi (हिंदी)', 'Sanskrit (संस्कृत)', 'English'].includes(customer.language)) {
+        throw new Error('Please select Hindi, Sanskrit, or English as the pandit language preference.');
+      }
       if (!['upi', 'cash'].includes(customer.paymentMode)) throw new Error('Please select a payment method.');
 
       const hasPuja = order.items.some(item => item.type === 'puja');
@@ -237,7 +320,7 @@ export function SiteContentProvider({ children }) {
       }
       return data;
     }
-  }), [content, loadError]);
+  }), [content, homepageInstructions, loadError, refreshContent, refreshSiteUpdates, siteSettings, siteUpdatesError]);
 
   return (
     <SiteContentContext.Provider value={value}>

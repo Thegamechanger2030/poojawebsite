@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import Header from './components/Header';
-import HomeAnnouncementTicker from './components/HomeAnnouncementTicker';
+import HomepageNotices from './components/HomepageNotices';
 import HomeHeroCarousel from './components/HomeHeroCarousel';
 import HomeQuickAccess from './components/HomeQuickAccess';
 import './components/HomeExperience.css';
@@ -29,12 +29,13 @@ function getLibrarySlug() {
 }
 
 function getInitialTab() {
+  if (window.location.pathname === '/admin') return 'admin';
   if (window.location.hash === '#admin') return 'admin';
   return /^\/library(?:\/|$)/.test(window.location.pathname) ? 'library' : 'home';
 }
 
 export default function App() {
-  const { content, createBooking } = useSiteContent();
+  const { content, createBooking, siteSettings, homepageInstructions } = useSiteContent();
   const [activeTab, setActiveTabState] = useState(getInitialTab);
   const isHomePage = activeTab === 'home' && window.location.pathname === '/';
   const [librarySlug, setLibrarySlug] = useState(getLibrarySlug);
@@ -51,7 +52,10 @@ export default function App() {
       return;
     }
 
-    if (tab === 'admin' && window.location.pathname !== '/') {
+    if (tab === 'admin' && window.location.pathname !== '/admin') {
+      window.history.pushState(null, '', '/admin');
+      setLibrarySlug(null);
+    } else if (tab !== 'admin' && window.location.pathname === '/admin') {
       window.history.pushState(null, '', '/');
       setLibrarySlug(null);
     } else if (tab !== 'admin' && /^\/library(?:\/|$)/.test(window.location.pathname)) {
@@ -60,9 +64,7 @@ export default function App() {
     }
 
     setActiveTabState(tab);
-    if (tab === 'admin') {
-      if (window.location.hash !== '#admin') window.location.hash = 'admin';
-    } else if (window.location.hash === '#admin') {
+    if (tab !== 'admin' && window.location.hash === '#admin') {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     }
   };
@@ -153,7 +155,9 @@ export default function App() {
     const scrollToTarget = () => {
       const target = document.getElementById(sectionId);
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const headerHeight = document.querySelector('[data-site-header]')?.getBoundingClientRect().height ?? 0;
+        const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - headerHeight - 12);
+        window.scrollTo({ top, behavior: 'smooth' });
         return;
       }
 
@@ -180,6 +184,14 @@ export default function App() {
     }
   };
 
+  if (activeTab === 'admin') {
+    return (
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#12100E] text-[#E6C79C]">Admin dashboard लोड हो रहा है…</div>}>
+        <AdminDashboard />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F5EBDD] font-sans text-stone-900 selection:bg-[#D94E1F] selection:text-white">
       
@@ -192,12 +204,13 @@ export default function App() {
       )}
 
       {/* Header Bar */}
-      {isHomePage && <HomeAnnouncementTicker />}
       <Header 
         setActiveTab={setActiveTab}
+        onNavigateToSection={navigateToSection}
         cartCount={cartItems.length}
         onOpenCart={() => setCartDrawerOpen(true)}
         onOpenPartnerModal={() => setPartnerModalOpen(true)}
+        tickerText={siteSettings.announcement_ticker}
         selectedCity={selectedCity}
         setSelectedCity={setSelectedCity}
         searchQuery={searchQuery}
@@ -218,9 +231,20 @@ export default function App() {
               onNavigateToKundaliPackages={() => navigateToSection('home', 'kundali-packages-title')}
             />}
             {isHomePage && <HomeQuickAccess
-              onNavigate={setActiveTab}
+              onNavigate={(tab) => {
+                if (tab === 'pooja') {
+                  navigateToSection('pooja', 'pooja-section-root');
+                } else if (tab === 'panchang') {
+                  navigateToSection('panchang', 'panchang-section');
+                } else {
+                  setActiveTab(tab);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
               onNavigateToKundali={() => navigateToSection('home', 'kundali-section')}
+              dailyPanchang={siteSettings.daily_panchang}
             />}
+            {isHomePage && <HomepageNotices instructions={homepageInstructions} />}
             <SampleHero 
               onNavigate={setActiveTab} 
               onOpenBookingModal={() => setActiveTab('pooja')} 

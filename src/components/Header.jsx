@@ -12,6 +12,7 @@ import {
   UsersRound,
   Video
 } from 'lucide-react';
+import HomeAnnouncementTicker from './HomeAnnouncementTicker';
 
 const NAV_ITEMS = [
   { label: 'Home', tab: 'home', icon: Home },
@@ -39,10 +40,12 @@ function SwastikMark() {
 
 export default function Header({
   setActiveTab,
+  onNavigateToSection,
   cartCount,
   onOpenCart,
   onOpenPartnerModal,
-  activeTab
+  activeTab,
+  tickerText
 }) {
   const [selectedNavigation, setSelectedNavigation] = useState(() => (
     /^\/library(?:\/|$)/.test(window.location.pathname) ? 'Library' : 'Home'
@@ -62,27 +65,11 @@ export default function Header({
 
   const handleNavClick = (event, tabId, elementId, label) => {
     event?.preventDefault();
-    setActiveTab(tabId);
     setSelectedNavigation(label);
     if (elementId) {
-      let attempts = 0;
-      const scrollToTarget = () => {
-        const target = document.getElementById(elementId);
-        if (target) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          return;
-        }
-
-        attempts += 1;
-        if (attempts < 60) {
-          window.requestAnimationFrame(scrollToTarget);
-        } else {
-          console.error(`Navigation target "${elementId}" was not found.`);
-        }
-      };
-
-      window.requestAnimationFrame(scrollToTarget);
+      onNavigateToSection(tabId, elementId);
     } else {
+      setActiveTab(tabId);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -109,7 +96,8 @@ export default function Header({
   }`;
 
   return (
-    <header className="sticky top-0 z-50 border-b border-amber-300/70 bg-[#f7eedf]/95 backdrop-blur-xl">
+    <header data-site-header className="sticky top-0 z-50 border-b border-amber-300/70 bg-[#f7eedf]/95 backdrop-blur-xl">
+      <HomeAnnouncementTicker tickerText={tickerText} />
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <button
           type="button"

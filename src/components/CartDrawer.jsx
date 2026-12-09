@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole } from 'lucide-react';
+import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole, Mail, MessageCircle } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK } from '../config/contact';
+import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, WHATSAPP_NUMBER } from '../config/contact';
 import ProductImage from './ProductImage';
 
 function getTodayInIndia() {
@@ -82,6 +82,22 @@ export default function CartDrawer({
 
   const totalPrice = cartItems.reduce((acc, item) => acc + (item.price * (item.quantity || 1)), 0);
   const hasPujaBooking = cartItems.some(item => item.type === 'puja');
+  const confirmedPujas = confirmedOrder?.items.filter(item => item.type === 'puja') || [];
+  const priceConfirmationMessage = confirmedOrder && confirmedPujas.length > 0
+    ? [
+        'Namaste Pandit ji, please confirm the final price for my puja booking request before I proceed with payment.',
+        ...confirmedPujas.map(item => (
+          `- ${item.name}${item.packageName ? ` (${item.packageName})` : ''}: displayed price ₹${Number(item.price).toLocaleString()}${item.quantity > 1 ? ` × ${item.quantity}` : ''}`
+        )),
+        `Date: ${confirmedOrder.customer.date}`,
+        `Mode: ${confirmedOrder.customer.pujaMode === 'online' ? 'Online' : 'At my location'}`,
+        `Name: ${confirmedOrder.customer.name}`,
+        `City / location: ${confirmedOrder.customer.city}`,
+        'Please confirm the final amount, including any additional travel or samagri charges.'
+      ].join('\n')
+    : '';
+  const whatsappPriceConfirmationUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(priceConfirmationMessage)}`;
+  const priceConfirmationSubject = confirmedOrder ? `Puja price confirmation - ${confirmedOrder.orderId}` : '';
 
   const updatePujaMode = (pujaMode) => {
     setBookingDetails({
@@ -445,8 +461,7 @@ export default function CartDrawer({
                 >
                   <option>Hindi (हिंदी)</option>
                   <option>Sanskrit (संस्कृत)</option>
-                  <option>Bhojpuri (भोजपुरी)</option>
-                  <option>Punjabi (पंजाबी)</option>
+                  <option>English</option>
                 </select>
               </div>
 
@@ -590,6 +605,33 @@ export default function CartDrawer({
               </h4>
               <p className="text-xs">Order ID: <strong className="font-mono">{confirmedOrder.orderId}</strong></p>
             </div>
+
+            {confirmedPujas.length > 0 && (
+              <div className="rounded-2xl border border-amber-400 bg-amber-100 p-4 text-amber-950 space-y-3">
+                <h5 className="font-bold text-sm">Confirm the final puja price with Pandit ji</h5>
+                <p className="text-[11px] leading-relaxed">
+                  Your request is saved. Please send one message with all pujas in this booking and wait for Pandit ji to confirm the final price before making payment.
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <a
+                    href={whatsappPriceConfirmationUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Confirm price on WhatsApp
+                  </a>
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(priceConfirmationSubject)}&body=${encodeURIComponent(priceConfirmationMessage)}`}
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-amber-700 bg-white px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-50"
+                  >
+                    <Mail className="h-4 w-4" />
+                    Confirm price by email
+                  </a>
+                </div>
+              </div>
+            )}
 
             {/* WhatsApp notification */}
             <div className="bg-emerald-900 text-emerald-100 p-4 rounded-2xl border border-emerald-400 space-y-3">

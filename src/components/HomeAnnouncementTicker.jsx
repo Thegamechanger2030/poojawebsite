@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY } from '../config/contact';
 
-const ANNOUNCEMENTS = [
+const DEFAULT_ANNOUNCEMENTS = [
   '卐 ॥ जय गौ माता • जय गोपाल • जय महामायी ॥ 卐',
   '📿 दैनिक पञ्चाङ्ग व शुभ मुहूर्त की जानकारी • बरेली',
   '🔥 विशेष वैदिक पूजा एवं अनुष्ठान के लिए बुकिंग',
@@ -10,13 +10,13 @@ const ANNOUNCEMENTS = [
   `📞 सहायता व पूजा बुकिंग: ${CONTACT_PHONE_DISPLAY} | ${CONTACT_EMAIL}`
 ];
 
-function AnnouncementGroup() {
+function AnnouncementGroup({ announcements }) {
   return (
     <span className="home-announcement-group">
-      {ANNOUNCEMENTS.map((announcement, index) => (
+      {announcements.map((announcement, index) => (
         <React.Fragment key={announcement}>
           <span>{announcement}</span>
-          {index < ANNOUNCEMENTS.length - 1 && (
+          {index < announcements.length - 1 && (
             <span className="home-announcement-divider" aria-hidden="true">॥</span>
           )}
         </React.Fragment>
@@ -25,8 +25,12 @@ function AnnouncementGroup() {
   );
 }
 
-export default function HomeAnnouncementTicker() {
+export default function HomeAnnouncementTicker({ tickerText }) {
   const [isPaused, setIsPaused] = useState(false);
+  const announcements = [
+    tickerText || DEFAULT_ANNOUNCEMENTS[0],
+    ...DEFAULT_ANNOUNCEMENTS.slice(1)
+  ];
 
   return (
     <div
@@ -47,10 +51,10 @@ export default function HomeAnnouncementTicker() {
         className={`home-announcement-track${isPaused ? ' home-announcement-track--paused' : ''}`}
         aria-hidden="true"
       >
-        <AnnouncementGroup />
-        <AnnouncementGroup />
+        <AnnouncementGroup announcements={announcements} />
+        <AnnouncementGroup announcements={announcements} />
       </div>
-      <span className="sr-only">{ANNOUNCEMENTS.join(' ॥ ')}</span>
+      <span className="sr-only">{announcements.join(' ॥ ')}</span>
     </div>
   );
 }

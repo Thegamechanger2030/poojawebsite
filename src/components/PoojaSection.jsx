@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import DevotionalArtwork from './DevotionalArtwork';
 import PujaPhoto from './PujaPhoto';
-import { WHATSAPP_NUMBER } from '../config/contact';
+import { CONTACT_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
 
 const MONTH_INDEX = new Map([
   ['january', 0], ['february', 1], ['march', 2], ['april', 3],
@@ -104,7 +104,11 @@ export default function PoojaSection({
   );
 
   // Filtered Poojas List
-  const filteredPujas = pujas.filter(puja => puja.id !== 'saraswati-pooja' && puja.slug !== 'saraswati-pooja').filter(puja => {
+  const filteredPujas = pujas.filter(puja => (
+    puja.isActive !== false
+    && puja.id !== 'saraswati-pooja'
+    && puja.slug !== 'saraswati-pooja'
+  )).filter(puja => {
     const matchesCategory = selectedCategory === 'All' || puja.category === selectedCategory;
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch = !q || 
@@ -199,8 +203,10 @@ export default function PoojaSection({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {VISHESH_POOJAS.map((pooja) => {
                   const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                    `Namaste, mujhe ${pooja.name} (${pooja.nameHindi}) ke baare mein jankari chahiye. Kripya vidhi, muhurat aur booking details batayein.`
+                    `Namaste Pandit ji, mujhe ${pooja.name} (${pooja.nameHindi}) ke baare mein jankari chahiye. Kripya vidhi aur muhurat ke saath puja ka final price bhi confirm karein.`
                   )}`;
+                  const priceMessage = `Namaste Pandit ji, kripya ${pooja.name} (${pooja.nameHindi}) ki vidhi aur muhurat batayein aur booking se pehle iska final price confirm karein.`;
+                  const emailUrl = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Price confirmation - ${pooja.name}`)}&body=${encodeURIComponent(priceMessage)}`;
 
                   return (
                     <article
@@ -225,15 +231,23 @@ export default function PoojaSection({
                         <h3 className="font-serif text-lg font-bold leading-tight text-stone-900">{pooja.name}</h3>
                         <p className="mt-1 text-sm font-semibold text-[#a83200]">{pooja.nameHindi}</p>
                         <p className="mt-3 flex-1 text-xs leading-relaxed text-stone-600">{pooja.description}</p>
-                        <a
-                          href={whatsappUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-[#287447] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1d6038] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d6038]"
-                        >
-                          <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                          WhatsApp पर जानकारी लें
-                        </a>
+                        <div className="mt-4 grid grid-cols-2 gap-2">
+                          <a
+                            href={whatsappUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-[#287447] px-3 py-2 text-center text-xs font-bold text-white transition hover:bg-[#1d6038] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d6038]"
+                          >
+                            <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            WhatsApp price
+                          </a>
+                          <a
+                            href={emailUrl}
+                            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-amber-700 bg-white px-3 py-2 text-center text-xs font-bold text-amber-950 transition hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
+                          >
+                            Email for price
+                          </a>
+                        </div>
                       </div>
                     </article>
                   );

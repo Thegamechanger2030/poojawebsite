@@ -3,29 +3,27 @@ import { ShoppingBag, ShieldCheck, Filter, MessageCircle, Gem } from 'lucide-rea
 import ProductImage from './ProductImage';
 import { WHATSAPP_NUMBER } from '../config/contact';
 
-const GEMSTONE_CATEGORIES = new Set([
-  'Certified Rashi Ratna',
-  'Navagraha Rashi Ratna',
-  'Additional Gemstones'
-]);
+const isGemstoneCategory = (category = '') => (
+  /gem|ratna/i.test(category)
+);
 
 export default function Shop({ products, onAddToCart, searchQuery, showGemstones = false }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
 
-  const visibleProducts = products.filter(product => (
+  const visibleProducts = products.filter(product => product.isActive !== false).filter(product => (
     showGemstones
-      ? GEMSTONE_CATEGORIES.has(product.category)
-      : !GEMSTONE_CATEGORIES.has(product.category)
+      ? isGemstoneCategory(product.category)
+      : !isGemstoneCategory(product.category)
   ));
   const categories = ['All', ...new Set(visibleProducts.map(product => product.category))];
 
   const filteredProducts = visibleProducts.filter(prod => {
     const matchesCategory = selectedCategory === 'All' || prod.category === selectedCategory;
     const matchesSearch = !searchQuery || 
-      prod.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      prod.nameHindi.includes(searchQuery) ||
+      (prod.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (prod.nameHindi || '').includes(searchQuery) ||
       prod.planetaryBody?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      prod.desc.toLowerCase().includes(searchQuery.toLowerCase());
+      (prod.desc || '').toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
@@ -73,15 +71,27 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
 
         {/* Product Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {filteredProducts.map((prod) => (
-            <div 
-              key={prod.id}
-              className="cream-card p-4 flex flex-col justify-between group relative"
-            >
+          {filteredProducts.map((prod) => {
+            const outOfStock = prod.inStock === false
+              || (prod.stockQuantity !== null
+                && prod.stockQuantity !== undefined
+                && Number(prod.stockQuantity) <= 0);
+            const contactOnly = prod.contactOnly || prod.price === null || prod.price === undefined;
+            const imageUrl = prod.imageUrl || prod.image;
+
+            return (
+              <div
+                key={prod.id}
+                className="cream-card p-4 flex flex-col justify-between group relative"
+              >
               <div>
                 {/* Product Image */}
                 <div className="relative h-44 rounded-xl overflow-hidden mb-4 bg-amber-100">
-                  <ProductImage productId={prod.id} label={prod.name} className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105" />
+                  {imageUrl ? (
+                    <img src={imageUrl} alt={prod.name || ''} className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105" />
+                  ) : (
+                    <ProductImage productId={prod.id} label={prod.name} className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105" />
+                  )}
                   {prod.tag && (
                     <span className="absolute top-2 left-2 bg-rose-900 text-amber-200 font-bold text-[10px] px-2 py-0.5 rounded border border-amber-400">
                       {prod.tag}
@@ -108,28 +118,28 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
               {/* Price & Add to Cart */}
               <div className="pt-4 mt-4 border-t border-amber-100 flex items-center justify-between gap-2">
                 <div>
-                  {prod.contactOnly ? (
+                  {contactOnly ? (
                     <>
                       <div className="text-sm font-bold text-rose-950 font-serif">Price on request</div>
-                      <span className="text-[10px] text-stone-600 font-semibold">Contact for availability</span>
+                      <span className="text-[10px] text-stone-600 font-semibold">{outOfStock ? 'Currently out of stock' : 'Contact for availability'}</span>
                     </>
                   ) : (
                     <>
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-lg font-bold text-rose-950 font-serif">₹{prod.price.toLocaleString()}</span>
+                        <span className="text-lg font-bold text-rose-950 font-serif">₹{Number(prod.price).toLocaleString()}</span>
                         {prod.originalPrice && (
                           <span className="text-xs text-stone-400 line-through">₹{prod.originalPrice.toLocaleString()}</span>
                         )}
                       </div>
-                      <span className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
+                      <span className={`text-[10px] font-semibold flex items-center gap-1 ${outOfStock ? 'text-rose-700' : 'text-emerald-700'}`}>
                         <ShieldCheck className="w-3 h-3" />
-                        In Stock (Free Delivery)
+                        {outOfStock ? 'Out of Stock' : 'In Stock (Free Delivery)'}
                       </span>
                     </>
                   )}
                 </div>
 
-                {prod.contactOnly ? (
+                {contactOnly ? (
                   <a
                     href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Namaste, I am interested in ${prod.name} (${prod.nameHindi}). Please share the current price, availability, and product details.`)}`}
                     target="_blank"
@@ -142,15 +152,17 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
                 ) : (
                   <button
                     onClick={() => onAddToCart(prod)}
+                    disabled={outOfStock}
                     className="btn-primary text-xs py-2 px-3 flex items-center gap-1 shadow"
                   >
                     <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>Add</span>
+                    <span>{outOfStock ? 'Unavailable' : 'Add'}</span>
                   </button>
                 )}
               </div>
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>

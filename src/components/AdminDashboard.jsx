@@ -1,44 +1,321 @@
-import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, ClipboardList, LogOut, Save, ShieldCheck, UserPlus, ExternalLink } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronRight,
+  CircleHelp, ExternalLink, Home, LoaderCircle, LogOut,
+  Flame, Menu, Package, Search, Settings2, ShieldCheck, X
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useSiteContent } from '../context/SiteContentContext';
+import {
+  BookingsPanel, LibraryPanel, OverviewPanel, ProductsPanel,
+  PoojaServicesPanel, SiteUpdatesPanel
+} from './admin/AdminPanels';
 
-const COLLECTIONS = [
-  { key: 'pujas', label: 'Puja catalog' },
-  { key: 'pujaCategories', label: 'Puja categories' },
-  { key: 'festivals', label: 'Festivals & vrats' },
-  { key: 'products', label: 'Shop products' },
-  { key: 'services', label: 'Services' },
-  { key: 'reviews', label: 'Customer reviews' }
+const NAV_ITEMS = [
+  { id: 'overview', label: 'Dashboard', hindi: 'मुख्य पटल', icon: Home },
+  { id: 'bookings', label: 'Pooja bookings', hindi: 'पूजा बुकिंग', icon: CalendarDays },
+  { id: 'poojas', label: 'Pooja services', hindi: 'पूजा सेवाएँ', icon: Flame },
+  { id: 'library', label: 'Digital library', hindi: 'डिजिटल लाइब्रेरी', icon: BookOpen },
+  { id: 'store', label: 'Store & stock', hindi: 'सामग्री व रत्न', icon: Package },
+  { id: 'updates', label: 'Site updates', hindi: 'सूचनाएँ व पंचांग', icon: Settings2 }
 ];
 
-const BOOKING_STATUSES = ['new', 'confirmed', 'completed', 'cancelled'];
+const PARTNER_COLUMNS = 'id, role, full_name, phone, email, city, experience, specialization, address, document_path, document_name, document_size, status, review_notes, reviewed_at, created_at';
+
+function serviceRecordFromContent(puja, index) {
+  return {
+    id: String(puja.id),
+    name: puja.name || '',
+    category: puja.category || 'Other',
+    starting_price: Number(puja.startingPrice) || 0,
+    duration: puja.duration || '',
+    benefits: puja.details?.introduction || puja.benefits || '',
+    samagri_included: Boolean(puja.samagriIncluded),
+    pre_pooja_instructions: puja.prePoojaInstructions || '',
+    is_active: puja.isActive !== false,
+    sort_order: index,
+    payload: puja
+  };
+}
+
+function productRecordFromContent(product, index) {
+  return {
+    id: String(product.id),
+    name: product.name || '',
+    category: product.category || 'Uncategorized',
+    price: product.price === undefined ? null : Number(product.price),
+    stock_quantity: Number.isInteger(product.stockQuantity) ? product.stockQuantity : null,
+    image_url: product.imageUrl || product.image || '',
+    gemstone_weight: product.gemstoneWeight || product.ratti || '',
+    lab_certificate_url: product.labCertificateUrl || '',
+    is_active: product.isActive !== false,
+    sort_order: index,
+    payload: product
+  };
+}
+
+function mergeCatalogRows(contentRecords, databaseRecords, mapper) {
+  const merged = new Map(contentRecords.map((record, index) => {
+    const mapped = mapper(record, index);
+    return [mapped.id, mapped];
+  }));
+  databaseRecords.forEach(record => {
+    const previous = merged.get(String(record.id));
+    merged.set(String(record.id), {
+      ...previous,
+      ...record,
+      payload: { ...(previous?.payload || {}), ...(record.payload || {}) }
+    });
+  });
+  return [...merged.values()].sort((first, second) => first.sort_order - second.sort_order);
+}
+
+function Spinner({ className = 'h-5 w-5' }) {
+  return <LoaderCircle className={`${className} animate-spin`} aria-hidden="true" />;
+}
+
+function AdminLogin({ email, setEmail, password, setPassword, onSubmit, busy, error, configured }) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#FFF8EC] px-4 py-10 text-[#3D1F2C]">
+      <section className="w-full max-w-md rounded-[2rem] border border-[#E4D4B8] bg-[#FFFCF5] p-6 shadow-2xl shadow-black/30 sm:p-9">
+        <div className="mb-7 flex items-center gap-4">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#F57C00]/50 bg-[#F5E9D1] text-[#7A1E2D]">
+            <ShieldCheck className="h-7 w-7" />
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7A1E2D]">Maa Rajrajeshwari Pooja</p>
+            <h1 className="mt-1 text-2xl font-bold">Admin sign in</h1>
+          </div>
+        </div>
+        <p className="mb-6 text-sm leading-6 text-[#6D5960]">
+          अधिकृत व्यवस्थापक / Authorized administrators only
+        </p>
+        {!configured && (
+          <div role="alert" className="mb-5 flex gap-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-sm text-[#B42318]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>Supabase keys are missing. Add the project URL and public anon key to the app environment.</span>
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="mb-5 flex gap-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-sm text-[#B42318]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+        <form onSubmit={onSubmit} className="space-y-4">
+          <label className="block text-sm font-semibold text-[#7A1E2D]">
+            ईमेल / Email
+            <input
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={event => setEmail(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-4 py-3 text-[#3D1F2C] outline-none transition placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/25"
+            />
+          </label>
+          <label className="block text-sm font-semibold text-[#7A1E2D]">
+            पासवर्ड / Password
+            <input
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={event => setPassword(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-4 py-3 text-[#3D1F2C] outline-none transition placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/25"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={busy || !configured}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F57C00] px-4 py-3 font-bold text-[#3D1F2C] transition hover:bg-[#FFE2B8] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy ? <Spinner /> : <ShieldCheck className="h-5 w-5" />}
+            {busy ? 'Signing in…' : 'सुरक्षित लॉगिन / Sign in securely'}
+          </button>
+        </form>
+        <p className="mt-6 text-center text-xs leading-5 text-[#765D64]">
+          Access is checked against the protected Supabase admin list.
+        </p>
+      </section>
+    </main>
+  );
+}
+function Toast({ toast, onClose }) {
+  if (!toast) return null;
+  const isError = toast.type === 'error';
+  return (
+    <div
+      role={isError ? 'alert' : 'status'}
+      className={`fixed right-4 top-4 z-[80] flex max-w-sm items-start gap-3 rounded-2xl border px-4 py-3 shadow-2xl ${
+        isError
+          ? 'border-[#EF4444]/50 bg-[#FCE8E6] text-[#B42318]'
+          : 'border-[#22C55E]/40 bg-[#E8F5EA] text-[#166534]'
+      }`}
+    >
+      {isError ? <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />}
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold">{toast.title}</p>
+        {toast.message && <p className="mt-1 text-xs leading-5 opacity-90">{toast.message}</p>}
+      </div>
+      <button type="button" onClick={onClose} className="rounded-lg p-1 text-current/70 hover:bg-white/10" aria-label="Dismiss notification">
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function ConfirmationDialog({ confirmation, busy, onCancel, onConfirm }) {
+  if (!confirmation) return null;
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4" role="presentation">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="admin-confirm-title"
+        className="w-full max-w-md rounded-3xl border border-[#E4D4B8] bg-[#FFFCF5] p-6 text-[#3D1F2C] shadow-2xl"
+      >
+        <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${confirmation.danger ? 'bg-[#EF4444]/15 text-[#EF4444]' : 'bg-[#F57C00]/15 text-[#7A1E2D]'}`}>
+          <CircleHelp className="h-6 w-6" />
+        </div>
+        <h2 id="admin-confirm-title" className="mt-4 text-xl font-bold">{confirmation.title}</h2>
+        <p className="mt-2 text-sm leading-6 text-[#6D5960]">{confirmation.message}</p>
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" onClick={onCancel} disabled={busy} className="rounded-xl border border-[#E4D4B8] px-4 py-2.5 text-sm font-semibold text-[#7A1E2D] hover:bg-[#F5E9D1]">
+            वापस / Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60 ${confirmation.danger ? 'bg-[#7A1E2D] hover:bg-[#A83200]' : 'bg-[#F57C00] text-[#3D1F2C] hover:bg-[#FFE2B8]'}`}
+          >
+            {busy && <Spinner className="h-4 w-4" />}
+            {confirmation.confirmLabel || 'हाँ, जारी रखें / Confirm'}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SideNavigation({ activeView, onNavigate, onSignOut, mobile = false, onClose }) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between border-b border-[#E4D4B8] px-5 py-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#7A1E2D] text-[#FFF8EC]">
+            <Flame className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-xs font-bold tracking-wide text-[#7A1E2D]">MAA RAJRAJESHWARI</p>
+            <p className="mt-1 text-xs text-[#765D64]">Pooja · Admin</p>
+          </div>
+        </div>
+        {mobile && (
+          <button type="button" onClick={onClose} className="rounded-xl p-2 text-[#6D5960] hover:bg-[#F5E9D1]" aria-label="Close navigation">
+            <X className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+      <nav aria-label="Admin sections" className="flex-1 space-y-1 overflow-y-auto p-3">
+        {NAV_ITEMS.map(({ id, label, hindi, icon: Icon }) => {
+          const active = activeView === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => { onNavigate(id); onClose?.(); }}
+              className={`group flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left transition ${
+                active
+                  ? 'bg-[#F57C00] text-[#3D1F2C] shadow-lg shadow-[#F57C00]/10'
+                  : 'text-[#6D5960] hover:bg-[#F5E9D1] hover:text-[#3D1F2C]'
+              }`}
+            >
+              <Icon className={`h-5 w-5 shrink-0 ${active ? 'text-[#3D1F2C]' : 'text-[#7A1E2D]'}`} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold">{label}</span>
+                <span className={`mt-0.5 block text-[10px] ${active ? 'text-[#3D1F2C]' : 'text-[#90777D]'}`}>{hindi}</span>
+              </span>
+              {active && <ChevronRight className="h-4 w-4" />}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="border-t border-[#E4D4B8] p-3">
+        <a
+          href="/"
+          target="_blank"
+          rel="noreferrer"
+          className="mb-2 flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-[#7A1E2D] hover:bg-[#F5E9D1]"
+        >
+          <ExternalLink className="h-4 w-4" />
+          Live website देखें
+        </a>
+        <button type="button" onClick={onSignOut} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-[#6D5960] hover:bg-[#F5E9D1] hover:text-[#B42318]">
+          <LogOut className="h-4 w-4" />
+          सुरक्षित लॉगआउट / Sign out
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminDashboard() {
-  const { content, defaults, isConfigured, loadError, saveCollection } = useSiteContent();
+  const { content, refreshContent, refreshSiteUpdates, isConfigured } = useSiteContent();
   const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [adminChecked, setAdminChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedCollection, setSelectedCollection] = useState(COLLECTIONS[0].key);
-  const [drafts, setDrafts] = useState({});
+  const [activeView, setActiveView] = useState('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [connected, setConnected] = useState(false);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [savingAction, setSavingAction] = useState('');
+  const [dataErrors, setDataErrors] = useState([]);
+  const [toast, setToast] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [partners, setPartners] = useState([]);
-  const [activeView, setActiveView] = useState('content');
-  const [busy, setBusy] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [databaseServices, setDatabaseServices] = useState([]);
+  const [databaseProducts, setDatabaseProducts] = useState([]);
+  const [libraryEntries, setLibraryEntries] = useState([]);
+  const [settings, setSettings] = useState({});
+  const [instructions, setInstructions] = useState([]);
+
+  const serviceRecords = useMemo(
+    () => mergeCatalogRows(content.pujas || [], databaseServices, serviceRecordFromContent),
+    [content.pujas, databaseServices]
+  );
+  const productRecords = useMemo(
+    () => mergeCatalogRows(content.products || [], databaseProducts, productRecordFromContent),
+    [content.products, databaseProducts]
+  );
 
   useEffect(() => {
-    if (!supabase) return undefined;
-    let active = true;
+    if (!supabase) {
+      setAuthLoading(false);
+      setAdminChecked(true);
+      return undefined;
+    }
 
+    let active = true;
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
-      if (error) setErrorMessage(error.message);
-      setSession(data?.session || null);
-      setAdminChecked(!data?.session);
+      if (error) setAuthError(error.message);
+      const currentSession = data?.session || null;
+      setSession(currentSession);
+      setAdminChecked(!currentSession);
+      setAuthLoading(false);
+    }).catch(error => {
+      if (!active) return;
+      setAuthError(error.message || 'Could not check the current sign-in session.');
+      setAuthLoading(false);
+      setAdminChecked(true);
     });
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
@@ -46,7 +323,7 @@ export default function AdminDashboard() {
       setSession(nextSession);
       setAdminChecked(!nextSession);
       setIsAdmin(false);
-      setErrorMessage('');
+      setAuthError('');
     });
 
     return () => {
@@ -56,489 +333,535 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    if (!supabase || !session) return;
+    if (!session || !supabase) {
+      setIsAdmin(false);
+      return undefined;
+    }
     let active = true;
 
-    async function verifyAdmin() {
+    async function checkAdminAccess() {
+      setAdminChecked(false);
       const { data, error } = await supabase
         .from('admin_users')
         .select('user_id')
         .eq('user_id', session.user.id)
         .maybeSingle();
-
       if (!active) return;
       setAdminChecked(true);
       if (error) {
-        setErrorMessage(`Could not verify admin access: ${error.message}`);
+        setAuthError(`Could not verify admin access: ${error.message}`);
         return;
       }
       if (!data) {
-        await supabase.auth.signOut();
-        setSession(null);
-        setErrorMessage('This account is not registered as a site administrator.');
+        setAuthError('यह अकाउंट एडमिन के रूप में स्वीकृत नहीं है। This account is not an authorized administrator.');
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError && active) setAuthError(`Unauthorized account; sign-out also failed: ${signOutError.message}`);
         return;
       }
+      setAuthError('');
       setIsAdmin(true);
     }
 
-    verifyAdmin();
-    return () => {
-      active = false;
-    };
+    checkAdminAccess().catch(error => {
+      if (active) {
+        setAdminChecked(true);
+        setAuthError(error.message || 'Could not verify administrator access.');
+      }
+    });
+    return () => { active = false; };
   }, [session]);
 
   useEffect(() => {
-    if (!isAdmin || activeView !== 'bookings' || !supabase) return;
-    let active = true;
-
-    async function loadBookings() {
-      setBusy(true);
-      const { data, error } = await supabase
-        .from('bookings')
-        .select('id, order_code, items, total, customer, booking_date, status')
-        .order('created_at', { ascending: false });
-      if (!active) return;
-      setBusy(false);
-      if (error) setErrorMessage(`Could not load bookings: ${error.message}`);
-      else setBookings(data);
-    }
-
-    loadBookings();
-    return () => {
-      active = false;
-    };
-  }, [isAdmin, activeView]);
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
-    if (!isAdmin || activeView !== 'partners' || !supabase) return;
+    if (!isAdmin || !supabase) return undefined;
     let active = true;
 
-    async function loadPartners() {
-      setBusy(true);
-      setErrorMessage('');
-      const { data, error } = await supabase
-        .from('partner_applications')
-        .select('id, role, full_name, phone, email, city, experience, specialization, address, document_path, document_name, document_size, status, review_notes, reviewed_at, created_at')
-        .order('created_at', { ascending: false });
+    async function loadDashboardData() {
+      setDataLoading(true);
+      const queries = [
+        ['bookings', supabase.from('bookings').select('*').order('created_at', { ascending: false }).limit(1000)],
+        ['partners', supabase.from('partner_applications').select(PARTNER_COLUMNS).order('created_at', { ascending: false }).limit(500)],
+        ['pooja services', supabase.from('pooja_services').select('*').order('sort_order', { ascending: true })],
+        ['products', supabase.from('products').select('*').order('sort_order', { ascending: true })],
+        ['digital library', supabase.from('library_contents').select('*').order('created_at', { ascending: false }).limit(500)],
+        ['site settings', supabase.from('site_settings').select('setting_key, value')],
+        ['important instructions', supabase.from('important_instructions').select('*').order('created_at', { ascending: false })],
+        ['Supabase connection', supabase.from('site_content').select('content_key').limit(1)]
+      ];
+      const results = await Promise.all(queries.map(([, query]) => query));
       if (!active) return;
-      setBusy(false);
-      if (error) setErrorMessage(`Could not load partner applications: ${error.message}`);
-      else setPartners(data || []);
+
+      const errors = [];
+      const read = (index, label) => {
+        const result = results[index];
+        if (result.error) {
+          errors.push(`${label}: ${result.error.message}`);
+          return null;
+        }
+        return result.data;
+      };
+
+      const bookingRows = read(0, 'Bookings');
+      const partnerRows = read(1, 'Partner applications');
+      const serviceRows = read(2, 'Pooja services');
+      const productRows = read(3, 'Products');
+      const libraryRows = read(4, 'Digital library');
+      const settingRows = read(5, 'Site settings');
+      const instructionRows = read(6, 'Important instructions');
+      const connectionRows = read(7, 'Supabase connection');
+
+      if (bookingRows) setBookings(bookingRows);
+      if (partnerRows) setPartners(partnerRows);
+      if (serviceRows) setDatabaseServices(serviceRows);
+      if (productRows) setDatabaseProducts(productRows);
+      if (libraryRows) setLibraryEntries(libraryRows);
+      if (settingRows) setSettings(Object.fromEntries(settingRows.map(row => [row.setting_key, row.value])));
+      if (instructionRows) setInstructions(instructionRows);
+      setConnected(Boolean(connectionRows));
+      setDataErrors(errors);
+      if (errors.length) {
+        setToast({
+          type: 'error',
+          title: 'कुछ सेक्शन लोड नहीं हुए / Some sections need attention',
+          message: errors[0]
+        });
+      }
+      setDataLoading(false);
     }
 
-    loadPartners();
-    return () => {
-      active = false;
-    };
-  }, [isAdmin, activeView]);
+    loadDashboardData().catch(error => {
+      if (!active) return;
+      setDataLoading(false);
+      setConnected(false);
+      const message = error.message || 'Could not load dashboard data.';
+      setDataErrors([message]);
+      setToast({ type: 'error', title: 'Dashboard load failed', message });
+    });
+
+    return () => { active = false; };
+  }, [isAdmin]);
+
+  const showError = (title, error) => {
+    const message = error?.message || String(error);
+    setToast({ type: 'error', title, message });
+  };
+
+  const executeAction = async (label, action, successTitle, successMessage = '') => {
+    setSavingAction(label);
+    try {
+      const result = await action();
+      setToast({ type: 'success', title: successTitle, message: successMessage });
+      return result === undefined ? true : result;
+    } catch (error) {
+      showError(`${label} विफल / Could not ${label.toLowerCase()}`, error);
+      return false;
+    } finally {
+      setSavingAction('');
+    }
+  };
+
+  const requestConfirmation = (details) => setConfirmation(details);
+
+  const confirmPendingAction = async () => {
+    if (!confirmation) return;
+    const pending = confirmation;
+    setConfirmation(null);
+    await executeAction(pending.actionLabel || 'Update', pending.action, pending.successTitle || 'Updated', pending.successMessage || '');
+  };
 
   const handleSignIn = async (event) => {
     event.preventDefault();
     if (!supabase) return;
-    setBusy(true);
-    setErrorMessage('');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
-    if (error) setErrorMessage(error.message);
-    else setPassword('');
+    setSavingAction('Sign in');
+    setAuthError('');
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) setAuthError(error.message);
+      else setPassword('');
+    } catch (error) {
+      setAuthError(error.message || 'Could not sign in. Please try again.');
+    } finally {
+      setSavingAction('');
+    }
   };
 
   const handleSignOut = async () => {
     if (!supabase) return;
-    const { error } = await supabase.auth.signOut();
-    if (error) setErrorMessage(`Could not sign out: ${error.message}`);
-  };
-
-  const handleSaveContent = async (value) => {
-    setBusy(true);
-    setErrorMessage('');
-    setSuccessMessage('');
+    setSavingAction('Sign out');
     try {
-      await saveCollection(selectedCollection, value);
-      setDrafts(current => ({ ...current, [selectedCollection]: JSON.stringify(value, null, 2) }));
-      setSuccessMessage('Changes saved and published to the website.');
+      const { error } = await supabase.auth.signOut();
+      if (error) showError('Sign out failed', error);
+      else {
+        setToast({ type: 'success', title: 'Signed out securely' });
+        setIsAdmin(false);
+      }
     } catch (error) {
-      setErrorMessage(`Could not save this collection: ${error.message}`);
+      showError('Sign out failed', error);
     } finally {
-      setBusy(false);
+      setSavingAction('');
     }
   };
 
-  const handleEditorSave = async () => {
-    let parsed;
-    try {
-      parsed = JSON.parse(drafts[selectedCollection] ?? JSON.stringify(content[selectedCollection], null, 2));
-    } catch (error) {
-      setErrorMessage(`Invalid JSON: ${error.message}`);
+  const updateBookingStatus = async (booking, nextStatus) => {
+    const performUpdate = async () => {
+      const { error } = await supabase
+        .from('bookings')
+        .update({ status: nextStatus })
+        .eq('id', booking.id);
+      if (error) throw error;
+      setBookings(current => current.map(item => item.id === booking.id ? { ...item, status: nextStatus } : item));
+    };
+    if (nextStatus === 'cancelled') {
+      requestConfirmation({
+        title: 'बुकिंग रद्द करें? / Cancel booking?',
+        message: `Booking ${booking.order_code} को रद्द किया जाएगा। ग्राहक को WhatsApp से अपडेट भेजने का विकल्प मिलेगा।`,
+        danger: true,
+        confirmLabel: 'हाँ, रद्द करें / Cancel booking',
+        actionLabel: 'Cancel booking',
+        successTitle: 'Booking cancelled',
+        action: performUpdate
+      });
       return;
     }
-    if (!Array.isArray(parsed)) {
-      setErrorMessage('A collection must be a JSON array.');
-      return;
+    await executeAction('Update booking', performUpdate, 'Booking status updated');
+  };
+
+  const saveService = async (record) => executeAction('Save Pooja', async () => {
+    const { data, error } = await supabase.from('pooja_services').upsert(record, { onConflict: 'id' }).select('*').single();
+    if (error) throw error;
+    setDatabaseServices(current => [...current.filter(item => item.id !== data.id), data].sort((a, b) => a.sort_order - b.sort_order));
+    await refreshContent();
+  }, 'पूजा सेवाएँ सेव हो गईं / Pooja saved', 'Public website catalog has been refreshed.');
+
+  const saveProduct = async (record) => executeAction('Save product', async () => {
+    const { data, error } = await supabase.from('products').upsert(record, { onConflict: 'id' }).select('*').single();
+    if (error) throw error;
+    setDatabaseProducts(current => [...current.filter(item => item.id !== data.id), data].sort((a, b) => a.sort_order - b.sort_order));
+    await refreshContent();
+  }, 'सामग्री सेव हो गई / Product saved', 'Price and stock are updated on the public store.');
+
+  const restockProduct = async (product) => executeAction('Restock product', async () => {
+    const stockQuantity = product.stock_quantity === null ? 10 : product.stock_quantity + 5;
+    const { data, error } = await supabase.from('products').upsert({
+      ...product,
+      stock_quantity: stockQuantity,
+      is_active: true,
+      payload: {
+        ...(product.payload || {}),
+        stockQuantity,
+        inStock: true,
+        isActive: true
+      },
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'id' }).select('*').single();
+    if (error) throw error;
+    setDatabaseProducts(current => [...current.filter(item => item.id !== data.id), data].sort((a, b) => a.sort_order - b.sort_order));
+    await refreshContent();
+  }, 'स्टॉक बढ़ाया गया / Restocked', `${product.name} stock has been increased.`);
+
+  const saveLibraryEntry = async (record) => executeAction('Save library text', async () => {
+    const { data, error } = await supabase.from('library_contents').upsert(record, { onConflict: 'id' }).select('*').single();
+    if (error) throw error;
+    setLibraryEntries(current => [data, ...current.filter(item => item.id !== data.id)]);
+    return data;
+  }, 'पाठ प्रकाशित / Library text saved');
+
+  const deleteLibraryEntry = (entry) => requestConfirmation({
+    title: 'पाठ हटाएँ? / Delete text?',
+    message: `“${entry.title}” को डिजिटल लाइब्रेरी से स्थायी रूप से हटाया जाएगा।`,
+    danger: true,
+    confirmLabel: 'हटाएँ / Delete',
+    actionLabel: 'Delete library text',
+    action: async () => {
+      const { error } = await supabase.from('library_contents').delete().eq('id', entry.id);
+      if (error) throw error;
+      setLibraryEntries(current => current.filter(item => item.id !== entry.id));
     }
-    await handleSaveContent(parsed);
-  };
+  });
 
-  const handleRestoreDefaults = async () => {
-    const collectionLabel = COLLECTIONS.find(collection => collection.key === selectedCollection)?.label || selectedCollection;
-    const confirmed = window.confirm(
-      `Restore starter data for ${collectionLabel}? This will replace the saved content for this collection on the website.`
-    );
-    if (!confirmed) return;
-    await handleSaveContent(defaults[selectedCollection]);
-  };
+  const togglePopular = async (entry, nextValue) => executeAction('Update popularity', async () => {
+    const { error } = await supabase.from('library_contents').update({ is_popular: nextValue }).eq('id', entry.id);
+    if (error) throw error;
+    setLibraryEntries(current => current.map(item => item.id === entry.id ? { ...item, is_popular: nextValue } : item));
+  }, nextValue ? 'Popular पाठ चुना गया' : 'Popular mark हटाया');
 
-  const updateBookingStatus = async (bookingId, status) => {
-    setBusy(true);
-    setErrorMessage('');
-    const { error } = await supabase
-      .from('bookings')
-      .update({ status })
-      .eq('id', bookingId);
-    setBusy(false);
+  const setDailyShlok = async (entry, nextValue) => executeAction('Update daily Shlok', async () => {
+    if (nextValue) {
+      const { error } = await supabase.rpc('admin_set_daily_shlok', { p_content_id: entry.id });
+      if (error) throw error;
+      setLibraryEntries(current => current.map(item => ({ ...item, is_daily_shlok: item.id === entry.id })));
+    } else {
+      const { error } = await supabase.from('library_contents').update({ is_daily_shlok: false }).eq('id', entry.id);
+      if (error) throw error;
+      setLibraryEntries(current => current.map(item => item.id === entry.id ? { ...item, is_daily_shlok: false } : item));
+    }
+  }, nextValue ? 'आज का श्लोक सेट हुआ / Daily Shlok set' : 'Daily Shlok हटाया');
+
+  const saveSetting = async (key, value) => executeAction('Save site setting', async () => {
+    const { data, error } = await supabase
+      .from('site_settings')
+      .upsert({ setting_key: key, value, updated_at: new Date().toISOString() }, { onConflict: 'setting_key' })
+      .select('setting_key, value')
+      .single();
+    if (error) throw error;
+    setSettings(current => ({ ...current, [data.setting_key]: data.value }));
+    await refreshSiteUpdates();
+  }, 'वेबसाइट सेटिंग सेव हुई / Site setting saved');
+
+  const saveInstruction = async (instruction) => executeAction('Save notice', async () => {
+    const payload = {
+      ...instruction,
+      updated_at: new Date().toISOString()
+    };
+    const { data, error } = await supabase.from('important_instructions').upsert(payload).select('*').single();
+    if (error) throw error;
+    setInstructions(current => [data, ...current.filter(item => item.id !== data.id)]);
+    await refreshSiteUpdates();
+  }, 'सूचना सेव हुई / Notice saved');
+
+  const deleteInstruction = (instruction) => requestConfirmation({
+    title: 'सूचना हटाएँ? / Delete notice?',
+    message: `“${instruction.title}” को स्थायी रूप से हटाया जाएगा।`,
+    danger: true,
+    confirmLabel: 'हटाएँ / Delete',
+    actionLabel: 'Delete notice',
+    action: async () => {
+      const { error } = await supabase.from('important_instructions').delete().eq('id', instruction.id);
+      if (error) throw error;
+      setInstructions(current => current.filter(item => item.id !== instruction.id));
+      await refreshSiteUpdates();
+    }
+  });
+
+  const updateInstruction = async (instruction, changes) => executeAction('Update notice', async () => {
+    const { data, error } = await supabase
+      .from('important_instructions')
+      .update({ ...changes, updated_at: new Date().toISOString() })
+      .eq('id', instruction.id)
+      .select('*')
+      .single();
+    if (error) throw error;
+    setInstructions(current => current.map(item => item.id === data.id ? data : item));
+    await refreshSiteUpdates();
+  }, 'सूचना अपडेट हुई / Notice updated');
+
+  const reviewPartner = async (partner, status) => requestConfirmation({
+    title: status === 'approved' ? 'आवेदन स्वीकार करें? / Approve application?' : 'आवेदन अस्वीकार करें? / Reject application?',
+    message: `${partner.full_name} (${partner.role}) का आवेदन ${status === 'approved' ? 'स्वीकार' : 'अस्वीकार'} किया जाएगा।`,
+    danger: status === 'rejected',
+    confirmLabel: status === 'approved' ? 'स्वीकार / Approve' : 'अस्वीकार / Reject',
+    actionLabel: 'Review partner application',
+    action: async () => {
+      const { data, error } = await supabase.rpc('review_partner_application', {
+        p_partner_id: partner.id,
+        p_status: status,
+        p_review_notes: status === 'approved'
+          ? 'Approved after manual credential review.'
+          : 'Rejected after manual credential review.'
+      });
+      if (error) throw error;
+      if (!data) throw new Error('Review was not confirmed by the server.');
+      setPartners(current => current.map(item => item.id === partner.id
+        ? { ...item, status, reviewed_at: new Date().toISOString() }
+        : item));
+    }
+  });
+
+  const openPartnerDocument = async (path) => {
+    const { data, error } = await supabase.storage.from('partner-documents').createSignedUrl(path, 300);
     if (error) {
-      setErrorMessage(`Could not update booking: ${error.message}`);
+      showError('Could not open partner document', error);
       return;
     }
-    setBookings(current => current.map(booking => (
-      booking.id === bookingId ? { ...booking, status } : booking
-    )));
-    setSuccessMessage('Booking status updated.');
+    if (!data?.signedUrl) {
+      showError('Could not open partner document', new Error('Supabase did not return a signed link.'));
+      return;
+    }
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const reviewPartner = async (partnerId, status) => {
-    if (!supabase) return;
-    setBusy(true);
-    setErrorMessage('');
-    setSuccessMessage('');
-    const { data, error } = await supabase.rpc('review_partner_application', {
-      p_partner_id: partnerId,
-      p_status: status,
-      p_review_notes: status === 'approved'
-        ? 'Approved after manual credential review.'
-        : 'Rejected after manual credential review.'
-    });
-    setBusy(false);
-    if (error) {
-      setErrorMessage(`Could not update partner application: ${error.message}`);
-      return;
-    }
-    if (!data) {
-      setErrorMessage('Partner review was not confirmed by the server.');
-      return;
-    }
-    setPartners(current => current.map(partner => (
-      partner.id === partnerId
-        ? { ...partner, status, reviewed_at: new Date().toISOString() }
-        : partner
-    )));
-    setSuccessMessage(`Partner application ${status}.`);
-  };
+  const searchResults = useMemo(() => {
+    const query = globalSearch.trim().toLowerCase();
+    if (query.length < 2) return [];
+    const results = [
+      ...bookings
+        .filter(item => [item.order_code, item.customer?.name, item.customer?.phone].some(value => String(value || '').toLowerCase().includes(query)))
+        .map(item => ({ id: item.id, title: item.customer?.name || item.order_code, detail: `${item.order_code} · Booking`, view: 'bookings' })),
+      ...serviceRecords
+        .filter(item => [item.name, item.payload?.nameHindi, item.category].some(value => String(value || '').toLowerCase().includes(query)))
+        .map(item => ({ id: item.id, title: item.name, detail: 'Pooja service', view: 'poojas' })),
+      ...productRecords
+        .filter(item => [item.name, item.category, item.payload?.nameHindi].some(value => String(value || '').toLowerCase().includes(query)))
+        .map(item => ({ id: item.id, title: item.name, detail: 'Store product', view: 'store' })),
+      ...libraryEntries
+        .filter(item => [item.title, item.slug, item.deity, item.category].some(value => String(value || '').toLowerCase().includes(query)))
+        .map(item => ({ id: item.id, title: item.title, detail: 'Digital library', view: 'library' }))
+    ];
+    return results.slice(0, 7);
+  }, [bookings, globalSearch, libraryEntries, productRecords, serviceRecords]);
 
-  const openPartnerDocument = async (documentPath) => {
-    if (!supabase || !documentPath) return;
-    const { data, error } = await supabase.storage
-      .from('partner-documents')
-      .createSignedUrl(documentPath, 300);
-    if (error) {
-      setErrorMessage(`Could not open partner document: ${error.message}`);
-      return;
-    }
-    if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-  };
-
-  if (!isConfigured) {
+  if (!isConfigured || !supabase) {
+    return <AdminLogin configured={false} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={handleSignIn} busy={false} error={authError} />;
+  }
+  if (authLoading) {
     return (
-      <section className="mx-auto my-10 max-w-3xl rounded-3xl border border-amber-300 bg-white p-6 shadow-lg sm:p-10">
-        <div className="flex items-start gap-4">
-          <AlertCircle className="mt-1 h-7 w-7 shrink-0 text-amber-700" />
-          <div>
-            <h1 className="font-serif text-2xl font-bold text-rose-950">Admin dashboard unavailable</h1>
-            <p className="mt-3 text-sm leading-6 text-stone-700">
-              Admin access is temporarily unavailable. Please try again later.
-            </p>
-          </div>
-        </div>
-      </section>
+      <main className="flex min-h-screen items-center justify-center bg-[#FFF8EC] text-[#7A1E2D]">
+        <div className="flex items-center gap-3 text-sm font-semibold"><Spinner /> सुरक्षित व्यवस्थापक सत्र जाँचा जा रहा है…</div>
+      </main>
     );
   }
-
   if (!session) {
+    return <AdminLogin configured email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={handleSignIn} busy={savingAction === 'Sign in'} error={authError} />;
+  }
+  if (!adminChecked) {
     return (
-      <section className="mx-auto my-10 max-w-md rounded-3xl border border-amber-300 bg-white p-6 shadow-lg sm:p-8">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="rounded-2xl bg-rose-950 p-3 text-amber-300"><ShieldCheck className="h-6 w-6" /></span>
-          <div>
-            <h1 className="font-serif text-2xl font-bold text-rose-950">Admin sign in</h1>
-            <p className="text-sm text-stone-600">Authorized administrators only</p>
-          </div>
-        </div>
-        {(errorMessage || loadError) && (
-          <StatusMessage type="error">{errorMessage || loadError}</StatusMessage>
-        )}
-        <form onSubmit={handleSignIn} className="space-y-4">
-          <label className="block text-sm font-semibold text-stone-800">
-            Email
-            <input
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={event => setEmail(event.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-amber-300 bg-amber-50/50 px-3 py-2.5 text-stone-900"
-            />
-          </label>
-          <label className="block text-sm font-semibold text-stone-800">
-            Password
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={event => setPassword(event.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-amber-300 bg-amber-50/50 px-3 py-2.5 text-stone-900"
-            />
-          </label>
-          <button disabled={busy} className="w-full rounded-xl bg-rose-950 px-4 py-3 font-bold text-amber-200 disabled:opacity-60">
-            {busy ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-      </section>
+      <main className="flex min-h-screen items-center justify-center bg-[#FFF8EC] text-[#7A1E2D]">
+        <div className="flex items-center gap-3 text-sm font-semibold"><Spinner /> व्यवस्थापक अधिकार जाँचे जा रहे हैं…</div>
+      </main>
     );
+  }
+  if (!isAdmin) {
+    return <AdminLogin configured email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={handleSignIn} busy={savingAction === 'Sign in'} error={authError} />;
   }
 
-  if (!adminChecked || !isAdmin) {
-    return (
-      <section className="mx-auto my-10 max-w-3xl rounded-3xl border border-amber-300 bg-white p-8 text-center shadow-lg">
-        <ShieldCheck className="mx-auto h-8 w-8 text-amber-700" />
-        <p className="mt-3 font-semibold text-stone-800">Verifying administrator access…</p>
-        {errorMessage && <div className="mt-4"><StatusMessage type="error">{errorMessage}</StatusMessage></div>}
-      </section>
-    );
-  }
+  const activeSection = NAV_ITEMS.find(item => item.id === activeView) || NAV_ITEMS[0];
+  const ActiveIcon = activeSection.icon;
+  const visiblePanel = {
+    overview: <OverviewPanel bookings={bookings} products={productRecords} libraryEntries={libraryEntries} services={serviceRecords} onNavigate={setActiveView} onConfirmBooking={booking => updateBookingStatus(booking, 'confirmed')} onRestock={restockProduct} />,
+    bookings: <BookingsPanel bookings={bookings} partners={partners} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onReviewPartner={reviewPartner} onOpenDocument={openPartnerDocument} />,
+    poojas: <PoojaServicesPanel records={serviceRecords} search={globalSearch} saving={savingAction.includes('Save Pooja')} onSave={saveService} />,
+    library: <LibraryPanel entries={libraryEntries} search={globalSearch} saving={savingAction.includes('library') || savingAction.includes('Shlok') || savingAction.includes('popularity')} onSave={saveLibraryEntry} onDelete={deleteLibraryEntry} onTogglePopular={togglePopular} onSetDailyShlok={setDailyShlok} />,
+    store: <ProductsPanel records={productRecords} search={globalSearch} saving={savingAction.includes('product')} onSave={saveProduct} />,
+    updates: <SiteUpdatesPanel settings={settings} instructions={instructions} saving={savingAction.includes('setting') || savingAction.includes('notice')} onSaveSetting={saveSetting} onSaveInstruction={saveInstruction} onDeleteInstruction={deleteInstruction} onUpdateInstruction={updateInstruction} />
+  }[activeView];
 
   return (
-    <section className="mx-auto my-8 max-w-7xl px-4 sm:px-6">
-      <div className="rounded-3xl border border-amber-300 bg-white p-5 shadow-lg sm:p-8">
-        <div className="flex flex-col justify-between gap-4 border-b border-amber-200 pb-5 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-amber-800">Maa Rajrajeshwari Pooja</p>
-            <h1 className="mt-1 font-serif text-3xl font-bold text-rose-950">Admin dashboard</h1>
-            <p className="mt-1 text-sm text-stone-600">{session.user.email}</p>
-          </div>
-          <button onClick={handleSignOut} className="inline-flex items-center gap-2 self-start rounded-xl border border-amber-300 px-4 py-2 text-sm font-semibold text-rose-950 hover:bg-amber-50">
-            <LogOut className="h-4 w-4" /> Sign out
-          </button>
+    <div className="min-h-screen bg-[#FFF8EC] text-[#3D1F2C]">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 border-r border-[#E4D4B8] bg-[#F2E2C7] lg:block">
+        <SideNavigation activeView={activeView} onNavigate={setActiveView} onSignOut={handleSignOut} />
+      </aside>
+
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-[60] lg:hidden">
+          <button type="button" className="absolute inset-0 bg-black/70" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation drawer" />
+          <aside className="absolute inset-y-0 left-0 w-[min(19rem,88vw)] border-r border-[#E4D4B8] bg-[#F2E2C7] shadow-2xl">
+            <SideNavigation activeView={activeView} onNavigate={setActiveView} onSignOut={handleSignOut} mobile onClose={() => setMobileNavOpen(false)} />
+          </aside>
         </div>
+      )}
 
-        {(loadError || errorMessage) && <div className="mt-4"><StatusMessage type="error">{errorMessage || loadError}</StatusMessage></div>}
-        {successMessage && <div className="mt-4"><StatusMessage type="success">{successMessage}</StatusMessage></div>}
-
-        <div className="mt-6 flex flex-wrap gap-2">
-          <button onClick={() => setActiveView('content')} className={tabClass(activeView === 'content')}>
-            <Save className="h-4 w-4" /> Site content
-          </button>
-          <button onClick={() => setActiveView('bookings')} className={tabClass(activeView === 'bookings')}>
-            <ClipboardList className="h-4 w-4" /> Booking requests
-          </button>
-          <button onClick={() => setActiveView('partners')} className={tabClass(activeView === 'partners')}>
-            <UserPlus className="h-4 w-4" /> Partner applications
-          </button>
-        </div>
-
-        {activeView === 'content' ? (
-          <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-            <nav aria-label="Content collections" className="flex gap-2 overflow-x-auto lg:flex-col">
-              {COLLECTIONS.map(collection => (
-                <button
-                  key={collection.key}
-                  onClick={() => setSelectedCollection(collection.key)}
-                  className={`shrink-0 rounded-xl px-3 py-2 text-left text-sm font-semibold lg:w-full ${selectedCollection === collection.key ? 'bg-rose-950 text-amber-200' : 'bg-amber-50 text-stone-700 hover:bg-amber-100'}`}
-                >
-                  {collection.label}
-                </button>
-              ))}
-            </nav>
-            <div className="min-w-0">
-              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                <div>
-                  <h2 className="text-xl font-bold text-stone-900">
-                    {COLLECTIONS.find(collection => collection.key === selectedCollection)?.label}
-                  </h2>
-                  <p className="mt-1 text-xs text-stone-600">Edit the JSON records below. Keep each record's fields and data types valid for the website.</p>
-                </div>
-                <button onClick={handleRestoreDefaults} disabled={busy} className="rounded-xl border border-amber-400 px-3 py-2 text-xs font-bold text-rose-950 hover:bg-amber-50 disabled:opacity-60">
-                  Restore starter data
-                </button>
+      <div className="min-h-screen lg:pl-72">
+        <header className="sticky top-0 z-20 border-b border-[#E4D4B8] bg-[#FFF8EC]/95 backdrop-blur-xl">
+          <div className="flex min-h-[4.5rem] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+            <button type="button" onClick={() => setMobileNavOpen(true)} className="rounded-xl border border-[#E4D4B8] p-2.5 text-[#7A1E2D] hover:bg-[#F5E9D1] lg:hidden" aria-label="Open navigation">
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-xs text-[#765D64]">
+                <span>व्यवस्थापन / Admin</span><ChevronRight className="h-3 w-3" />
+                <span className="truncate text-[#7A1E2D]">{activeSection.label}</span>
               </div>
-              <label className="sr-only" htmlFor="content-json">JSON content editor</label>
-              <textarea
-                id="content-json"
-                spellCheck="false"
-                value={drafts[selectedCollection] ?? JSON.stringify(content[selectedCollection], null, 2)}
-                onChange={event => setDrafts(current => ({ ...current, [selectedCollection]: event.target.value }))}
-                className="mt-4 min-h-[420px] w-full rounded-2xl border border-stone-300 bg-stone-950 p-4 font-mono text-xs leading-5 text-amber-100 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-300"
+              <h1 className="mt-1 flex items-center gap-2 text-base font-bold sm:text-lg">
+                <ActiveIcon className="hidden h-5 w-5 text-[#F57C00] sm:block" />
+                {activeSection.label} <span className="hidden text-xs font-medium text-[#765D64] sm:inline">/ {activeSection.hindi}</span>
+              </h1>
+            </div>
+            <div className="relative order-3 w-full sm:order-none sm:w-auto sm:flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#765D64]" />
+              <input
+                type="search"
+                value={globalSearch}
+                onChange={event => setGlobalSearch(event.target.value)}
+                placeholder="सब खोजें / Search everything"
+                aria-label="Search across admin records"
+                className="h-10 w-full rounded-xl border border-[#E4D4B8] bg-[#FFFCF5] pl-9 pr-3 text-sm text-[#3D1F2C] outline-none placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/20"
               />
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs text-stone-500">Changes publish as soon as they are saved.</span>
-                <button onClick={handleEditorSave} disabled={busy} className="rounded-xl bg-rose-950 px-5 py-2.5 text-sm font-bold text-amber-200 hover:bg-rose-900 disabled:opacity-60">
-                  {busy ? 'Saving…' : 'Save and publish'}
-                </button>
-              </div>
+              {globalSearch.trim().length >= 2 && (
+                <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-[#E4D4B8] bg-[#FFFCF5] shadow-2xl">
+                  {searchResults.length ? searchResults.map(result => (
+                    <button
+                      type="button"
+                      key={`${result.view}-${result.id}`}
+                      onClick={() => { setActiveView(result.view); setGlobalSearch(result.title); }}
+                      className="block w-full border-b border-[#E4D4B8] px-4 py-3 text-left last:border-0 hover:bg-[#F5E9D1]"
+                    >
+                      <span className="block truncate text-sm font-semibold text-[#3D1F2C]">{result.title}</span>
+                      <span className="mt-1 block text-[11px] text-[#765D64]">{result.detail}</span>
+                    </button>
+                  )) : <p className="px-4 py-3 text-xs text-[#765D64]">कोई रिकॉर्ड नहीं मिला / No matching records</p>}
+                </div>
+              )}
             </div>
-          </div>
-        ) : activeView === 'bookings' ? (
-          <div className="mt-6">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-stone-900">Booking requests</h2>
-                <p className="text-sm text-stone-600">Private customer details are visible only to registered admins.</p>
-              </div>
-              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-rose-950">{bookings.length} total</span>
+            <div className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[11px] font-bold ${connected ? 'border-[#22C55E]/30 bg-[#22C55E]/10 text-[#166534]' : 'border-[#EF4444]/30 bg-[#EF4444]/10 text-[#B42318]'}`}>
+              <span className={`h-2 w-2 rounded-full ${connected ? 'bg-[#22C55E]' : 'bg-[#EF4444]'}`} />
+              <span className="hidden sm:inline">{connected ? 'Supabase Connected' : 'Supabase not connected'}</span>
+              <span className="sm:hidden">{connected ? 'Connected' : 'Offline'}</span>
             </div>
-            {busy && bookings.length === 0 ? (
-              <p className="rounded-xl bg-amber-50 p-5 text-sm text-stone-700">Loading booking requests…</p>
-            ) : bookings.length === 0 ? (
-              <p className="rounded-xl bg-amber-50 p-5 text-sm text-stone-700">No booking requests yet.</p>
-            ) : (
-              <div className="space-y-4">
-                {bookings.map(booking => (
-                  <article key={booking.id} className="rounded-2xl border border-amber-200 p-4 sm:p-5">
-                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                      <div>
-                        <p className="font-mono text-xs font-bold text-rose-900">{booking.order_code}</p>
-                        <h3 className="mt-1 text-lg font-bold text-stone-900">{booking.customer?.name || 'Customer'}</h3>
-                        <p className="text-sm text-stone-700">{booking.customer?.phone}</p>
-                        <p className="mt-1 text-xs text-stone-500">{new Date(booking.created_at || booking.booking_date).toLocaleString()}</p>
-                      </div>
-                      <label className="text-xs font-semibold text-stone-600">
-                        Status
-                        <select
-                          value={booking.status}
-                          onChange={event => updateBookingStatus(booking.id, event.target.value)}
-                          disabled={busy}
-                          className="mt-1 block rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-stone-900"
-                        >
-                          {BOOKING_STATUSES.map(status => <option key={status} value={status}>{status}</option>)}
-                        </select>
-                      </label>
-                    </div>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl bg-amber-50 p-3 text-sm">
-                        <p className="mb-1 font-bold text-rose-950">Items</p>
-                        {(booking.items || []).map((item, index) => (
-                          <p key={`${item.id || item.name}-${index}`} className="text-stone-700">
-                            {item.name}{item.packageName ? ` — ${item.packageName}` : ''} × {item.quantity || 1}
-                          </p>
-                        ))}
-                      </div>
-                      <div className="rounded-xl bg-amber-50 p-3 text-sm">
-                        <p className="font-bold text-rose-950">₹{Number(booking.total).toLocaleString()}</p>
-                        <p className="mt-1 text-stone-700">{booking.customer?.date} · {booking.customer?.timeSlot}</p>
-                        <p className="mt-1 text-stone-700">{booking.customer?.address || booking.customer?.city}</p>
-                        <p className="mt-1 text-xs text-stone-500">Mode: {booking.customer?.pujaMode} · Payment: {booking.customer?.paymentMode}</p>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
+            <a href="/" target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E4D4B8] px-3 text-xs font-bold text-[#7A1E2D] transition hover:border-[#F57C00] hover:bg-[#F5E9D1]">
+              <span className="hidden sm:inline">Live Site</span><ArrowUpRight className="h-4 w-4" />
+            </a>
+            <button type="button" onClick={handleSignOut} className="hidden h-9 items-center gap-2 rounded-xl border border-[#E4D4B8] px-3 text-xs font-semibold text-[#6D5960] hover:border-[#EF4444]/40 hover:text-[#B42318] sm:inline-flex">
+              <LogOut className="h-4 w-4" /> Sign out
+            </button>
           </div>
-        ) : (
-          <div className="mt-6">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-stone-900">Partner applications</h2>
-                <p className="text-sm text-stone-600">Applications remain pending until an administrator reviews credentials.</p>
+        </header>
+
+        <main className="mx-auto max-w-[1600px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-10">
+          {dataErrors.length > 0 && (
+            <section role="alert" className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#EF4444]/35 bg-[#FCE8E6] p-4 sm:flex-row sm:items-start">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#EF4444]" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-bold text-[#B42318]">कुछ डेटाबेस सेक्शन तैयार नहीं हैं / Database setup needs attention</h2>
+                <ul className="mt-2 list-inside list-disc space-y-1 text-xs leading-5 text-[#8B3A3A]">
+                  {dataErrors.slice(0, 5).map(error => <li key={error}>{error}</li>)}
+                </ul>
+                <p className="mt-2 text-[11px] text-[#6D5960]">Supabase SQL Editor में admin dashboard migration चलाएँ; records हटाने की जरूरत नहीं है.</p>
               </div>
-              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-rose-950">{partners.length} total</span>
+              <button type="button" onClick={() => window.location.reload()} className="shrink-0 rounded-xl border border-[#EF4444]/30 px-3 py-2 text-xs font-bold text-[#B42318] hover:bg-[#EF4444]/10">
+                फिर से जाँचें / Retry
+              </button>
+            </section>
+          )}
+
+          {dataLoading && (
+            <div className="mb-5 flex items-center gap-3 rounded-2xl border border-[#E4D4B8] bg-[#FFFCF5] px-4 py-3 text-xs text-[#6D5960]" role="status">
+              <Spinner className="h-4 w-4" /> Supabase से dashboard data लोड हो रहा है…
             </div>
-            {busy && partners.length === 0 ? (
-              <p className="rounded-xl bg-amber-50 p-5 text-sm text-stone-700">Loading partner applications…</p>
-            ) : partners.length === 0 ? (
-              <p className="rounded-xl bg-amber-50 p-5 text-sm text-stone-700">No partner applications yet.</p>
-            ) : (
-              <div className="space-y-4">
-                {partners.map(partner => (
-                  <article key={partner.id} className="rounded-2xl border border-amber-200 p-4 sm:p-5">
-                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-amber-800">{partner.role}</p>
-                        <h3 className="mt-1 text-lg font-bold text-stone-900">{partner.full_name}</h3>
-                        <p className="text-sm text-stone-700">{partner.phone} · {partner.email}</p>
-                        <p className="mt-1 text-xs text-stone-500">{new Date(partner.created_at).toLocaleString()}</p>
-                      </div>
-                      <span className={`h-fit rounded-full px-3 py-1 text-xs font-bold ${
-                        partner.status === 'approved'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : partner.status === 'rejected'
-                            ? 'bg-rose-100 text-rose-800'
-                            : 'bg-amber-100 text-amber-900'
-                      }`}>
-                        {partner.status === 'pending' ? 'Pending review' : partner.status}
-                      </span>
-                    </div>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl bg-amber-50 p-3 text-sm text-stone-700">
-                        <p><strong>City:</strong> {partner.city}</p>
-                        <p className="mt-1"><strong>Experience:</strong> {partner.experience}</p>
-                        <p className="mt-1"><strong>Specialization:</strong> {partner.specialization}</p>
-                      </div>
-                      <div className="rounded-xl bg-amber-50 p-3 text-sm text-stone-700">
-                        <p><strong>Address:</strong> {partner.address}</p>
-                        {partner.document_path && (
-                          <button
-                            type="button"
-                            onClick={() => openPartnerDocument(partner.document_path)}
-                            className="mt-2 inline-flex items-center gap-1 font-bold text-rose-900 hover:underline"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                            View supporting document
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    {partner.status === 'pending' && (
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => reviewPartner(partner.id, 'approved')}
-                          className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
-                        >
-                          Approve application
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => reviewPartner(partner.id, 'rejected')}
-                          className="rounded-xl border border-rose-300 px-4 py-2 text-xs font-bold text-rose-800 disabled:opacity-60"
-                        >
-                          Reject application
-                        </button>
-                      </div>
-                    )}
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+          )}
+
+          {visiblePanel}
+        </main>
       </div>
-    </section>
-  );
-}
 
-function StatusMessage({ type, children }) {
-  const success = type === 'success';
-  return (
-    <p role="status" className={`flex items-start gap-2 rounded-xl px-3 py-2 text-sm ${success ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-50 text-rose-900'}`}>
-      {success ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />}
-      <span>{children}</span>
-    </p>
-  );
-}
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#E4D4B8] bg-[#FFFCF5]/95 px-1 pb-[env(safe-area-inset-bottom)] pt-1 backdrop-blur-xl lg:hidden" aria-label="Mobile admin tabs">
+        {NAV_ITEMS.slice(0, 4).map(({ id, label, icon: Icon }) => (
+          <button
+            type="button"
+            key={id}
+            onClick={() => setActiveView(id)}
+            className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[9px] font-bold ${activeView === id ? 'text-[#7A1E2D]' : 'text-[#765D64]'}`}
+          >
+            <Icon className={`h-5 w-5 ${activeView === id ? 'text-[#F57C00]' : ''}`} />
+            <span className="max-w-full truncate">{label}</span>
+          </button>
+        ))}
+        <button type="button" onClick={() => setMobileNavOpen(true)} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[9px] font-bold text-[#765D64]">
+          <Menu className="h-5 w-5" /><span>More / अन्य</span>
+        </button>
+      </nav>
 
-function tabClass(active) {
-  return `inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold ${active ? 'bg-rose-950 text-amber-200' : 'bg-amber-50 text-stone-700 hover:bg-amber-100'}`;
+      <Toast toast={toast} onClose={() => setToast(null)} />
+      <ConfirmationDialog
+        confirmation={confirmation}
+        busy={Boolean(savingAction)}
+        onCancel={() => setConfirmation(null)}
+        onConfirm={confirmPendingAction}
+      />
+    </div>
+  );
 }

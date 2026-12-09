@@ -46,7 +46,8 @@ function sameDate(first, second) {
 
 export default function HomeQuickAccess({
   onNavigate,
-  onNavigateToKundali
+  onNavigateToKundali,
+  dailyPanchang
 }) {
   const [today, setToday] = useState(getTodayInIndia);
 
@@ -63,7 +64,13 @@ export default function HomeQuickAccess({
     () => getPanchangForDate(today, DEFAULT_LOCATION),
     [today]
   );
-  const tithiLabel = [panchang.paksha, panchang.tithi].filter(Boolean).join(' ') || 'उपलब्ध नहीं';
+  const isManualPanchangForToday = dailyPanchang?.date === today.toISOString().slice(0, 10);
+  const tithiLabel = isManualPanchangForToday
+    ? dailyPanchang.tithi || 'उपलब्ध नहीं'
+    : [panchang.paksha, panchang.tithi].filter(Boolean).join(' ') || 'उपलब्ध नहीं';
+  const nakshatraLabel = isManualPanchangForToday
+    ? dailyPanchang.nakshatra || panchang.moonNakshatra || 'उपलब्ध नहीं'
+    : panchang.moonNakshatra || 'उपलब्ध नहीं';
   const sunriseLabel = panchang.sunrise
     ? INDIA_TIME_FORMAT.format(panchang.sunrise)
     : 'उपलब्ध नहीं';
@@ -114,8 +121,14 @@ export default function HomeQuickAccess({
               <p className="mt-1 text-xs leading-relaxed text-[#72584a]">
                 {HINDI_DATE_FORMAT.format(today)} <span className="px-1 text-[#D97706]">•</span>
                 तिथि: {tithiLabel} <span className="px-1 text-[#D97706]">•</span>
-                नक्षत्र: {panchang.moonNakshatra || 'उपलब्ध नहीं'} <span className="px-1 text-[#D97706]">•</span>
+                नक्षत्र: {nakshatraLabel} <span className="px-1 text-[#D97706]">•</span>
                 सूर्योदय: {sunriseLabel}
+                {isManualPanchangForToday && dailyPanchang.rahukaal && (
+                  <> <span className="px-1 text-[#D97706]">•</span> राहुकाल: {dailyPanchang.rahukaal}</>
+                )}
+                {isManualPanchangForToday && dailyPanchang.abhijitMuhurat && (
+                  <> <span className="px-1 text-[#D97706]">•</span> अभिजित मुहूर्त: {dailyPanchang.abhijitMuhurat}</>
+                )}
               </p>
             </div>
           </div>

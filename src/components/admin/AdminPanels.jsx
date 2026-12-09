@@ -1,0 +1,1174 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle, ArrowDownRight, ArrowUpRight, BookOpen, CalendarDays, Check,
+  ChevronDown, CircleDollarSign, Eye, EyeOff, FilePlus2, Gem,
+  LibraryBig, MessageCircle, Package, Pencil, Plus, Save,
+  Flame, Megaphone, ShoppingBag, Trash2, TrendingUp, Users, X
+} from 'lucide-react';
+
+const INPUT_CLASS = 'mt-2 min-h-11 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-2.5 text-sm text-[#3D1F2C] outline-none placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/20';
+const TEXTAREA_CLASS = `${INPUT_CLASS} min-h-28 resize-y leading-6`;
+const SECONDARY_BUTTON = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#E4D4B8] px-3 py-2 text-xs font-bold text-[#7A1E2D] transition hover:border-[#F57C00]/60 hover:bg-[#F5E9D1] disabled:cursor-not-allowed disabled:opacity-50';
+const PRIMARY_BUTTON = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#F57C00] px-4 py-2 text-xs font-extrabold text-[#3D1F2C] transition hover:bg-[#FFE2B8] disabled:cursor-not-allowed disabled:opacity-50';
+
+const PUJA_CATEGORIES = ['Nitya Pooja', 'Vishesh Anushthan', 'E-Pooja', 'Graha Shanti', 'Vrat & Katha', 'Shiv Pooja', 'Devi Pooja', 'Havan & Shanti Pooja'];
+const LIBRARY_CATEGORIES = [
+  ['aarti', 'Aarti / आरती'],
+  ['stotra', 'Stotra / स्तोत्र'],
+  ['mantra', 'Mantra / मंत्र'],
+  ['shlok', 'Shlok / श्लोक'],
+  ['chaupai', 'Chaupai / चौपाई'],
+  ['puja_vidhi', 'Puja Vidhi / पूजा-विधि']
+];
+const LANGUAGES = [
+  ['hi', 'Hindi / हिन्दी'],
+  ['sa', 'Sanskrit / संस्कृत'],
+  ['en', 'English']
+];
+
+function formatCurrency(value) {
+  return `₹${Number(value || 0).toLocaleString('en-IN')}`;
+}
+
+function dateKeyInIndia(value) {
+  if (!value) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return String(value);
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Kolkata'
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value: part }) => [type, part]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function todayInIndia() {
+  return dateKeyInIndia(new Date().toISOString());
+}
+
+function slugify(value) {
+  const slug = String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return slug || `content-${Date.now()}`;
+}
+
+function Panel({ title, subtitle, icon: Icon, action, children, className = '' }) {
+  return (
+    <section className={`rounded-3xl border border-[#E4D4B8] bg-[#FFFCF5] ${className}`}>
+      {(title || action) && (
+        <div className="flex flex-col gap-3 border-b border-[#E4D4B8] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex min-w-0 items-start gap-3">
+            {Icon && <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5E9D1] text-[#F57C00]"><Icon className="h-5 w-5" /></span>}
+            <div className="min-w-0">
+              {title && <h2 className="text-base font-bold text-[#7A1E2D] sm:text-lg">{title}</h2>}
+              {subtitle && <p className="mt-1 text-xs leading-5 text-[#765D64]">{subtitle}</p>}
+            </div>
+          </div>
+          {action}
+        </div>
+      )}
+      <div className="p-4 sm:p-5">{children}</div>
+    </section>
+  );
+}
+
+function Field({ label, helper, children, className = '' }) {
+  return (
+    <label className={`block text-xs font-bold text-[#7A1E2D] ${className}`}>
+      {label}
+      {children}
+      {helper && <span className="mt-1.5 block text-[10px] font-medium leading-4 text-[#765D64]">{helper}</span>}
+    </label>
+  );
+}
+
+function Toggle({ checked, onChange, label, disabled = false }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${checked ? 'border-[#22C55E] bg-[#166534]' : 'border-[#D8C6A7] bg-[#F5E9D1]'}`}
+    >
+      <span className={`h-5 w-5 rounded-full bg-[#3D1F2C] shadow transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
+    </button>
+  );
+}
+
+function EmptyState({ icon: Icon = CircleDollarSign, title, description, action }) {
+  return (
+    <div className="flex min-h-52 flex-col items-center justify-center rounded-2xl border border-dashed border-[#D8C6A7] bg-[#FBF3E5] px-5 py-8 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F5E9D1] text-[#F57C00]"><Icon className="h-6 w-6" /></span>
+      <h3 className="mt-4 text-sm font-bold text-[#3D1F2C]">{title}</h3>
+      <p className="mt-2 max-w-md text-xs leading-5 text-[#765D64]">{description}</p>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+function MetricCard({ label, value, note, trend, icon: Icon, accent = 'gold' }) {
+  const colors = {
+    gold: 'text-[#7A1E2D] bg-[#F57C00]/10 border-[#F57C00]/20',
+    green: 'text-[#166534] bg-[#22C55E]/10 border-[#22C55E]/20',
+    red: 'text-[#B42318] bg-[#EF4444]/10 border-[#EF4444]/20',
+    maroon: 'text-[#F0A69D] bg-[#7A1E2D]/20 border-[#7A1E2D]/40'
+  };
+  const trendColor = trend >= 0 ? 'text-[#166534]' : 'text-[#B42318]';
+  return (
+    <article className="rounded-2xl border border-[#E4D4B8] bg-[#FFFCF5] p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <span className={`flex h-10 w-10 items-center justify-center rounded-xl border ${colors[accent]}`}><Icon className="h-5 w-5" /></span>
+        {trend !== undefined && (
+          <span className={`inline-flex items-center gap-1 text-[10px] font-bold ${trendColor}`}>
+            {trend >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
+            {Math.abs(trend)}%
+          </span>
+        )}
+      </div>
+      <p className="mt-4 text-xs font-semibold text-[#765D64]">{label}</p>
+      <p className="mt-1 text-2xl font-extrabold tracking-tight text-[#3D1F2C]">{value}</p>
+      <p className="mt-1 text-[10px] text-[#90777D]">{note}</p>
+    </article>
+  );
+}
+
+function getTrend(current, previous) {
+  if (!previous) return current ? 100 : 0;
+  return Math.round(((current - previous) / previous) * 100);
+}
+
+export function OverviewPanel({ bookings, products, libraryEntries, services, onNavigate, onConfirmBooking, onRestock }) {
+  const today = todayInIndia();
+  const yesterdayDate = new Date(`${today}T12:00:00+05:30`);
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterday = dateKeyInIndia(yesterdayDate.toISOString());
+  const todayBookings = bookings.filter(item => dateKeyInIndia(item.customer?.date || item.booking_date) === today);
+  const yesterdayBookings = bookings.filter(item => dateKeyInIndia(item.customer?.date || item.booking_date) === yesterday);
+  const pendingProductBookings = bookings.filter(item => (
+    ['new', 'pending'].includes(item.status)
+    && (item.items || []).some(cartItem => cartItem.type === 'product')
+  ));
+  const priorPendingProductBookings = bookings.filter(item => (
+    ['new', 'pending'].includes(item.status)
+    && dateKeyInIndia(item.created_at || item.booking_date) < today
+    && (item.items || []).some(cartItem => cartItem.type === 'product')
+  ));
+  const revenue = bookings
+    .filter(item => ['confirmed', 'completed'].includes(item.status))
+    .reduce((sum, item) => sum + Number(item.total || 0), 0);
+  const lowStock = products.filter(product => product.is_active && product.stock_quantity !== null && product.stock_quantity <= 3);
+  const publishedTexts = libraryEntries.filter(item => item.is_published);
+  const activeServices = services.filter(item => item.is_active);
+
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(`${today}T12:00:00+05:30`);
+    date.setDate(date.getDate() - (6 - index));
+    const key = dateKeyInIndia(date.toISOString());
+    const records = bookings.filter(item => dateKeyInIndia(item.customer?.date || item.created_at || item.booking_date) === key);
+    return {
+      key,
+      label: new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: 'Asia/Kolkata' }).format(date),
+      bookings: records.length,
+      revenue: records.reduce((sum, item) => sum + (['confirmed', 'completed'].includes(item.status) ? Number(item.total || 0) : 0), 0)
+    };
+  });
+  const maxBookings = Math.max(1, ...days.map(day => day.bookings));
+  const maxRevenue = Math.max(1, ...days.map(day => day.revenue));
+  const pendingBookings = bookings.filter(item => ['new', 'pending'].includes(item.status)).slice(0, 5);
+
+  return (
+    <div className="space-y-5">
+      <section>
+        <div className="mb-3 flex items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#F57C00]">Maa Rajrajeshwari Pooja</p>
+            <h2 className="mt-1 text-xl font-extrabold text-[#3D1F2C] sm:text-2xl">आज का काम आसान रखें / Your daily overview</h2>
+          </div>
+          <span className="hidden text-xs text-[#765D64] sm:inline">{new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(new Date())}</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { title: '+ नयी पूजा जोड़ें', subtitle: 'Add a Pooja service', view: 'poojas', icon: Flame, accent: 'maroon' },
+            { title: '+ नया स्तोत्र / आरती', subtitle: 'Add Stotra or Aarti', view: 'library', icon: BookOpen, accent: 'gold' },
+            { title: '+ ज़रूरी निर्देश', subtitle: 'Post an important notice', view: 'updates', icon: AlertCircle, accent: 'red' },
+            { title: '+ सामग्री / रत्न', subtitle: 'Add Samagri or Gemstone', view: 'store', icon: Gem, accent: 'green' }
+          ].map(action => (
+            <button type="button" key={action.view} onClick={() => onNavigate(action.view)} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-[#E4D4B8] bg-[#FFFCF5] p-4 text-left transition hover:-translate-y-0.5 hover:border-[#F57C00]/60 hover:bg-[#F5E9D1]">
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${action.accent === 'red' ? 'bg-[#EF4444]/10 text-[#B42318]' : action.accent === 'green' ? 'bg-[#22C55E]/10 text-[#166534]' : action.accent === 'maroon' ? 'bg-[#7A1E2D]/10 text-[#7A1E2D]' : 'bg-[#F57C00]/10 text-[#7A1E2D]'}`}>
+                <action.icon className="h-5 w-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-extrabold text-[#3D1F2C]">{action.title}</span>
+                <span className="mt-1 block text-[10px] text-[#765D64]">{action.subtitle}</span>
+              </span>
+              <ChevronDown className="ml-auto h-4 w-4 -rotate-90 text-[#90777D] transition group-hover:text-[#F57C00]" />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard label="आज की पूजा बुकिंग / Today's bookings" value={todayBookings.length} note={`${yesterdayBookings.length} yesterday`} trend={getTrend(todayBookings.length, yesterdayBookings.length)} icon={CalendarDays} />
+        <MetricCard label="Pending Samagri orders" value={pendingProductBookings.length} note={`${lowStock.length} products need restock`} trend={getTrend(pendingProductBookings.length, priorPendingProductBookings.length)} icon={Package} accent={lowStock.length ? 'red' : 'green'} />
+        <MetricCard label="कुल दक्षिणा व बिक्री / Confirmed revenue" value={formatCurrency(revenue)} note="Confirmed + completed bookings" icon={CircleDollarSign} accent="green" />
+        <MetricCard label="प्रकाशित पाठ / Published library texts" value={publishedTexts.length} note={`${activeServices.length} active Pooja services`} icon={LibraryBig} accent="maroon" />
+      </section>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
+        <Panel title="7-दिन का रुझान / 7-day bookings & revenue" subtitle="Bar height shows bookings; gold line shows confirmed revenue." icon={TrendingUp}>
+          <div className="grid grid-cols-7 gap-2 sm:gap-4">
+            {days.map((day, index) => {
+              const barHeight = Math.max(day.bookings ? 12 : 4, (day.bookings / maxBookings) * 112);
+              const lineY = 108 - (day.revenue / maxRevenue) * 72;
+              return (
+                <div key={day.key} className="relative flex min-w-0 flex-col items-center">
+                  <div className="relative flex h-32 w-full items-end justify-center rounded-t-xl border-b border-[#E4D4B8] bg-[#FBF3E5] px-1">
+                    <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true">
+                      <polyline
+                        points={days.map((point, pointIndex) => {
+                          const x = ((pointIndex + 0.5) / days.length) * 100;
+                          const y = 108 - (point.revenue / maxRevenue) * 72;
+                          return `${x},${y}`;
+                        }).join(' ')}
+                        fill="none"
+                        stroke="#FFD6A0"
+                        strokeWidth="2"
+                      />
+                      {days.map((point, pointIndex) => {
+                        const x = ((pointIndex + 0.5) / days.length) * 100;
+                        const y = 108 - (point.revenue / maxRevenue) * 72;
+                        return <circle key={point.key} cx={x} cy={y} r="2" fill="#F57C00" />;
+                      })}
+                    </svg>
+                    <div className={`relative z-10 w-3/5 rounded-t-lg ${day.bookings ? 'bg-[#22C55E]/75' : 'bg-[#E4D4B8]'}`} style={{ height: `${barHeight}px` }} title={`${day.bookings} bookings`} />
+                  </div>
+                  <span className="mt-2 text-[10px] font-semibold text-[#765D64]">{day.label}</span>
+                  <span className="mt-1 text-[9px] text-[#90777D]">{day.bookings} booking{day.bookings === 1 ? '' : 's'}</span>
+                  <span className="sr-only">Revenue {formatCurrency(day.revenue)}, line position {lineY}, day {index + 1}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-4 text-[10px] text-[#765D64]">
+            <span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-sm bg-[#22C55E]" /> Bookings</span>
+            <span className="inline-flex items-center gap-2"><i className="h-0.5 w-4 bg-[#FFE2B8]" /> Confirmed revenue</span>
+          </div>
+        </Panel>
+
+        <Panel title="ध्यान देने योग्य / Needs attention" subtitle="Quick actions for requests that need a response." icon={AlertCircle}>
+          <div className="space-y-3">
+            {pendingBookings.map(booking => (
+              <div key={booking.id} className="flex items-center gap-3 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EF4444]/10 text-[#B42318]"><CalendarDays className="h-4 w-4" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold text-[#3D1F2C]">{booking.customer?.name || 'Devotee'}</p>
+                  <p className="mt-1 truncate text-[10px] text-[#765D64]">{booking.order_code} · {formatCurrency(booking.total)}</p>
+                </div>
+                <button type="button" onClick={() => onConfirmBooking(booking)} className="rounded-lg bg-[#22C55E]/15 px-2.5 py-2 text-[10px] font-bold text-[#166534] hover:bg-[#22C55E]/25">Confirm</button>
+              </div>
+            ))}
+            {lowStock.slice(0, 3).map(product => (
+              <div key={product.id} className="flex items-center gap-3 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EF4444]/10 text-[#B42318]"><ShoppingBag className="h-4 w-4" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold text-[#3D1F2C]">{product.name}</p>
+                  <p className="mt-1 text-[10px] text-[#B42318]">Only {product.stock_quantity} left</p>
+                </div>
+                <button type="button" onClick={() => onRestock(product)} className="rounded-lg border border-[#F57C00]/30 px-2.5 py-2 text-[10px] font-bold text-[#7A1E2D] hover:bg-[#F57C00]/10">Restock</button>
+              </div>
+            ))}
+            {!pendingBookings.length && !lowStock.length && (
+              <EmptyState icon={Check} title="सब ठीक है / All caught up" description="No pending booking or low-stock alert right now." />
+            )}
+          </div>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+function BookingStatus({ status }) {
+  const colors = {
+    new: 'border-[#EF4444]/25 bg-[#EF4444]/10 text-[#B42318]',
+    pending: 'border-[#EF4444]/25 bg-[#EF4444]/10 text-[#B42318]',
+    confirmed: 'border-[#22C55E]/25 bg-[#22C55E]/10 text-[#166534]',
+    completed: 'border-[#F57C00]/25 bg-[#F57C00]/10 text-[#7A1E2D]',
+    cancelled: 'border-[#D8C6A7] bg-[#F5E9D1] text-[#765D64]'
+  };
+  const label = status === 'new' ? 'Pending / लंबित' : status;
+  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold capitalize ${colors[status] || colors.new}`}>{label}</span>;
+}
+
+export function BookingsPanel({ bookings, partners, search, saving, onStatusChange, onReviewPartner, onOpenDocument }) {
+  const [mode, setMode] = useState('bookings');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const query = search.trim().toLowerCase();
+  const visibleBookings = bookings.filter(booking => {
+    const matchesStatus = statusFilter === 'all'
+      || (statusFilter === 'new' ? ['new', 'pending'].includes(booking.status) : booking.status === statusFilter);
+    const matchesQuery = !query || [
+      booking.order_code, booking.customer?.name, booking.customer?.phone,
+      booking.items?.map(item => item.name).join(' ')
+    ].some(value => String(value || '').toLowerCase().includes(query));
+    return matchesStatus && matchesQuery;
+  });
+  const visiblePartners = partners.filter(partner => !query || [
+    partner.full_name, partner.phone, partner.email, partner.city, partner.role
+  ].some(value => String(value || '').toLowerCase().includes(query)));
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-[#E4D4B8] bg-[#FFFCF5] p-2">
+        {[['bookings', 'Pooja bookings / पूजा बुकिंग'], ['partners', 'Partner applications / पंडित आवेदन']].map(([value, label]) => (
+          <button type="button" key={value} onClick={() => setMode(value)} className={`min-h-10 rounded-xl px-4 text-xs font-bold transition ${mode === value ? 'bg-[#F57C00] text-[#3D1F2C]' : 'text-[#6D5960] hover:bg-[#F5E9D1]'}`}>{label}</button>
+        ))}
+      </div>
+
+      {mode === 'bookings' ? (
+        <Panel title="Pooja bookings / पूजा बुकिंग" subtitle="Search by devotee, mobile number or booking code. Status changes save directly to Supabase." icon={CalendarDays} action={<span className="rounded-full border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-1.5 text-[10px] font-bold text-[#7A1E2D]">{visibleBookings.length} records</span>}>
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+            {[['all', 'All'], ['new', 'Pending'], ['confirmed', 'Confirmed'], ['completed', 'Completed'], ['cancelled', 'Cancelled']].map(([value, label]) => (
+              <button type="button" key={value} onClick={() => setStatusFilter(value)} className={`min-h-9 shrink-0 rounded-full border px-3 text-[10px] font-bold transition ${statusFilter === value ? 'border-[#F57C00] bg-[#F57C00]/15 text-[#7A1E2D]' : 'border-[#E4D4B8] text-[#765D64] hover:bg-[#F5E9D1]'}`}>{label}</button>
+            ))}
+          </div>
+          {!visibleBookings.length ? (
+            <EmptyState icon={CalendarDays} title={query ? 'कोई मिलान नहीं / No matching booking' : 'अभी कोई बुकिंग नहीं / No bookings yet'} description={query ? 'Try another name, phone number or booking code.' : 'New devotee booking requests will appear here.'} />
+          ) : (
+            <div className="space-y-3">
+              {visibleBookings.map(booking => {
+                const customer = booking.customer || {};
+                const phoneDigits = String(customer.phone || '').replace(/\D/g, '');
+                const waPhone = phoneDigits.startsWith('91') ? phoneDigits : phoneDigits.length === 10 ? `91${phoneDigits}` : '';
+                const items = Array.isArray(booking.items) ? booking.items : [];
+                const pujas = items.filter(item => item.type === 'puja');
+                const message = `Namaste ${customer.name || ''}, your puja booking ${booking.order_code} for ${customer.date || 'your selected date'} is now ${booking.status === 'new' ? 'pending confirmation' : booking.status}. Kripya final dakshina Pandit ji se confirm kar lein.`;
+                return (
+                  <article key={booking.id} className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-extrabold text-[#7A1E2D]">{booking.order_code}</span>
+                          <BookingStatus status={booking.status} />
+                          <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${customer.pujaMode === 'online' ? 'bg-[#7A1E2D]/25 text-[#F0A69D]' : 'bg-[#F5E9D1] text-[#6D5960]'}`}>
+                            {customer.pujaMode === 'online' ? 'E-Pooja / ऑनलाइन' : 'At location / स्थल पर'}
+                          </span>
+                        </div>
+                        <h3 className="mt-3 text-lg font-extrabold text-[#3D1F2C]">{customer.name || 'Devotee'}</h3>
+                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#6D5960]">
+                          <span>{customer.phone || 'Phone not provided'}</span>
+                          {customer.email && <span>{customer.email}</span>}
+                          <span>Gotra: {customer.gotra || 'Not provided'}</span>
+                        </div>
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-xl border border-[#E4D4B8] bg-[#FFFCF5] p-3">
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-[#765D64]">Pooja / पूजा</p>
+                            <div className="mt-2 space-y-1">
+                              {(pujas.length ? pujas : items).map((item, index) => (
+                                <p key={`${item.id || item.name}-${index}`} className="text-xs font-semibold text-[#3D1F2C]">
+                                  {item.name || 'Item'}{item.packageName ? ` · ${item.packageName}` : ''} × {item.quantity || 1}
+                                </p>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="rounded-xl border border-[#E4D4B8] bg-[#FFFCF5] p-3 text-xs">
+                            <p className="font-bold text-[#7A1E2D]">{customer.date || 'Date not set'} · {customer.timeSlot || 'Muhurat not set'}</p>
+                            <p className="mt-2 text-[#6D5960]">{customer.address || customer.city || 'Location not provided'}</p>
+                            <p className="mt-2 text-[10px] text-[#765D64]">Dakshina / कुल राशि: <strong className="text-[#3D1F2C]">{formatCurrency(booking.total)}</strong> · Payment: {booking.payment_status || customer.paymentStatus || customer.paymentMode || 'Not recorded'}</p>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-2 xl:w-48">
+                        <label className="text-[10px] font-bold text-[#765D64]">
+                          Booking status / स्थिति
+                          <select
+                            value={booking.status === 'pending' ? 'new' : booking.status}
+                            disabled={saving === 'Update booking' || saving === 'Cancel booking'}
+                            onChange={event => onStatusChange(booking, event.target.value)}
+                            className={`${INPUT_CLASS} mt-1 min-h-10 py-2 capitalize`}
+                          >
+                            <option value="new">Pending / लंबित</option>
+                            <option value="confirmed">Confirmed / पुष्टि</option>
+                            <option value="completed">Completed / पूर्ण</option>
+                            <option value="cancelled">Cancelled / रद्द</option>
+                          </select>
+                        </label>
+                        {waPhone ? (
+                          <a
+                            href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#166534] px-3 text-xs font-bold text-[#DCFCE7] hover:bg-[#15803D]"
+                          >
+                            <MessageCircle className="h-4 w-4" /> WhatsApp update
+                          </a>
+                        ) : (
+                          <span className="rounded-xl border border-[#E4D4B8] px-3 py-2 text-center text-[10px] text-[#90777D]">Phone number missing</span>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </Panel>
+      ) : (
+        <Panel title="Partner applications / पंडित आवेदन" subtitle="Review credentials before approving an applicant." icon={Users} action={<span className="rounded-full border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-1.5 text-[10px] font-bold text-[#7A1E2D]">{visiblePartners.length} applications</span>}>
+          {!visiblePartners.length ? (
+            <EmptyState icon={Users} title={query ? 'कोई मिलान नहीं / No matching application' : 'अभी आवेदन नहीं / No applications yet'} description="New Pandit, astrologer and supplier applications will appear here." />
+          ) : (
+            <div className="space-y-3">
+              {visiblePartners.map(partner => (
+                <article key={partner.id} className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-[#F57C00]">{partner.role}</p>
+                      <h3 className="mt-1 text-base font-bold text-[#3D1F2C]">{partner.full_name}</h3>
+                      <p className="mt-1 text-xs text-[#6D5960]">{partner.phone} · {partner.email}</p>
+                      <p className="mt-1 text-[10px] text-[#765D64]">{partner.city} · {partner.experience} experience · {partner.specialization}</p>
+                    </div>
+                    <BookingStatus status={partner.status === 'pending' ? 'new' : partner.status} />
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {partner.document_path && (
+                      <button type="button" onClick={() => onOpenDocument(partner.document_path)} className={SECONDARY_BUTTON}>
+                        <Eye className="h-4 w-4" /> दस्तावेज़ देखें / View document
+                      </button>
+                    )}
+                    {partner.status === 'pending' && (
+                      <>
+                        <button type="button" disabled={saving.includes('Review')} onClick={() => onReviewPartner(partner, 'approved')} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#166534] px-3 text-xs font-bold text-[#DCFCE7] hover:bg-[#15803D] disabled:opacity-50"><Check className="h-4 w-4" /> Approve</button>
+                        <button type="button" disabled={saving.includes('Review')} onClick={() => onReviewPartner(partner, 'rejected')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#EF4444]/30 px-3 text-xs font-bold text-[#B42318] hover:bg-[#EF4444]/10 disabled:opacity-50"><X className="h-4 w-4" /> Reject</button>
+                      </>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </Panel>
+      )}
+    </div>
+  );
+}
+
+function emptyPoojaDraft() {
+  const id = `pooja-${Date.now()}`;
+  return {
+    id,
+    slug: id,
+    name: '',
+    nameHindi: '',
+    category: 'Nitya Pooja',
+    startingPrice: '',
+    duration: '1.5 Hours',
+    shortDesc: '',
+    benefits: '',
+    samagriIncluded: false,
+    prePoojaInstructions: '',
+    isActive: true,
+    packages: [{ name: 'Standard Package', price: '', pandits: 1, desc: '' }],
+    details: {}
+  };
+}
+
+function hydratePoojaDraft(record) {
+  const payload = { ...(record.payload || {}) };
+  return {
+    ...payload,
+    id: record.id,
+    name: record.name || payload.name || '',
+    nameHindi: payload.nameHindi || '',
+    category: record.category || payload.category || 'Nitya Pooja',
+    startingPrice: record.starting_price ?? payload.startingPrice ?? '',
+    duration: record.duration || payload.duration || '',
+    shortDesc: payload.shortDesc || '',
+    benefits: record.benefits || payload.details?.introduction || payload.benefits || '',
+    samagriIncluded: record.samagri_included ?? payload.samagriIncluded ?? false,
+    prePoojaInstructions: record.pre_pooja_instructions || payload.prePoojaInstructions || '',
+    isActive: record.is_active ?? payload.isActive ?? true,
+    packages: Array.isArray(payload.packages) && payload.packages.length
+      ? payload.packages
+      : [{ name: 'Standard Package', price: record.starting_price ?? '', pandits: 1, desc: '' }],
+    details: payload.details || {}
+  };
+}
+
+export function PoojaServicesPanel({ records, search, saving, onSave }) {
+  const [selectedId, setSelectedId] = useState(records[0]?.id || '');
+  const [draft, setDraft] = useState(records[0] ? hydratePoojaDraft(records[0]) : null);
+  const query = search.trim().toLowerCase();
+  const visibleRecords = records.filter(record => !query || [record.name, record.category, record.payload?.nameHindi].some(value => String(value || '').toLowerCase().includes(query)));
+
+  useEffect(() => {
+    const selected = records.find(item => item.id === selectedId);
+    if (selected) setDraft(hydratePoojaDraft(selected));
+    else if (!selectedId && records.length) {
+      setSelectedId(records[0].id);
+      setDraft(hydratePoojaDraft(records[0]));
+    }
+  }, [records, selectedId]);
+
+  const update = (key, value) => setDraft(current => ({ ...current, [key]: value }));
+  const updatePackage = (index, key, value) => setDraft(current => ({
+    ...current,
+    packages: current.packages.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item)
+  }));
+  const startNew = () => {
+    const next = emptyPoojaDraft();
+    setSelectedId(next.id);
+    setDraft(next);
+  };
+  const fillSample = () => setDraft(current => ({
+    ...current,
+    name: 'Maha Rudrabhishek Pooja',
+    nameHindi: 'महा रुद्राभिषेक पूजा',
+    category: 'Graha Shanti',
+    startingPrice: '3100',
+    duration: '2.5 Hours',
+    shortDesc: 'A guided Vedic Shiva ritual performed by experienced Pandit ji.',
+    benefits: 'परंपरा में यह पूजा शांति, श्रद्धा और मंगलकामना के लिए की जाती है।',
+    samagriIncluded: true,
+    prePoojaInstructions: 'Please keep a clean space, flowers and a water vessel ready.',
+    packages: [{ name: 'Standard Vidhi', price: '3100', pandits: 1, desc: 'Abhishek, mantra path and aarti.' }]
+  }));
+
+  const submit = (event) => {
+    event.preventDefault();
+    if (!draft.name.trim() || Number(draft.startingPrice) < 0 || !draft.packages.length) return;
+    const packages = draft.packages.map(item => ({
+      ...item,
+      price: Number(item.price || 0),
+      pandits: Number(item.pandits || 1)
+    }));
+    const payload = {
+      ...draft,
+      id: draft.id || slugify(draft.name),
+      slug: draft.slug || slugify(draft.name),
+      startingPrice: Number(draft.startingPrice || 0),
+      packages,
+      isActive: draft.isActive,
+      samagriIncluded: draft.samagriIncluded,
+      prePoojaInstructions: draft.prePoojaInstructions.trim(),
+      details: { ...(draft.details || {}), introduction: draft.benefits.trim() }
+    };
+    onSave({
+      id: payload.id,
+      name: payload.name.trim(),
+      category: payload.category,
+      starting_price: payload.startingPrice,
+      duration: payload.duration.trim(),
+      benefits: payload.benefits.trim(),
+      samagri_included: payload.samagriIncluded,
+      pre_pooja_instructions: payload.prePoojaInstructions,
+      is_active: payload.isActive,
+      sort_order: records.find(item => item.id === payload.id)?.sort_order ?? records.length,
+      payload
+    });
+  };
+
+  return (
+    <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.7fr)_minmax(0,1.5fr)]">
+      <Panel title="पूजा सूची / Pooja list" subtitle="Choose a service to update its price, packages or public visibility." icon={Flame} action={<button type="button" onClick={startNew} className={PRIMARY_BUTTON}><Plus className="h-4 w-4" /> नयी पूजा / Add</button>}>
+        {!visibleRecords.length ? (
+          <EmptyState icon={Flame} title={query ? 'कोई मिलान नहीं / No match' : 'नयी पूजा जोड़ें / Add your first Pooja'} description="Use the form to create a clear package devotees can understand." action={!query ? <button type="button" onClick={startNew} className={PRIMARY_BUTTON}>+ Add Pooja</button> : null} />
+        ) : (
+          <div className="space-y-2">
+            {visibleRecords.map(record => (
+              <button type="button" key={record.id} onClick={() => { setSelectedId(record.id); setDraft(hydratePoojaDraft(record)); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selectedId === record.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#7A1E2D]/10 text-[#7A1E2D]"><Flame className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-bold text-[#3D1F2C]">{record.name}</span>
+                  <span className="mt-1 block truncate text-[10px] text-[#765D64]">{record.category} · {formatCurrency(record.starting_price)}</span>
+                </span>
+                {record.is_active ? <Eye className="h-4 w-4 text-[#22C55E]" /> : <EyeOff className="h-4 w-4 text-[#EF4444]" />}
+              </button>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      <Panel title={draft?.id && records.some(record => record.id === draft.id) ? 'पूजा संपादित करें / Edit Pooja' : 'पूजा बनाएं / Create Pooja'} subtitle="Use familiar fields; the public catalog updates after you save." icon={Pencil} action={<button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> नमूना भरें / Fill sample</button>}>
+        {!draft ? (
+          <EmptyState icon={FilePlus2} title="Select or add a Pooja" description="Your selected service editor will appear here." />
+        ) : (
+          <form onSubmit={submit} className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="पूजा का नाम / Pooja title"><input required value={draft.name} onChange={event => update('name', event.target.value)} className={INPUT_CLASS} placeholder="Maha Rudrabhishek" /></Field>
+              <Field label="हिन्दी नाम / Hindi title"><input value={draft.nameHindi} onChange={event => update('nameHindi', event.target.value)} className={INPUT_CLASS} placeholder="महा रुद्राभिषेक" /></Field>
+              <Field label="श्रेणी / Category">
+                <select value={draft.category} onChange={event => update('category', event.target.value)} className={INPUT_CLASS}>
+                  {[...new Set([...PUJA_CATEGORIES, ...records.map(item => item.category)])].map(category => <option key={category} value={category}>{category}</option>)}
+                </select>
+              </Field>
+              <Field label="दक्षिणा / Starting price (₹)"><input required min="0" type="number" step="1" value={draft.startingPrice} onChange={event => update('startingPrice', event.target.value)} className={INPUT_CLASS} placeholder="2100" /></Field>
+              <Field label="समय / Duration"><input value={draft.duration} onChange={event => update('duration', event.target.value)} className={INPUT_CLASS} placeholder="1.5 Hours" /></Field>
+              <Field label="लाभ / Benefits & Mahatva"><input value={draft.benefits} onChange={event => update('benefits', event.target.value)} className={INPUT_CLASS} placeholder="Write a short, respectful description" /></Field>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
+                <span><span className="block text-xs font-bold text-[#7A1E2D]">सामग्री शामिल / Samagri included</span><span className="mt-1 block text-[10px] text-[#765D64]">Show this package includes samagri.</span></span>
+                <Toggle checked={Boolean(draft.samagriIncluded)} onChange={value => update('samagriIncluded', value)} label="Samagri included" />
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
+                <span><span className="block text-xs font-bold text-[#7A1E2D]">वेबसाइट पर दिखाएँ / Active</span><span className="mt-1 block text-[10px] text-[#765D64]">Turn off to hide without deleting.</span></span>
+                <Toggle checked={Boolean(draft.isActive)} onChange={value => update('isActive', value)} label="Pooja active" />
+              </label>
+            </div>
+            <Field label="पूजा से पहले निर्देश / Pre-Pooja instructions">
+              <textarea value={draft.prePoojaInstructions} onChange={event => update('prePoojaInstructions', event.target.value)} className={TEXTAREA_CLASS} placeholder="Tell devotees what to keep ready." />
+            </Field>
+
+            <div className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div><h3 className="text-sm font-bold text-[#3D1F2C]">पूजा पैकेज / Packages</h3><p className="mt-1 text-[10px] text-[#765D64]">Set the price devotees see before requesting confirmation.</p></div>
+                <button type="button" onClick={() => update('packages', [...draft.packages, { name: '', price: '', pandits: 1, desc: '' }])} className={SECONDARY_BUTTON}><Plus className="h-4 w-4" /> Add package</button>
+              </div>
+              <div className="space-y-3">
+                {draft.packages.map((item, index) => (
+                  <div key={`${index}-${item.name}`} className="grid gap-3 rounded-xl border border-[#E4D4B8] bg-[#FFFCF5] p-3 sm:grid-cols-[1.2fr_0.7fr_0.6fr_auto]">
+                    <Field label={`Package ${index + 1} name`}><input value={item.name} onChange={event => updatePackage(index, 'name', event.target.value)} className={INPUT_CLASS} /></Field>
+                    <Field label="Price (₹)"><input type="number" min="0" value={item.price} onChange={event => updatePackage(index, 'price', event.target.value)} className={INPUT_CLASS} /></Field>
+                    <Field label="Pandits"><input type="number" min="1" value={item.pandits || 1} onChange={event => updatePackage(index, 'pandits', event.target.value)} className={INPUT_CLASS} /></Field>
+                    <button type="button" disabled={draft.packages.length <= 1} onClick={() => update('packages', draft.packages.filter((_, itemIndex) => itemIndex !== index))} className="mt-5 rounded-lg p-2 text-[#B42318] hover:bg-[#EF4444]/10 disabled:opacity-30" aria-label="Remove package"><Trash2 className="h-4 w-4" /></button>
+                    <Field label="Package details" className="sm:col-span-4"><input value={item.desc || ''} onChange={event => updatePackage(index, 'desc', event.target.value)} className={INPUT_CLASS} /></Field>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E4D4B8] pt-4">
+              <p className="text-[10px] text-[#765D64]">Changes publish after Supabase confirms the save.</p>
+              <button type="submit" disabled={saving} className={PRIMARY_BUTTON}>{saving ? 'Saving…' : <><Save className="h-4 w-4" /> सेव करें / Save Pooja</>}</button>
+            </div>
+          </form>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function emptyProductDraft() {
+  const id = `product-${Date.now()}`;
+  return { id, name: '', nameHindi: '', category: 'Puja Samagri', price: '', originalPrice: '', desc: '', tag: '', imageUrl: '', stockQuantity: '', isActive: true, contactOnly: false, gemstoneWeight: '', labCertificateUrl: '' };
+}
+
+function hydrateProductDraft(record) {
+  return {
+    ...(record.payload || {}),
+    id: record.id,
+    name: record.name || record.payload?.name || '',
+    nameHindi: record.payload?.nameHindi || '',
+    category: record.category || '',
+    price: record.price ?? '',
+    stockQuantity: record.stock_quantity ?? '',
+    imageUrl: record.image_url || '',
+    gemstoneWeight: record.gemstone_weight || '',
+    labCertificateUrl: record.lab_certificate_url || '',
+    isActive: record.is_active ?? true,
+    contactOnly: Boolean(record.payload?.contactOnly),
+    desc: record.payload?.desc || '',
+    tag: record.payload?.tag || ''
+  };
+}
+
+export function ProductsPanel({ records, search, saving, onSave }) {
+  const [selectedId, setSelectedId] = useState(records[0]?.id || '');
+  const [draft, setDraft] = useState(records[0] ? hydrateProductDraft(records[0]) : null);
+  const query = search.trim().toLowerCase();
+  const visibleRecords = records.filter(record => !query || [record.name, record.category, record.payload?.nameHindi].some(value => String(value || '').toLowerCase().includes(query)));
+  const isGemstone = /gemstone|ratna|rashi ratna/i.test(draft?.category || '');
+
+  useEffect(() => {
+    const selected = records.find(item => item.id === selectedId);
+    if (selected) setDraft(hydrateProductDraft(selected));
+    else if (!selectedId && records.length) {
+      setSelectedId(records[0].id);
+      setDraft(hydrateProductDraft(records[0]));
+    }
+  }, [records, selectedId]);
+
+  const update = (key, value) => setDraft(current => ({ ...current, [key]: value }));
+  const startNew = () => {
+    const next = emptyProductDraft();
+    setSelectedId(next.id);
+    setDraft(next);
+  };
+  const fillSample = () => setDraft(current => ({
+    ...current,
+    name: 'Certified Yellow Sapphire',
+    nameHindi: 'प्रमाणित पीला पुखराज',
+    category: 'Gemstone',
+    price: '6500',
+    stockQuantity: '4',
+    gemstoneWeight: '5.25 Ratti',
+    labCertificateUrl: 'https://example.com/certificate',
+    desc: 'Certified gemstone; confirm suitability with a qualified advisor.',
+    tag: 'Certificate available'
+  }));
+  const submit = (event) => {
+    event.preventDefault();
+    if (!draft.name.trim() || (!draft.contactOnly && draft.price !== '' && Number(draft.price) < 0)) return;
+    const stockQuantity = draft.stockQuantity === '' ? null : Number(draft.stockQuantity);
+    if (stockQuantity !== null && (!Number.isInteger(stockQuantity) || stockQuantity < 0)) return;
+    const price = draft.contactOnly || draft.price === '' ? null : Number(draft.price);
+    const payload = {
+      ...draft,
+      id: draft.id || slugify(draft.name),
+      name: draft.name.trim(),
+      category: draft.category.trim(),
+      price,
+      originalPrice: draft.originalPrice === '' ? undefined : Number(draft.originalPrice),
+      stockQuantity,
+      inStock: stockQuantity === null ? draft.inStock !== false : stockQuantity > 0,
+      isActive: Boolean(draft.isActive),
+      imageUrl: draft.imageUrl.trim(),
+      gemstoneWeight: draft.gemstoneWeight.trim(),
+      labCertificateUrl: draft.labCertificateUrl.trim()
+    };
+    onSave({
+      id: payload.id,
+      name: payload.name,
+      category: payload.category || 'Uncategorized',
+      price,
+      stock_quantity: stockQuantity,
+      image_url: payload.imageUrl || null,
+      gemstone_weight: payload.gemstoneWeight || null,
+      lab_certificate_url: payload.labCertificateUrl || null,
+      is_active: payload.isActive,
+      sort_order: records.find(item => item.id === payload.id)?.sort_order ?? records.length,
+      payload
+    });
+  };
+
+  return (
+    <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.7fr)_minmax(0,1.5fr)]">
+      <Panel title="सामग्री व रत्न / Store stock" subtitle="Update product prices, stock and visibility. Zero stock shows as out of stock." icon={Package} action={<button type="button" onClick={startNew} className={PRIMARY_BUTTON}><Plus className="h-4 w-4" /> Add item</button>}>
+        {!visibleRecords.length ? (
+          <EmptyState icon={ShoppingBag} title={query ? 'कोई मिलान नहीं / No match' : 'दुकान खाली है / Add your first item'} description="Products added here will be published to the public store." action={!query ? <button type="button" onClick={startNew} className={PRIMARY_BUTTON}>+ Add Samagri</button> : null} />
+        ) : (
+          <div className="space-y-2">
+            {visibleRecords.map(record => (
+              <button type="button" key={record.id} onClick={() => { setSelectedId(record.id); setDraft(hydrateProductDraft(record)); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selectedId === record.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F57C00]/10 text-[#7A1E2D]"><Package className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-bold text-[#3D1F2C]">{record.name}</span>
+                  <span className="mt-1 block truncate text-[10px] text-[#765D64]">{record.category} · {record.stock_quantity === null ? 'Stock not tracked' : `${record.stock_quantity} in stock`}</span>
+                </span>
+                {record.is_active ? <Eye className="h-4 w-4 text-[#22C55E]" /> : <EyeOff className="h-4 w-4 text-[#EF4444]" />}
+              </button>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      <Panel title={draft && records.some(item => item.id === draft.id) ? 'सामग्री संपादित करें / Edit item' : 'नया उत्पाद / New product'} subtitle="Set a clear price and stock count; leave stock blank if inventory is not tracked." icon={Pencil} action={<button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> नमूना भरें / Fill sample</button>}>
+        {!draft ? (
+          <EmptyState icon={Package} title="Select or add a product" description="The product editor will appear here." />
+        ) : (
+          <form onSubmit={submit} className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="उत्पाद का नाम / Product name"><input required value={draft.name} onChange={event => update('name', event.target.value)} className={INPUT_CLASS} placeholder="Puja Samagri Kit" /></Field>
+              <Field label="हिन्दी नाम / Hindi name"><input value={draft.nameHindi} onChange={event => update('nameHindi', event.target.value)} className={INPUT_CLASS} /></Field>
+              <Field label="श्रेणी / Category"><input required list="store-category-options" value={draft.category} onChange={event => update('category', event.target.value)} className={INPUT_CLASS} placeholder="Puja Samagri or Gemstone" /><datalist id="store-category-options"><option value="Puja Samagri" /><option value="Gemstone" /><option value="Herbal Kumkum & Chandan" /><option value="Puja Kits" /></datalist></Field>
+              <Field label="कीमत / Price (₹)" helper={draft.contactOnly ? 'Contact-only items can keep the price blank.' : ''}><input type="number" min="0" step="1" disabled={draft.contactOnly} value={draft.price} onChange={event => update('price', event.target.value)} className={INPUT_CLASS} placeholder="1499" /></Field>
+              <Field label="स्टॉक संख्या / Stock quantity" helper="Leave blank to show stock as not tracked."><input type="number" min="0" step="1" value={draft.stockQuantity} onChange={event => update('stockQuantity', event.target.value)} className={INPUT_CLASS} placeholder="e.g. 12" /></Field>
+              <Field label="पुरानी कीमत / Compare-at price (₹)"><input type="number" min="0" value={draft.originalPrice || ''} onChange={event => update('originalPrice', event.target.value)} className={INPUT_CLASS} placeholder="Optional" /></Field>
+              <Field label="चित्र लिंक / Image URL"><input type="url" value={draft.imageUrl} onChange={event => update('imageUrl', event.target.value)} className={INPUT_CLASS} placeholder="https://…" /></Field>
+              <Field label="Badge / छोटा टैग"><input value={draft.tag || ''} onChange={event => update('tag', event.target.value)} className={INPUT_CLASS} placeholder="Featured" /></Field>
+            </div>
+            <Field label="विवरण / Product description"><textarea value={draft.desc || ''} onChange={event => update('desc', event.target.value)} className={TEXTAREA_CLASS} placeholder="Describe the item in simple language." /></Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
+                <span><span className="block text-xs font-bold text-[#7A1E2D]">वेबसाइट पर दिखाएँ / Active</span><span className="mt-1 block text-[10px] text-[#765D64]">Hide without deleting records.</span></span>
+                <Toggle checked={Boolean(draft.isActive)} onChange={value => update('isActive', value)} label="Product active" />
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
+                <span><span className="block text-xs font-bold text-[#7A1E2D]">कीमत पूछें / Contact for price</span><span className="mt-1 block text-[10px] text-[#765D64]">For gemstones priced after consultation.</span></span>
+                <Toggle checked={Boolean(draft.contactOnly)} onChange={value => update('contactOnly', value)} label="Contact for price" />
+              </label>
+            </div>
+            {isGemstone && (
+              <div className="rounded-2xl border border-[#F57C00]/30 bg-[#F57C00]/5 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#7A1E2D]"><Gem className="h-4 w-4" /> रत्न विवरण / Gemstone details</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="रत्न का वजन / Ratti or Carat"><input value={draft.gemstoneWeight || ''} onChange={event => update('gemstoneWeight', event.target.value)} className={INPUT_CLASS} placeholder="5.25 Ratti" /></Field>
+                  <Field label="लैब प्रमाणपत्र लिंक / Lab certificate URL"><input type="url" value={draft.labCertificateUrl || ''} onChange={event => update('labCertificateUrl', event.target.value)} className={INPUT_CLASS} placeholder="https://…" /></Field>
+                </div>
+              </div>
+            )}
+            <div className="flex justify-end border-t border-[#E4D4B8] pt-4">
+              <button type="submit" disabled={saving} className={PRIMARY_BUTTON}>{saving ? 'Saving…' : <><Save className="h-4 w-4" /> सेव करें / Save product</>}</button>
+            </div>
+          </form>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function newLibraryDraft() {
+  return {
+    id: null,
+    slug: '',
+    title: '',
+    category: 'aarti',
+    deity: 'Maa Rajrajeshwari',
+    languages: ['hi'],
+    content_by_language: { hi: '' },
+    summary: '',
+    keywords: [],
+    meaning_hindi: '',
+    meaning_english: '',
+    audio_url: '',
+    is_popular: false,
+    is_daily_shlok: false,
+    is_published: false
+  };
+}
+
+function libraryDraftFromEntry(entry) {
+  return {
+    ...entry,
+    content_by_language: entry.content_by_language || {},
+    languages: entry.languages || ['hi']
+  };
+}
+
+export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogglePopular, onSetDailyShlok }) {
+  const [selectedId, setSelectedId] = useState(entries[0]?.id || '');
+  const [draft, setDraft] = useState(entries[0] ? libraryDraftFromEntry(entries[0]) : newLibraryDraft());
+  const [language, setLanguage] = useState(entries[0]?.languages?.[0] || 'hi');
+  const textRef = useRef(null);
+  const query = search.trim().toLowerCase();
+  const visibleEntries = entries.filter(entry => !query || [entry.title, entry.deity, entry.slug, entry.category].some(value => String(value || '').toLowerCase().includes(query)));
+  const body = draft.content_by_language?.[language] || '';
+
+  useEffect(() => {
+    const selected = entries.find(item => item.id === selectedId);
+    if (selected) {
+      const next = libraryDraftFromEntry(selected);
+      setDraft(next);
+      setLanguage(next.languages[0] || 'hi');
+    } else if (!selectedId && entries.length) {
+      setSelectedId(entries[0].id);
+      setDraft(libraryDraftFromEntry(entries[0]));
+      setLanguage(entries[0].languages?.[0] || 'hi');
+    }
+  }, [entries, selectedId]);
+
+  const update = (key, value) => setDraft(current => ({ ...current, [key]: value }));
+  const setBody = (value) => setDraft(current => ({
+    ...current,
+    languages: [...new Set([...(current.languages || []), language])],
+    content_by_language: { ...(current.content_by_language || {}), [language]: value }
+  }));
+  const insertSymbol = (symbol) => {
+    const element = textRef.current;
+    if (!element) {
+      setBody(`${body}${symbol}`);
+      return;
+    }
+    const start = element.selectionStart;
+    const end = element.selectionEnd;
+    const nextBody = `${body.slice(0, start)}${symbol}${body.slice(end)}`;
+    setBody(nextBody);
+    requestAnimationFrame(() => {
+      element.focus();
+      element.setSelectionRange(start + symbol.length, start + symbol.length);
+    });
+  };
+  const startNew = () => {
+    setSelectedId('__new__');
+    setDraft(newLibraryDraft());
+    setLanguage('hi');
+  };
+  const fillSample = () => {
+    setDraft(current => ({
+      ...current,
+      title: 'माँ राजराजेश्वरी की सरल पूजा-विधि',
+      slug: 'maa-rajrajeshwari-saral-puja-vidhi',
+      category: 'puja_vidhi',
+      deity: 'Maa Rajrajeshwari',
+      languages: [...new Set([...(current.languages || []), language])],
+      content_by_language: {
+        ...(current.content_by_language || {}),
+        [language]: 'ॐ श्रीमात्रे नमः॥\nस्वच्छ स्थान पर दीपक जलाएँ और श्रद्धापूर्वक माँ का स्मरण करें॥'
+      },
+      summary: 'घर पर श्रद्धापूर्वक की जाने वाली सरल पूजा-विधि।',
+      meaning_hindi: 'स्वच्छता, श्रद्धा और कृतज्ञता के साथ पूजा करें।',
+      is_published: false
+    }));
+  };
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!draft.title.trim() || !body.trim()) return;
+    const slug = draft.slug.trim() || slugify(draft.title);
+    const saved = await onSave({
+      ...draft,
+      id: draft.id || undefined,
+      slug,
+      title: draft.title.trim(),
+      category: draft.category,
+      deity: draft.deity.trim(),
+      languages: [...new Set([...(draft.languages || []), language])],
+      content_by_language: { ...(draft.content_by_language || {}), [language]: body },
+      summary: draft.summary.trim(),
+      keywords: Array.isArray(draft.keywords) ? draft.keywords : [],
+      audio_url: draft.audio_url.trim() || null,
+      updated_at: new Date().toISOString()
+    });
+    if (saved && typeof saved === 'object') {
+      setSelectedId(saved.id);
+      setDraft(libraryDraftFromEntry(saved));
+      setLanguage(saved.languages?.[0] || language);
+    }
+  };
+
+  return (
+    <div className="grid gap-5 2xl:grid-cols-[minmax(15rem,0.62fr)_minmax(0,1.7fr)_minmax(16rem,0.78fr)]">
+      <Panel title="पाठ सूची / Text library" subtitle="Manage published devotional texts." icon={BookOpen} action={<button type="button" onClick={startNew} className={PRIMARY_BUTTON}><Plus className="h-4 w-4" /> Add text</button>}>
+        {!visibleEntries.length ? (
+          <EmptyState icon={BookOpen} title={query ? 'कोई मिलान नहीं / No match' : 'लाइब्रेरी खाली है / Add a text'} description="Create an Aarti, Stotra, Mantra or Puja Vidhi entry." action={!query ? <button type="button" onClick={startNew} className={PRIMARY_BUTTON}>+ Add Stotra / Aarti</button> : null} />
+        ) : (
+          <div className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
+            {visibleEntries.map(entry => (
+              <article key={entry.id} className={`rounded-xl border p-3 ${selectedId === entry.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5]'}`}>
+                <button type="button" onClick={() => { setSelectedId(entry.id); setDraft(libraryDraftFromEntry(entry)); setLanguage(entry.languages?.[0] || 'hi'); }} className="w-full text-left">
+                  <span className="block truncate text-xs font-bold text-[#3D1F2C]">{entry.title}</span>
+                  <span className="mt-1 block text-[10px] text-[#765D64]">{entry.category} · {entry.deity} · {entry.is_published ? 'Published' : 'Draft'}</span>
+                </button>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => onTogglePopular(entry, !entry.is_popular)} className={`rounded-lg px-2 py-1 text-[9px] font-bold ${entry.is_popular ? 'bg-[#F57C00]/15 text-[#7A1E2D]' : 'bg-[#F5E9D1] text-[#765D64]'}`}>Popular {entry.is_popular ? '✓' : ''}</button>
+                  {entry.category === 'shlok' && <button type="button" onClick={() => onSetDailyShlok(entry, !entry.is_daily_shlok)} className={`rounded-lg px-2 py-1 text-[9px] font-bold ${entry.is_daily_shlok ? 'bg-[#22C55E]/15 text-[#166534]' : 'bg-[#F5E9D1] text-[#765D64]'}`}>{entry.is_daily_shlok ? 'Daily Shlok ✓' : 'Set daily'}</button>}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      <Panel title={draft.id ? 'पाठ संपादित करें / Edit devotional text' : 'नया पाठ / Create devotional text'} subtitle="Your preview updates while you type." icon={Pencil} action={<div className="flex flex-wrap gap-2"><button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> Sample</button>{draft.id && <button type="button" onClick={() => onDelete(draft)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#EF4444]/30 px-3 text-xs font-bold text-[#B42318] hover:bg-[#EF4444]/10"><Trash2 className="h-4 w-4" /> Delete</button>}</div>}>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="शीर्षक / Title"><input required value={draft.title} onChange={event => update('title', event.target.value)} className={INPUT_CLASS} /></Field>
+            <Field label="Slug / लिंक नाम"><input value={draft.slug || ''} onChange={event => update('slug', event.target.value)} className={INPUT_CLASS} placeholder="Automatically created from title" /></Field>
+            <Field label="श्रेणी / Category"><select value={draft.category} onChange={event => update('category', event.target.value)} className={INPUT_CLASS}>{LIBRARY_CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+            <Field label="देवता / Deity"><select value={draft.deity} onChange={event => update('deity', event.target.value)} className={INPUT_CLASS}>{['All', 'Maa Rajrajeshwari', 'Shiv', 'Hanuman', 'Ganesh', 'Vishnu', 'Durga'].map(item => <option key={item} value={item}>{item}</option>)}</select></Field>
+            <Field label="भाषा / Language"><select value={language} onChange={event => setLanguage(event.target.value)} className={INPUT_CLASS}>{LANGUAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+            <Field label="Audio URL (optional)"><input type="url" value={draft.audio_url || ''} onChange={event => update('audio_url', event.target.value)} className={INPUT_CLASS} placeholder="https://…" /></Field>
+          </div>
+          <Field label="पाठ / Devotional text">
+            <div className="mb-2 flex gap-2">
+              <button type="button" onClick={() => insertSymbol('ॐ')} className={SECONDARY_BUTTON}>ॐ जोड़ें / Insert Om</button>
+              <button type="button" onClick={() => insertSymbol('॥')} className={SECONDARY_BUTTON}>॥ जोड़ें / Insert danda</button>
+            </div>
+            <textarea ref={textRef} required value={body} onChange={event => setBody(event.target.value)} className={`${TEXTAREA_CLASS} min-h-48 font-serif text-base leading-8`} placeholder="यहाँ पाठ लिखें… / Type or paste the devotional text here." />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="भावार्थ / Simple meaning"><textarea value={draft.meaning_hindi || draft.meaning_english || ''} onChange={event => update('meaning_hindi', event.target.value)} className={`${TEXTAREA_CLASS} min-h-24`} placeholder="Explain the meaning in simple words." /></Field>
+            <Field label="संक्षिप्त परिचय / Short description"><textarea value={draft.summary || ''} onChange={event => update('summary', event.target.value)} className={`${TEXTAREA_CLASS} min-h-24`} /></Field>
+          </div>
+          <div className="flex flex-wrap gap-4 border-t border-[#E4D4B8] pt-3">
+            {[
+              ['is_published', 'वेबसाइट पर प्रकाशित / Published'],
+              ['is_popular', 'Popular में दिखाएँ / Mark popular']
+            ].map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 text-[10px] font-semibold text-[#6D5960]">
+                <Toggle checked={Boolean(draft[key])} onChange={value => update(key, value)} label={label} />
+                {label}
+              </label>
+            ))}
+          </div>
+          <div className="flex justify-end">
+            <button type="submit" disabled={saving} className={PRIMARY_BUTTON}>{saving ? 'Saving…' : <><Save className="h-4 w-4" /> सेव / Save text</>}</button>
+          </div>
+        </form>
+      </Panel>
+
+      <Panel title="पाठ पूर्वावलोकन / Reader preview" subtitle="Mobile-style preview for devotees." icon={Eye}>
+        <div className="mx-auto max-w-[19rem] rounded-[2rem] border-[5px] border-[#E4D4B8] bg-[#F5EBDD] p-3 text-[#271A15] shadow-xl">
+          <div className="rounded-[1.4rem] bg-[#FFFDF9] px-4 py-5">
+            <div className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#7A1E2D]">{draft.deity || 'Devotional library'} · {draft.category}</div>
+            <h3 className="mt-3 font-serif text-lg font-bold leading-snug">{draft.title || 'आपका शीर्षक यहाँ दिखेगा'}</h3>
+            <div className="mt-3 h-px bg-[#EADBC8]" />
+            <p className="mt-4 whitespace-pre-wrap font-serif text-sm leading-8">{body || 'आपका पाठ यहाँ दिखाई देगा।'}</p>
+            {(draft.meaning_hindi || draft.meaning_english) && (
+              <div className="mt-4 rounded-xl bg-[#FAF3E6] p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-[#7A1E2D]">भावार्थ</p>
+                <p className="mt-1 text-xs leading-5">{draft.meaning_hindi || draft.meaning_english}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function emptyNoticeDraft() {
+  return { title: '', body: '', priority: 'normal', show_on_homepage: false, is_active: true };
+}
+
+export function SiteUpdatesPanel({ settings, instructions, saving, onSaveSetting, onSaveInstruction, onDeleteInstruction, onUpdateInstruction }) {
+  const tickerValue = typeof settings.announcement_ticker === 'string'
+    ? settings.announcement_ticker
+    : '॥ जय गौ माता • जय गोपाल • जय महामायी ॥';
+  const panchangValue = settings.daily_panchang && typeof settings.daily_panchang === 'object'
+    ? settings.daily_panchang
+    : {};
+  const [ticker, setTicker] = useState(tickerValue);
+  const [panchang, setPanchang] = useState({
+    date: panchangValue.date || todayInIndia(),
+    tithi: panchangValue.tithi || '',
+    nakshatra: panchangValue.nakshatra || '',
+    rahukaal: panchangValue.rahukaal || '',
+    abhijitMuhurat: panchangValue.abhijitMuhurat || ''
+  });
+  const [noticeDraft, setNoticeDraft] = useState(null);
+  const [editingNoticeId, setEditingNoticeId] = useState(null);
+  const [noticeError, setNoticeError] = useState('');
+
+  useEffect(() => {
+    setTicker(tickerValue);
+  }, [tickerValue]);
+  useEffect(() => {
+    setPanchang({
+      date: panchangValue.date || todayInIndia(),
+      tithi: panchangValue.tithi || '',
+      nakshatra: panchangValue.nakshatra || '',
+      rahukaal: panchangValue.rahukaal || '',
+      abhijitMuhurat: panchangValue.abhijitMuhurat || ''
+    });
+  }, [panchangValue.date, panchangValue.tithi, panchangValue.nakshatra, panchangValue.rahukaal, panchangValue.abhijitMuhurat]);
+
+  const savePanchang = () => {
+    if (!panchang.date || !panchang.tithi.trim() || !panchang.nakshatra.trim()) return;
+    onSaveSetting('daily_panchang', panchang);
+  };
+  const startEditNotice = (notice) => {
+    setNoticeDraft({ ...notice });
+    setEditingNoticeId(notice.id);
+    setNoticeError('');
+  };
+  const startNewNotice = () => {
+    setNoticeDraft(emptyNoticeDraft());
+    setEditingNoticeId(null);
+    setNoticeError('');
+  };
+  const saveNotice = (event) => {
+    event.preventDefault();
+    if (!noticeDraft.title.trim() || !noticeDraft.body.trim()) {
+      setNoticeError('शीर्षक और निर्देश दोनों भरें / Please enter both a title and instructions.');
+      return;
+    }
+    setNoticeError('');
+    onSaveInstruction({ ...noticeDraft, ...(editingNoticeId ? { id: editingNoticeId } : {}) });
+  };
+  const fillSampleNotice = () => {
+    setNoticeDraft(current => ({
+      ...(current || emptyNoticeDraft()),
+      title: 'पूजा से पहले आवश्यक निर्देश',
+      body: 'कृपया पूजा-स्थान स्वच्छ रखें और पुष्प, दीपक तथा जल की व्यवस्था पहले से कर लें। अंतिम सामग्री और दक्षिणा पंडित जी से पुष्टि करें।',
+      priority: 'important',
+      show_on_homepage: true,
+      is_active: true
+    }));
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Panel title="ऊपर चलने वाली सूचना / Top ticker" subtitle="The saved message appears in the scrolling strip on the public homepage." icon={Megaphone}>
+          <Field label="Ticker संदेश / Announcement">
+            <textarea value={ticker} onChange={event => setTicker(event.target.value)} className={`${TEXTAREA_CLASS} min-h-24`} placeholder="॥ जय गौ माता • जय गोपाल • जय महामायी ॥" />
+          </Field>
+          <div className="mt-3 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
+            <p className="text-[9px] font-bold uppercase tracking-widest text-[#765D64]">Live preview</p>
+            <p className="mt-2 truncate text-sm font-bold text-[#7A1E2D]">{ticker || 'Ticker text will appear here.'}</p>
+          </div>
+          <div className="mt-4 flex justify-end"><button type="button" disabled={saving} onClick={() => onSaveSetting('announcement_ticker', ticker.trim())} className={PRIMARY_BUTTON}><Save className="h-4 w-4" /> सेव करें / Save ticker</button></div>
+        </Panel>
+
+        <Panel title="आज का पंचांग / Daily Panchang" subtitle="These values are shown on the homepage quick-access card." icon={CalendarDays}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="तारीख / Date"><input type="date" value={panchang.date} onChange={event => setPanchang(current => ({ ...current, date: event.target.value }))} className={INPUT_CLASS} /></Field>
+            <Field label="तिथि / Tithi"><input value={panchang.tithi} onChange={event => setPanchang(current => ({ ...current, tithi: event.target.value }))} className={INPUT_CLASS} placeholder="शुक्ल पक्ष पंचमी" /></Field>
+            <Field label="नक्षत्र / Nakshatra"><input value={panchang.nakshatra} onChange={event => setPanchang(current => ({ ...current, nakshatra: event.target.value }))} className={INPUT_CLASS} placeholder="रोहिणी" /></Field>
+            <Field label="राहुकाल / Rahukaal"><input value={panchang.rahukaal} onChange={event => setPanchang(current => ({ ...current, rahukaal: event.target.value }))} className={INPUT_CLASS} placeholder="10:30 AM – 12:00 PM" /></Field>
+            <Field label="अभिजित मुहूर्त / Abhijit Muhurat" className="sm:col-span-2"><input value={panchang.abhijitMuhurat} onChange={event => setPanchang(current => ({ ...current, abhijitMuhurat: event.target.value }))} className={INPUT_CLASS} placeholder="11:45 AM – 12:30 PM" /></Field>
+          </div>
+          <div className="mt-4 flex justify-end"><button type="button" disabled={saving || !panchang.tithi.trim() || !panchang.nakshatra.trim()} onClick={savePanchang} className={PRIMARY_BUTTON}><Save className="h-4 w-4" /> पंचांग सेव करें / Save Panchang</button></div>
+        </Panel>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
+        <Panel title="नई सूचना / Notice board" subtitle="Create festival announcements and pre-Pooja guidance." icon={AlertCircle} action={<button type="button" onClick={startNewNotice} className={SECONDARY_BUTTON}><Plus className="h-4 w-4" /> नया निर्देश / New</button>}>
+          {!noticeDraft ? (
+            <EmptyState icon={AlertCircle} title="नया निर्देश जोड़ें / Add an instruction" description="Give devotees clear festival news or a short checklist before their Pooja." action={<button type="button" onClick={startNewNotice} className={PRIMARY_BUTTON}>+ Post Important Notice</button>} />
+          ) : (
+            <form onSubmit={saveNotice} className="space-y-3">
+              <Field label="शीर्षक / Notice title"><input required maxLength={160} value={noticeDraft.title} onChange={event => setNoticeDraft(current => ({ ...current, title: event.target.value }))} className={INPUT_CLASS} /></Field>
+              <Field label="निर्देश / Notice details"><textarea required maxLength={4000} value={noticeDraft.body} onChange={event => setNoticeDraft(current => ({ ...current, body: event.target.value }))} className={TEXTAREA_CLASS} /></Field>
+              {noticeError && <p role="alert" className="text-xs text-[#B42318]">{noticeError}</p>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="प्राथमिकता / Priority"><select value={noticeDraft.priority} onChange={event => setNoticeDraft(current => ({ ...current, priority: event.target.value }))} className={INPUT_CLASS}><option value="normal">Normal</option><option value="important">Important</option><option value="urgent">Urgent</option></select></Field>
+                <div className="flex items-end gap-3 pb-2">
+                  <Toggle checked={Boolean(noticeDraft.show_on_homepage)} onChange={value => setNoticeDraft(current => ({ ...current, show_on_homepage: value }))} label="Show on homepage" />
+                  <span className="text-[10px] font-semibold text-[#6D5960]">होमपेज पर दिखाएँ</span>
+                </div>
+                <div className="flex items-center gap-3 sm:col-span-2">
+                  <Toggle checked={Boolean(noticeDraft.is_active)} onChange={value => setNoticeDraft(current => ({ ...current, is_active: value }))} label="Notice active" />
+                  <span className="text-[10px] font-semibold text-[#6D5960]">सूचना चालू / Active</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2 border-t border-[#E4D4B8] pt-3">
+                <div className="flex gap-2">
+                  <button type="button" onClick={fillSampleNotice} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> Sample data</button>
+                  <button type="button" onClick={() => { setNoticeDraft(null); setEditingNoticeId(null); }} className={SECONDARY_BUTTON}>बंद करें / Close</button>
+                </div>
+                <button type="submit" disabled={saving} className={PRIMARY_BUTTON}><Save className="h-4 w-4" /> {editingNoticeId ? 'Update notice' : 'Save notice'}</button>
+              </div>
+            </form>
+          )}
+        </Panel>
+
+        <Panel title="प्रकाशित निर्देश / Saved notices" subtitle="Only active notices with “Show on homepage” are visible to visitors." icon={Eye}>
+          {!instructions.length ? (
+            <EmptyState icon={AlertCircle} title="अभी कोई सूचना नहीं / No notices yet" description="Use the form to publish a clear notice for devotees." />
+          ) : (
+            <div className="space-y-3">
+              {instructions.map(item => (
+                <article key={item.id} className="rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-xs font-bold text-[#3D1F2C]">{item.title}</h3>
+                        <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${item.priority === 'urgent' ? 'bg-[#EF4444]/15 text-[#B42318]' : item.priority === 'important' ? 'bg-[#F57C00]/15 text-[#7A1E2D]' : 'bg-[#F5E9D1] text-[#6D5960]'}`}>{item.priority}</span>
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-[#6D5960]">{item.body}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={() => startEditNotice(item)} className="rounded-lg p-2 text-[#7A1E2D] hover:bg-[#F5E9D1]" aria-label="Edit notice"><Pencil className="h-4 w-4" /></button>
+                      <button type="button" onClick={() => onDeleteInstruction(item)} className="rounded-lg p-2 text-[#B42318] hover:bg-[#EF4444]/10" aria-label="Delete notice"><Trash2 className="h-4 w-4" /></button>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-[#E4D4B8] pt-3">
+                    <label className="flex items-center gap-2 text-[10px] text-[#765D64]"><Toggle checked={Boolean(item.show_on_homepage)} onChange={value => onUpdateInstruction(item, { show_on_homepage: value })} label="Show on homepage" /> Home page</label>
+                    <label className="flex items-center gap-2 text-[10px] text-[#765D64]"><Toggle checked={Boolean(item.is_active)} onChange={value => onUpdateInstruction(item, { is_active: value })} label="Notice active" /> Active</label>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
+    </div>
+  );
+}
