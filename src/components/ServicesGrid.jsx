@@ -26,13 +26,13 @@ export default function ServicesGrid({ services, onSelectService }) {
             वैदिक ज्योतिष एवं पूजा की प्रमुख सेवाएँ
           </h2>
           <p className="text-stone-600 text-sm md:text-base">
-            आचार्य अंकित मिश्रा के मार्गदर्शन में शास्त्रसम्मत विधि से संचालित आठ प्रमुख आध्यात्मिक सेवाएँ।
+            आचार्य अंकित मिश्रा के मार्गदर्शन में शास्त्रसम्मत विधि से संचालित आध्यात्मिक सेवाएँ।
           </p>
         </div>
 
-        {/* 8 Cards Grid */}
+        {/* Service cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {services.map((service) => {
+          {services.filter(service => service.isActive !== false).map((service, index) => {
             const IconComp = iconMap[service.iconName] || Flower2;
             return (
               <div 
@@ -47,7 +47,8 @@ export default function ServicesGrid({ services, onSelectService }) {
                 role="button"
                 tabIndex={0}
                 aria-label={`Explore ${service.titleHindi}`}
-                className="cream-card p-6 flex flex-col justify-between cursor-pointer group relative overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-800"
+                style={{ animationDelay: `${Math.min(index, 7) * 55}ms` }}
+                className="service-card-enter cream-card p-6 flex flex-col justify-between cursor-pointer group relative overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-800 transition-transform duration-300 hover:-translate-y-1"
               >
                 {/* Top Badge */}
                 <div className="flex items-center justify-between mb-4">

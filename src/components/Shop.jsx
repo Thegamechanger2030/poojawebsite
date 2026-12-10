@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShoppingBag, ShieldCheck, Filter, MessageCircle, Gem } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ShoppingBag, ShieldCheck, Filter, MessageCircle, Gem } from 'lucide-react';
 import ProductImage from './ProductImage';
 import { WHATSAPP_NUMBER } from '../config/contact';
 
@@ -9,6 +9,7 @@ const isGemstoneCategory = (category = '') => (
 
 export default function Shop({ products, onAddToCart, searchQuery, showGemstones = false }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [galleryIndexes, setGalleryIndexes] = useState({});
 
   const visibleProducts = products.filter(product => product.isActive !== false).filter(product => (
     showGemstones
@@ -71,24 +72,47 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
 
         {/* Product Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {filteredProducts.map((prod) => {
+          {filteredProducts.map((prod, index) => {
             const outOfStock = prod.inStock === false
               || (prod.stockQuantity !== null
                 && prod.stockQuantity !== undefined
                 && Number(prod.stockQuantity) <= 0);
             const contactOnly = prod.contactOnly || prod.price === null || prod.price === undefined;
             const imageUrl = prod.imageUrl || prod.image;
+            const imageUrls = Array.isArray(prod.imageUrls) ? prod.imageUrls.filter(Boolean) : [];
+            const gallery = imageUrls.length ? imageUrls : (imageUrl ? [imageUrl] : []);
+            const galleryIndex = gallery.length ? (galleryIndexes[prod.id] || 0) % gallery.length : 0;
 
             return (
               <div
                 key={prod.id}
-                className="cream-card p-4 flex flex-col justify-between group relative"
+                style={{ animationDelay: `${Math.min(index, 9) * 45}ms` }}
+                className="shop-product-enter cream-card p-4 flex flex-col justify-between group relative transition-transform duration-300 hover:-translate-y-1 hover:shadow-xl"
               >
               <div>
                 {/* Product Image */}
                 <div className="relative h-44 rounded-xl overflow-hidden mb-4 bg-amber-100">
-                  {imageUrl ? (
-                    <img src={imageUrl} alt={prod.name || ''} className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105" />
+                  {gallery.length ? (
+                    <>
+                      <img key={gallery[galleryIndex]} src={gallery[galleryIndex]} alt={`${prod.name || 'Product'} photo ${galleryIndex + 1}`} loading="lazy" className="product-gallery-photo h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105" />
+                      {gallery.length > 1 && (
+                        <div className="absolute inset-x-2 bottom-2 flex items-center justify-between">
+                          <button
+                            type="button"
+                            onClick={() => setGalleryIndexes(current => ({ ...current, [prod.id]: (galleryIndex - 1 + gallery.length) % gallery.length }))}
+                            className="rounded-full bg-[#3D1F2C]/80 p-1.5 text-white shadow transition hover:bg-[#3D1F2C]"
+                            aria-label={`Previous ${prod.name} photo`}
+                          ><ChevronLeft className="h-4 w-4" /></button>
+                          <span className="rounded-full bg-[#3D1F2C]/75 px-2 py-1 text-[9px] font-bold text-white">{galleryIndex + 1} / {gallery.length}</span>
+                          <button
+                            type="button"
+                            onClick={() => setGalleryIndexes(current => ({ ...current, [prod.id]: (galleryIndex + 1) % gallery.length }))}
+                            className="rounded-full bg-[#3D1F2C]/80 p-1.5 text-white shadow transition hover:bg-[#3D1F2C]"
+                            aria-label={`Next ${prod.name} photo`}
+                          ><ChevronRight className="h-4 w-4" /></button>
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <ProductImage productId={prod.id} label={prod.name} className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105" />
                   )}

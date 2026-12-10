@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle, ArrowDownRight, ArrowUpRight, BookOpen, CalendarDays, Check,
+  AlertCircle, ArrowDownRight, ArrowUpRight, BookOpen, CalendarDays, Check, Compass,
   ChevronDown, CircleDollarSign, Eye, EyeOff, FilePlus2, Gem,
   LibraryBig, MessageCircle, Package, Pencil, Plus, Save,
   Flame, Megaphone, ShoppingBag, Trash2, TrendingUp, Users, X
 } from 'lucide-react';
+import { PRODUCT_IMAGE_OPTIONS } from '../../data/productImageOptions';
 
 const INPUT_CLASS = 'mt-2 min-h-11 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-2.5 text-sm text-[#3D1F2C] outline-none placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/20';
 const TEXTAREA_CLASS = `${INPUT_CLASS} min-h-28 resize-y leading-6`;
@@ -19,6 +20,13 @@ const LIBRARY_CATEGORIES = [
   ['shlok', 'Shlok / श्लोक'],
   ['chaupai', 'Chaupai / चौपाई'],
   ['puja_vidhi', 'Puja Vidhi / पूजा-विधि']
+];
+const SERVICE_ICON_OPTIONS = ['Compass', 'Gem', 'Flame', 'ShieldAlert', 'Feather', 'Flower2', 'HeartHandshake', 'Crown'];
+const SERVICE_TARGET_OPTIONS = [
+  ['pooja', 'Pooja services'],
+  ['gemstones', 'Gemstones'],
+  ['shop', 'Pooja store'],
+  ['kundali', 'Kundali section']
 ];
 const LANGUAGES = [
   ['hi', 'Hindi / हिन्दी'],
@@ -56,9 +64,9 @@ function slugify(value) {
   return slug || `content-${Date.now()}`;
 }
 
-function Panel({ title, subtitle, icon: Icon, action, children, className = '' }) {
+function Panel({ title, subtitle, icon: Icon, action, children, className = '', panelRef }) {
   return (
-    <section className={`rounded-3xl border border-[#E4D4B8] bg-[#FFFCF5] ${className}`}>
+    <section ref={panelRef} className={`admin-panel-enter rounded-3xl border border-[#E4D4B8] bg-[#FFFCF5] ${className}`}>
       {(title || action) && (
         <div className="flex flex-col gap-3 border-b border-[#E4D4B8] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex min-w-0 items-start gap-3">
@@ -501,9 +509,20 @@ function hydratePoojaDraft(record) {
   };
 }
 
+function scrollToEditor(editorRef) {
+  window.requestAnimationFrame(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    editor.querySelector('form input:not([type="hidden"])')?.focus({ preventScroll: true });
+  });
+}
+
 export function PoojaServicesPanel({ records, search, saving, onSave }) {
   const [selectedId, setSelectedId] = useState(records[0]?.id || '');
   const [draft, setDraft] = useState(records[0] ? hydratePoojaDraft(records[0]) : null);
+  const [formError, setFormError] = useState('');
+  const editorRef = useRef(null);
   const query = search.trim().toLowerCase();
   const visibleRecords = records.filter(record => !query || [record.name, record.category, record.payload?.nameHindi].some(value => String(value || '').toLowerCase().includes(query)));
 
@@ -516,33 +535,64 @@ export function PoojaServicesPanel({ records, search, saving, onSave }) {
     }
   }, [records, selectedId]);
 
-  const update = (key, value) => setDraft(current => ({ ...current, [key]: value }));
-  const updatePackage = (index, key, value) => setDraft(current => ({
-    ...current,
-    packages: current.packages.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item)
-  }));
+  const update = (key, value) => {
+    setFormError('');
+    setDraft(current => ({ ...current, [key]: value }));
+  };
+  const updatePackage = (index, key, value) => {
+    setFormError('');
+    setDraft(current => ({
+      ...current,
+      packages: current.packages.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item)
+    }));
+  };
   const startNew = () => {
     const next = emptyPoojaDraft();
     setSelectedId(next.id);
     setDraft(next);
+    setFormError('');
+    scrollToEditor(editorRef);
   };
-  const fillSample = () => setDraft(current => ({
-    ...current,
-    name: 'Maha Rudrabhishek Pooja',
-    nameHindi: 'महा रुद्राभिषेक पूजा',
-    category: 'Graha Shanti',
-    startingPrice: '3100',
-    duration: '2.5 Hours',
-    shortDesc: 'A guided Vedic Shiva ritual performed by experienced Pandit ji.',
-    benefits: 'परंपरा में यह पूजा शांति, श्रद्धा और मंगलकामना के लिए की जाती है।',
-    samagriIncluded: true,
-    prePoojaInstructions: 'Please keep a clean space, flowers and a water vessel ready.',
-    packages: [{ name: 'Standard Vidhi', price: '3100', pandits: 1, desc: 'Abhishek, mantra path and aarti.' }]
-  }));
+  const fillSample = () => {
+    setFormError('');
+    setDraft(current => ({
+      ...current,
+      name: 'Maha Rudrabhishek Pooja',
+      nameHindi: 'महा रुद्राभिषेक पूजा',
+      category: 'Graha Shanti',
+      startingPrice: '3100',
+      duration: '2.5 Hours',
+      shortDesc: 'A guided Vedic Shiva ritual performed by experienced Pandit ji.',
+      benefits: 'परंपरा में यह पूजा शांति, श्रद्धा और मंगलकामना के लिए की जाती है।',
+      samagriIncluded: true,
+      prePoojaInstructions: 'Please keep a clean space, flowers and a water vessel ready.',
+      packages: [{ name: 'Standard Vidhi', price: '3100', pandits: 1, desc: 'Abhishek, mantra path and aarti.' }]
+    }));
+  };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
-    if (!draft.name.trim() || Number(draft.startingPrice) < 0 || !draft.packages.length) return;
+    const startingPrice = Number(draft.startingPrice);
+    if (!draft.name.trim()) {
+      setFormError('Please enter a Pooja title before saving.');
+      return;
+    }
+    if (!Number.isFinite(startingPrice) || startingPrice < 0) {
+      setFormError('Please enter a valid, non-negative starting price.');
+      return;
+    }
+    if (!draft.packages.length || draft.packages.some(item => (
+      !String(item.name || '').trim()
+      || !String(item.price ?? '').trim()
+      || !Number.isFinite(Number(item.price))
+      || Number(item.price) < 0
+      || !Number.isInteger(Number(item.pandits))
+      || Number(item.pandits) < 1
+    ))) {
+      setFormError('Each package needs a name, a valid non-negative price, and at least one Pandit.');
+      return;
+    }
+    setFormError('');
     const packages = draft.packages.map(item => ({
       ...item,
       price: Number(item.price || 0),
@@ -559,7 +609,7 @@ export function PoojaServicesPanel({ records, search, saving, onSave }) {
       prePoojaInstructions: draft.prePoojaInstructions.trim(),
       details: { ...(draft.details || {}), introduction: draft.benefits.trim() }
     };
-    onSave({
+    await onSave({
       id: payload.id,
       name: payload.name.trim(),
       category: payload.category,
@@ -582,7 +632,7 @@ export function PoojaServicesPanel({ records, search, saving, onSave }) {
         ) : (
           <div className="space-y-2">
             {visibleRecords.map(record => (
-              <button type="button" key={record.id} onClick={() => { setSelectedId(record.id); setDraft(hydratePoojaDraft(record)); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selectedId === record.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}>
+              <button type="button" key={record.id} onClick={() => { setSelectedId(record.id); setDraft(hydratePoojaDraft(record)); setFormError(''); scrollToEditor(editorRef); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${selectedId === record.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#7A1E2D]/10 text-[#7A1E2D]"><Flame className="h-4 w-4" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-bold text-[#3D1F2C]">{record.name}</span>
@@ -595,11 +645,12 @@ export function PoojaServicesPanel({ records, search, saving, onSave }) {
         )}
       </Panel>
 
-      <Panel title={draft?.id && records.some(record => record.id === draft.id) ? 'पूजा संपादित करें / Edit Pooja' : 'पूजा बनाएं / Create Pooja'} subtitle="Use familiar fields; the public catalog updates after you save." icon={Pencil} action={<button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> नमूना भरें / Fill sample</button>}>
+      <Panel key={selectedId || 'pooja-editor'} panelRef={editorRef} className="admin-editor-panel scroll-mt-24" title={draft?.id && records.some(record => record.id === draft.id) ? 'पूजा संपादित करें / Edit Pooja' : 'पूजा बनाएं / Create Pooja'} subtitle="Use familiar fields; the public catalog updates after you save." icon={Pencil} action={<button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> नमूना भरें / Fill sample</button>}>
         {!draft ? (
           <EmptyState icon={FilePlus2} title="Select or add a Pooja" description="Your selected service editor will appear here." />
         ) : (
           <form onSubmit={submit} className="space-y-5">
+            {formError && <p role="alert" className="rounded-xl border border-[#EF4444]/35 bg-[#FCE8E6] px-3 py-2 text-xs font-semibold text-[#B42318]">{formError}</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="पूजा का नाम / Pooja title"><input required value={draft.name} onChange={event => update('name', event.target.value)} className={INPUT_CLASS} placeholder="Maha Rudrabhishek" /></Field>
               <Field label="हिन्दी नाम / Hindi title"><input value={draft.nameHindi} onChange={event => update('nameHindi', event.target.value)} className={INPUT_CLASS} placeholder="महा रुद्राभिषेक" /></Field>
@@ -669,6 +720,7 @@ function hydrateProductDraft(record) {
     price: record.price ?? '',
     stockQuantity: record.stock_quantity ?? '',
     imageUrl: record.image_url || '',
+    imageUrls: Array.isArray(record.payload?.imageUrls) ? record.payload.imageUrls : [],
     gemstoneWeight: record.gemstone_weight || '',
     labCertificateUrl: record.lab_certificate_url || '',
     isActive: record.is_active ?? true,
@@ -678,12 +730,165 @@ function hydrateProductDraft(record) {
   };
 }
 
+function emptyServiceDraft() {
+  return {
+    id: null,
+    titleHindi: '',
+    titleEng: '',
+    subTitle: '',
+    iconName: 'Compass',
+    desc: '',
+    badge: '',
+    target: 'pooja',
+    isActive: true
+  };
+}
+
+function serviceDraftFromRecord(record) {
+  const defaultTarget = record.id === 'kundali-analysis'
+    ? 'kundali'
+    : record.id === 'ratna-analysis'
+      ? 'gemstones'
+      : ['herbal-kumkum', 'yagyopaveet'].includes(record.id)
+        ? 'shop'
+        : 'pooja';
+  return { ...record, target: record.target || defaultTarget, isActive: record.isActive !== false };
+}
+
+export function ServiceCatalogPanel({ records, search, saving, onSave }) {
+  const initialRecord = records[0];
+  const [selectedId, setSelectedId] = useState(initialRecord?.id || '__new__');
+  const [draftOverride, setDraftOverride] = useState(null);
+  const [formError, setFormError] = useState('');
+  const editorRef = useRef(null);
+  const query = search.trim().toLowerCase();
+  const selectedRecord = records.find(item => item.id === selectedId);
+  const draft = draftOverride || (selectedRecord ? serviceDraftFromRecord(selectedRecord) : emptyServiceDraft());
+  const visibleRecords = records.filter(record => !query || [
+    record.titleHindi, record.titleEng, record.subTitle, record.desc, record.badge
+  ].some(value => String(value || '').toLowerCase().includes(query)));
+
+  const update = (key, value) => {
+    setFormError('');
+    setDraftOverride(current => ({ ...(current || draft), [key]: value }));
+  };
+  const startNew = () => {
+    setSelectedId('__new__');
+    setDraftOverride(emptyServiceDraft());
+    setFormError('');
+    scrollToEditor(editorRef);
+  };
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!draft.titleHindi.trim() || !draft.titleEng.trim()) {
+      setFormError('Please enter the service title in Hindi and English.');
+      return;
+    }
+    if (!draft.subTitle.trim() || !draft.desc.trim()) {
+      setFormError('Please add a short subtitle and service description.');
+      return;
+    }
+
+    const baseId = slugify(draft.titleEng || draft.titleHindi);
+    let id = draft.id || baseId;
+    let suffix = 2;
+    while (!draft.id && records.some(record => record.id === id)) {
+      id = `${baseId}-${suffix}`;
+      suffix += 1;
+    }
+    const service = {
+      ...draft,
+      id,
+      titleHindi: draft.titleHindi.trim(),
+      titleEng: draft.titleEng.trim(),
+      subTitle: draft.subTitle.trim(),
+      desc: draft.desc.trim(),
+      badge: draft.badge.trim(),
+      isActive: Boolean(draft.isActive)
+    };
+    const nextRecords = draft.id
+      ? records.map(record => record.id === service.id ? service : record)
+      : [...records, service];
+    setFormError('');
+    const saved = await onSave(nextRecords);
+    if (saved) {
+      setSelectedId(service.id);
+      setDraftOverride(service);
+    }
+  };
+
+  return (
+    <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.7fr)_minmax(0,1.5fr)]">
+      <Panel title="मुख्य सेवाएँ / Main services" subtitle="Edit the service cards shown on the public homepage, or add a new card." icon={Compass} action={<button type="button" onClick={startNew} className={PRIMARY_BUTTON}><Plus className="h-4 w-4" /> Add service</button>}>
+        {!visibleRecords.length ? (
+          <EmptyState icon={Compass} title="कोई सेवा नहीं / No services found" description="Add a service card for the homepage." action={<button type="button" onClick={startNew} className={PRIMARY_BUTTON}>+ Add service</button>} />
+        ) : (
+          <div className="space-y-2">
+            {visibleRecords.map(record => (
+              <button
+                type="button"
+                key={record.id}
+                onClick={() => { setSelectedId(record.id); setDraftOverride(null); setFormError(''); scrollToEditor(editorRef); }}
+                className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${selectedId === record.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#7A1E2D]/10 text-[#7A1E2D]"><Compass className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-bold text-[#3D1F2C]">{record.titleHindi}</span>
+                  <span className="mt-1 block truncate text-[10px] text-[#765D64]">{record.titleEng} · {record.isActive === false ? 'Hidden' : 'Active'}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      <Panel key={selectedId} panelRef={editorRef} className="admin-editor-panel scroll-mt-24" title={draft.id ? 'सेवा संपादित करें / Edit service' : 'नई सेवा / Add service'} subtitle="These details appear on the public homepage service cards." icon={Pencil}>
+        <form onSubmit={submit} className="space-y-5">
+          {formError && <p role="alert" className="rounded-xl border border-[#EF4444]/35 bg-[#FCE8E6] px-3 py-2 text-xs font-semibold text-[#B42318]">{formError}</p>}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="हिन्दी शीर्षक / Hindi title"><input required value={draft.titleHindi} onChange={event => update('titleHindi', event.target.value)} className={INPUT_CLASS} /></Field>
+            <Field label="English title"><input required value={draft.titleEng} onChange={event => update('titleEng', event.target.value)} className={INPUT_CLASS} /></Field>
+            <Field label="उपशीर्षक / Subtitle"><input required value={draft.subTitle} onChange={event => update('subTitle', event.target.value)} className={INPUT_CLASS} /></Field>
+            <Field label="Badge"><input value={draft.badge} onChange={event => update('badge', event.target.value)} className={INPUT_CLASS} placeholder="Popular, By Consultation…" /></Field>
+            <Field label="Icon">
+              <select value={draft.iconName} onChange={event => update('iconName', event.target.value)} className={INPUT_CLASS}>
+                {SERVICE_ICON_OPTIONS.map(icon => <option key={icon} value={icon}>{icon}</option>)}
+              </select>
+            </Field>
+            <Field label="Card click destination">
+              <select value={draft.target} onChange={event => update('target', event.target.value)} className={INPUT_CLASS}>
+                {SERVICE_TARGET_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </Field>
+          </div>
+          <Field label="विवरण / Service description"><textarea required value={draft.desc} onChange={event => update('desc', event.target.value)} className={TEXTAREA_CLASS} /></Field>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
+            <span className="text-xs font-bold text-[#7A1E2D]">Show on homepage</span>
+            <Toggle checked={Boolean(draft.isActive)} onChange={value => update('isActive', value)} label="Service active" />
+          </div>
+          <div className="flex justify-end border-t border-[#E4D4B8] pt-4">
+            <button type="submit" disabled={saving} className={PRIMARY_BUTTON}>{saving ? 'Saving…' : <><Save className="h-4 w-4" /> Save service</>}</button>
+          </div>
+        </form>
+      </Panel>
+    </div>
+  );
+}
+
 export function ProductsPanel({ records, search, saving, onSave }) {
   const [selectedId, setSelectedId] = useState(records[0]?.id || '');
   const [draft, setDraft] = useState(records[0] ? hydrateProductDraft(records[0]) : null);
+  const [formError, setFormError] = useState('');
+  const editorRef = useRef(null);
   const query = search.trim().toLowerCase();
   const visibleRecords = records.filter(record => !query || [record.name, record.category, record.payload?.nameHindi].some(value => String(value || '').toLowerCase().includes(query)));
   const isGemstone = /gemstone|ratna|rashi ratna/i.test(draft?.category || '');
+  const selectedImages = Array.isArray(draft?.imageUrls) ? draft.imageUrls : [];
+  const photoOptions = PRODUCT_IMAGE_OPTIONS.filter(imageUrl => (
+    isGemstone
+      ? imageUrl.includes('/gemstones/')
+      : imageUrl.includes('/puja-samagri/')
+  ));
 
   useEffect(() => {
     const selected = records.find(item => item.id === selectedId);
@@ -694,45 +899,81 @@ export function ProductsPanel({ records, search, saving, onSave }) {
     }
   }, [records, selectedId]);
 
-  const update = (key, value) => setDraft(current => ({ ...current, [key]: value }));
+  const update = (key, value) => {
+    setFormError('');
+    setDraft(current => ({ ...current, [key]: value }));
+  };
   const startNew = () => {
     const next = emptyProductDraft();
     setSelectedId(next.id);
     setDraft(next);
+    setFormError('');
+    scrollToEditor(editorRef);
   };
-  const fillSample = () => setDraft(current => ({
-    ...current,
-    name: 'Certified Yellow Sapphire',
-    nameHindi: 'प्रमाणित पीला पुखराज',
-    category: 'Gemstone',
-    price: '6500',
-    stockQuantity: '4',
-    gemstoneWeight: '5.25 Ratti',
-    labCertificateUrl: 'https://example.com/certificate',
-    desc: 'Certified gemstone; confirm suitability with a qualified advisor.',
-    tag: 'Certificate available'
-  }));
-  const submit = (event) => {
+  const fillSample = () => {
+    setFormError('');
+    setDraft(current => ({
+      ...current,
+      name: 'Certified Yellow Sapphire',
+      nameHindi: 'प्रमाणित पीला पुखराज',
+      category: 'Gemstone',
+      price: '6500',
+      stockQuantity: '4',
+      gemstoneWeight: '5.25 Ratti',
+      labCertificateUrl: 'https://example.com/certificate',
+      desc: 'Certified gemstone; confirm suitability with a qualified advisor.',
+      tag: 'Certificate available'
+    }));
+  };
+  const submit = async (event) => {
     event.preventDefault();
-    if (!draft.name.trim() || (!draft.contactOnly && draft.price !== '' && Number(draft.price) < 0)) return;
+    if (!draft.name.trim() || !draft.category.trim()) {
+      setFormError('Please enter both a product name and category.');
+      return;
+    }
+    const parsedPrice = draft.price === '' || draft.contactOnly ? null : Number(draft.price);
+    if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) {
+      setFormError('Please enter a valid, non-negative product price.');
+      return;
+    }
     const stockQuantity = draft.stockQuantity === '' ? null : Number(draft.stockQuantity);
-    if (stockQuantity !== null && (!Number.isInteger(stockQuantity) || stockQuantity < 0)) return;
-    const price = draft.contactOnly || draft.price === '' ? null : Number(draft.price);
+    if (stockQuantity !== null && (!Number.isInteger(stockQuantity) || stockQuantity < 0)) {
+      setFormError('Stock quantity must be a non-negative whole number.');
+      return;
+    }
+    const originalPrice = draft.originalPrice === '' ? undefined : Number(draft.originalPrice);
+    if (originalPrice !== undefined && (!Number.isFinite(originalPrice) || originalPrice < 0)) {
+      setFormError('Compare-at price must be a valid, non-negative amount.');
+      return;
+    }
+    const enteredImageUrl = String(draft.imageUrl || '').trim();
+    const isPublicAssetPath = enteredImageUrl.startsWith('/') && !enteredImageUrl.startsWith('//');
+    if (enteredImageUrl && !isPublicAssetPath && !/^https?:\/\/\S+$/i.test(enteredImageUrl)) {
+      setFormError('Use a public http(s) image URL or choose a bundled photo.');
+      return;
+    }
+    setFormError('');
+    const imageUrls = [...new Set([
+      enteredImageUrl,
+      ...selectedImages
+    ].filter(Boolean))];
+    const price = parsedPrice;
     const payload = {
       ...draft,
       id: draft.id || slugify(draft.name),
       name: draft.name.trim(),
       category: draft.category.trim(),
       price,
-      originalPrice: draft.originalPrice === '' ? undefined : Number(draft.originalPrice),
+      originalPrice,
+      imageUrl: imageUrls[0] || '',
+      imageUrls,
       stockQuantity,
       inStock: stockQuantity === null ? draft.inStock !== false : stockQuantity > 0,
       isActive: Boolean(draft.isActive),
-      imageUrl: draft.imageUrl.trim(),
       gemstoneWeight: draft.gemstoneWeight.trim(),
       labCertificateUrl: draft.labCertificateUrl.trim()
     };
-    onSave({
+    await onSave({
       id: payload.id,
       name: payload.name,
       category: payload.category || 'Uncategorized',
@@ -755,7 +996,7 @@ export function ProductsPanel({ records, search, saving, onSave }) {
         ) : (
           <div className="space-y-2">
             {visibleRecords.map(record => (
-              <button type="button" key={record.id} onClick={() => { setSelectedId(record.id); setDraft(hydrateProductDraft(record)); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selectedId === record.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}>
+              <button type="button" key={record.id} onClick={() => { setSelectedId(record.id); setDraft(hydrateProductDraft(record)); setFormError(''); scrollToEditor(editorRef); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${selectedId === record.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F57C00]/10 text-[#7A1E2D]"><Package className="h-4 w-4" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-bold text-[#3D1F2C]">{record.name}</span>
@@ -768,11 +1009,12 @@ export function ProductsPanel({ records, search, saving, onSave }) {
         )}
       </Panel>
 
-      <Panel title={draft && records.some(item => item.id === draft.id) ? 'सामग्री संपादित करें / Edit item' : 'नया उत्पाद / New product'} subtitle="Set a clear price and stock count; leave stock blank if inventory is not tracked." icon={Pencil} action={<button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> नमूना भरें / Fill sample</button>}>
+      <Panel key={selectedId || 'product-editor'} panelRef={editorRef} className="admin-editor-panel scroll-mt-24" title={draft && records.some(item => item.id === draft.id) ? 'सामग्री संपादित करें / Edit item' : 'नया उत्पाद / New product'} subtitle="Set a clear price and stock count; leave stock blank if inventory is not tracked." icon={Pencil} action={<button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> नमूना भरें / Fill sample</button>}>
         {!draft ? (
           <EmptyState icon={Package} title="Select or add a product" description="The product editor will appear here." />
         ) : (
           <form onSubmit={submit} className="space-y-5">
+            {formError && <p role="alert" className="rounded-xl border border-[#EF4444]/35 bg-[#FCE8E6] px-3 py-2 text-xs font-semibold text-[#B42318]">{formError}</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="उत्पाद का नाम / Product name"><input required value={draft.name} onChange={event => update('name', event.target.value)} className={INPUT_CLASS} placeholder="Puja Samagri Kit" /></Field>
               <Field label="हिन्दी नाम / Hindi name"><input value={draft.nameHindi} onChange={event => update('nameHindi', event.target.value)} className={INPUT_CLASS} /></Field>
@@ -780,9 +1022,52 @@ export function ProductsPanel({ records, search, saving, onSave }) {
               <Field label="कीमत / Price (₹)" helper={draft.contactOnly ? 'Contact-only items can keep the price blank.' : ''}><input type="number" min="0" step="1" disabled={draft.contactOnly} value={draft.price} onChange={event => update('price', event.target.value)} className={INPUT_CLASS} placeholder="1499" /></Field>
               <Field label="स्टॉक संख्या / Stock quantity" helper="Leave blank to show stock as not tracked."><input type="number" min="0" step="1" value={draft.stockQuantity} onChange={event => update('stockQuantity', event.target.value)} className={INPUT_CLASS} placeholder="e.g. 12" /></Field>
               <Field label="पुरानी कीमत / Compare-at price (₹)"><input type="number" min="0" value={draft.originalPrice || ''} onChange={event => update('originalPrice', event.target.value)} className={INPUT_CLASS} placeholder="Optional" /></Field>
-              <Field label="चित्र लिंक / Image URL"><input type="url" value={draft.imageUrl} onChange={event => update('imageUrl', event.target.value)} className={INPUT_CLASS} placeholder="https://…" /></Field>
+              <Field label="चित्र लिंक / Image URL"><input type="text" value={draft.imageUrl} onChange={event => update('imageUrl', event.target.value)} className={INPUT_CLASS} placeholder="https://… or /product-images/…" /></Field>
               <Field label="Badge / छोटा टैग"><input value={draft.tag || ''} onChange={event => update('tag', event.target.value)} className={INPUT_CLASS} placeholder="Featured" /></Field>
             </div>
+            <section className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4" aria-label="Product photo gallery">
+              <div className="mb-3">
+                <h3 className="text-sm font-bold text-[#3D1F2C]">उत्पाद की तस्वीरें / Product photos</h3>
+                <p className="mt-1 text-[10px] leading-4 text-[#765D64]">Choose one or more bundled photos, or paste a public image URL above. Selected photos appear in the storefront.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {photoOptions.map(imageUrl => {
+                  const selected = selectedImages.includes(imageUrl);
+                  const label = imageUrl.split('/').pop().replace(/\.jpeg$/i, '').replace(/-/g, ' ');
+                  return (
+                    <button
+                      type="button"
+                      key={imageUrl}
+                      aria-pressed={selected}
+                      onClick={() => update('imageUrls', selected ? selectedImages.filter(image => image !== imageUrl) : [...selectedImages, imageUrl])}
+                      className={`group overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 hover:shadow-md ${selected ? 'border-[#F57C00] ring-2 ring-[#F57C00]/30' : 'border-[#E4D4B8]'}`}
+                    >
+                      <img src={imageUrl} alt={label} loading="lazy" className="h-24 w-full bg-white object-contain p-2 transition-transform duration-300 group-hover:scale-105" />
+                      <span className="block truncate px-2 py-1.5 text-[9px] font-semibold capitalize text-[#765D64]">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {selectedImages.length > 0 && (
+                <div className="mt-4 border-t border-[#E4D4B8] pt-3">
+                  <p className="mb-2 text-[10px] font-semibold text-[#166534]">{selectedImages.length} photo{selectedImages.length === 1 ? '' : 's'} selected</p>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedImages.map(imageUrl => (
+                      <button
+                        type="button"
+                        key={imageUrl}
+                        onClick={() => update('imageUrls', selectedImages.filter(image => image !== imageUrl))}
+                        className="group relative h-16 w-16 overflow-hidden rounded-lg border border-[#F57C00]/50 bg-white"
+                        aria-label={`Remove photo ${imageUrl.split('/').pop()}`}
+                      >
+                        <img src={imageUrl} alt="" className="h-full w-full object-contain p-1" />
+                        <span className="absolute inset-0 hidden items-center justify-center bg-[#3D1F2C]/65 text-white group-hover:flex"><X className="h-4 w-4" /></span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
             <Field label="विवरण / Product description"><textarea value={draft.desc || ''} onChange={event => update('desc', event.target.value)} className={TEXTAREA_CLASS} placeholder="Describe the item in simple language." /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex items-center justify-between gap-3 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
@@ -845,6 +1130,8 @@ export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogg
   const [selectedId, setSelectedId] = useState(entries[0]?.id || '');
   const [draft, setDraft] = useState(entries[0] ? libraryDraftFromEntry(entries[0]) : newLibraryDraft());
   const [language, setLanguage] = useState(entries[0]?.languages?.[0] || 'hi');
+  const [formError, setFormError] = useState('');
+  const editorRef = useRef(null);
   const textRef = useRef(null);
   const query = search.trim().toLowerCase();
   const visibleEntries = entries.filter(entry => !query || [entry.title, entry.deity, entry.slug, entry.category].some(value => String(value || '').toLowerCase().includes(query)));
@@ -863,12 +1150,18 @@ export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogg
     }
   }, [entries, selectedId]);
 
-  const update = (key, value) => setDraft(current => ({ ...current, [key]: value }));
-  const setBody = (value) => setDraft(current => ({
-    ...current,
-    languages: [...new Set([...(current.languages || []), language])],
-    content_by_language: { ...(current.content_by_language || {}), [language]: value }
-  }));
+  const update = (key, value) => {
+    setFormError('');
+    setDraft(current => ({ ...current, [key]: value }));
+  };
+  const setBody = (value) => {
+    setFormError('');
+    setDraft(current => ({
+      ...current,
+      languages: [...new Set([...(current.languages || []), language])],
+      content_by_language: { ...(current.content_by_language || {}), [language]: value }
+    }));
+  };
   const insertSymbol = (symbol) => {
     const element = textRef.current;
     if (!element) {
@@ -888,8 +1181,11 @@ export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogg
     setSelectedId('__new__');
     setDraft(newLibraryDraft());
     setLanguage('hi');
+    setFormError('');
+    scrollToEditor(editorRef);
   };
   const fillSample = () => {
+    setFormError('');
     setDraft(current => ({
       ...current,
       title: 'माँ राजराजेश्वरी की सरल पूजा-विधि',
@@ -908,7 +1204,15 @@ export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogg
   };
   const submit = async (event) => {
     event.preventDefault();
-    if (!draft.title.trim() || !body.trim()) return;
+    if (!draft.title.trim()) {
+      setFormError('Please enter a title for this devotional text.');
+      return;
+    }
+    if (!body.trim()) {
+      setFormError('Please enter the devotional text before saving.');
+      return;
+    }
+    setFormError('');
     const slug = draft.slug.trim() || slugify(draft.title);
     const saved = await onSave({
       ...draft,
@@ -939,8 +1243,8 @@ export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogg
         ) : (
           <div className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
             {visibleEntries.map(entry => (
-              <article key={entry.id} className={`rounded-xl border p-3 ${selectedId === entry.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5]'}`}>
-                <button type="button" onClick={() => { setSelectedId(entry.id); setDraft(libraryDraftFromEntry(entry)); setLanguage(entry.languages?.[0] || 'hi'); }} className="w-full text-left">
+              <article key={entry.id} className={`rounded-xl border p-3 transition hover:-translate-y-0.5 hover:shadow-md ${selectedId === entry.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5]'}`}>
+                <button type="button" onClick={() => { setSelectedId(entry.id); setDraft(libraryDraftFromEntry(entry)); setLanguage(entry.languages?.[0] || 'hi'); setFormError(''); scrollToEditor(editorRef); }} className="w-full text-left">
                   <span className="block truncate text-xs font-bold text-[#3D1F2C]">{entry.title}</span>
                   <span className="mt-1 block text-[10px] text-[#765D64]">{entry.category} · {entry.deity} · {entry.is_published ? 'Published' : 'Draft'}</span>
                 </button>
@@ -954,8 +1258,9 @@ export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogg
         )}
       </Panel>
 
-      <Panel title={draft.id ? 'पाठ संपादित करें / Edit devotional text' : 'नया पाठ / Create devotional text'} subtitle="Your preview updates while you type." icon={Pencil} action={<div className="flex flex-wrap gap-2"><button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> Sample</button>{draft.id && <button type="button" onClick={() => onDelete(draft)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#EF4444]/30 px-3 text-xs font-bold text-[#B42318] hover:bg-[#EF4444]/10"><Trash2 className="h-4 w-4" /> Delete</button>}</div>}>
+      <Panel key={selectedId || 'new-library-text'} panelRef={editorRef} className="admin-editor-panel scroll-mt-24" title={draft.id ? 'पाठ संपादित करें / Edit devotional text' : 'नया पाठ / Create devotional text'} subtitle="Your preview updates while you type." icon={Pencil} action={<div className="flex flex-wrap gap-2"><button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> Sample</button>{draft.id && <button type="button" onClick={() => onDelete(draft)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#EF4444]/30 px-3 text-xs font-bold text-[#B42318] hover:bg-[#EF4444]/10"><Trash2 className="h-4 w-4" /> Delete</button>}</div>}>
         <form onSubmit={submit} className="space-y-4">
+          {formError && <p role="alert" className="rounded-xl border border-[#EF4444]/35 bg-[#FCE8E6] px-3 py-2 text-xs font-semibold text-[#B42318]">{formError}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="शीर्षक / Title"><input required value={draft.title} onChange={event => update('title', event.target.value)} className={INPUT_CLASS} /></Field>
             <Field label="Slug / लिंक नाम"><input value={draft.slug || ''} onChange={event => update('slug', event.target.value)} className={INPUT_CLASS} placeholder="Automatically created from title" /></Field>

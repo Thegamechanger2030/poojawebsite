@@ -173,11 +173,20 @@ export default function App() {
   };
 
   const handleSelectService = (serviceId) => {
-    if (serviceId === 'kundali-analysis') {
+    const service = content.services.find(item => item.id === serviceId);
+    const defaultDestination = serviceId === 'kundali-analysis'
+      ? 'kundali'
+      : serviceId === 'ratna-analysis'
+        ? 'gemstones'
+        : ['herbal-kumkum', 'yagyopaveet'].includes(serviceId)
+          ? 'shop'
+          : 'pooja';
+    const destination = service?.target || defaultDestination;
+    if (destination === 'kundali') {
       navigateToSection('home', 'kundali-section');
-    } else if (serviceId === 'ratna-analysis') {
+    } else if (destination === 'gemstones') {
       navigateToSection('gemstones', 'gemstones-section');
-    } else if (serviceId === 'herbal-kumkum' || serviceId === 'yagyopaveet') {
+    } else if (destination === 'shop') {
       navigateToSection('shop', 'shop-section');
     } else {
       navigateToSection('pooja', 'pooja-section-root');

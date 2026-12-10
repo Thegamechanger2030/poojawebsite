@@ -1,20 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronRight,
-  CircleHelp, ExternalLink, Home, LoaderCircle, LogOut,
+  CircleHelp, Compass, ExternalLink, Home, LoaderCircle, LogOut,
   Flame, Menu, Package, Search, Settings2, ShieldCheck, X
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useSiteContent } from '../context/SiteContentContext';
 import {
   BookingsPanel, LibraryPanel, OverviewPanel, ProductsPanel,
-  PoojaServicesPanel, SiteUpdatesPanel
+  PoojaServicesPanel, ServiceCatalogPanel, SiteUpdatesPanel
 } from './admin/AdminPanels';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Dashboard', hindi: 'मुख्य पटल', icon: Home },
   { id: 'bookings', label: 'Pooja bookings', hindi: 'पूजा बुकिंग', icon: CalendarDays },
   { id: 'poojas', label: 'Pooja services', hindi: 'पूजा सेवाएँ', icon: Flame },
+  { id: 'services', label: 'Main services', hindi: 'मुख्य सेवाएँ', icon: Compass },
   { id: 'library', label: 'Digital library', hindi: 'डिजिटल लाइब्रेरी', icon: BookOpen },
   { id: 'store', label: 'Store & stock', hindi: 'सामग्री व रत्न', icon: Package },
   { id: 'updates', label: 'Site updates', hindi: 'सूचनाएँ व पंचांग', icon: Settings2 }
@@ -262,7 +263,7 @@ function SideNavigation({ activeView, onNavigate, onSignOut, mobile = false, onC
 }
 
 export default function AdminDashboard() {
-  const { content, refreshContent, refreshSiteUpdates, isConfigured } = useSiteContent();
+  const { content, refreshContent, refreshSiteUpdates, saveCollection, isConfigured } = useSiteContent();
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [adminChecked, setAdminChecked] = useState(false);
@@ -538,6 +539,10 @@ export default function AdminDashboard() {
     await refreshContent();
   }, 'पूजा सेवाएँ सेव हो गईं / Pooja saved', 'Public website catalog has been refreshed.');
 
+  const saveServiceCatalog = async (services) => executeAction('Save service', async () => {
+    await saveCollection('services', services);
+  }, 'मुख्य सेवा सेव हुई / Service saved', 'The public homepage service card is updated.');
+
   const saveProduct = async (record) => executeAction('Save product', async () => {
     const { data, error } = await supabase.from('products').upsert(record, { onConflict: 'id' }).select('*').single();
     if (error) throw error;
@@ -695,6 +700,9 @@ export default function AdminDashboard() {
       ...serviceRecords
         .filter(item => [item.name, item.payload?.nameHindi, item.category].some(value => String(value || '').toLowerCase().includes(query)))
         .map(item => ({ id: item.id, title: item.name, detail: 'Pooja service', view: 'poojas' })),
+      ...(content.services || [])
+        .filter(item => [item.titleHindi, item.titleEng, item.subTitle].some(value => String(value || '').toLowerCase().includes(query)))
+        .map(item => ({ id: item.id, title: item.titleHindi || item.titleEng, detail: 'Main service', view: 'services' })),
       ...productRecords
         .filter(item => [item.name, item.category, item.payload?.nameHindi].some(value => String(value || '').toLowerCase().includes(query)))
         .map(item => ({ id: item.id, title: item.name, detail: 'Store product', view: 'store' })),
@@ -703,7 +711,7 @@ export default function AdminDashboard() {
         .map(item => ({ id: item.id, title: item.title, detail: 'Digital library', view: 'library' }))
     ];
     return results.slice(0, 7);
-  }, [bookings, globalSearch, libraryEntries, productRecords, serviceRecords]);
+  }, [bookings, content.services, globalSearch, libraryEntries, productRecords, serviceRecords]);
 
   if (!isConfigured || !supabase) {
     return <AdminLogin configured={false} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={handleSignIn} busy={false} error={authError} />;
@@ -735,6 +743,7 @@ export default function AdminDashboard() {
     overview: <OverviewPanel bookings={bookings} products={productRecords} libraryEntries={libraryEntries} services={serviceRecords} onNavigate={setActiveView} onConfirmBooking={booking => updateBookingStatus(booking, 'confirmed')} onRestock={restockProduct} />,
     bookings: <BookingsPanel bookings={bookings} partners={partners} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onReviewPartner={reviewPartner} onOpenDocument={openPartnerDocument} />,
     poojas: <PoojaServicesPanel records={serviceRecords} search={globalSearch} saving={savingAction.includes('Save Pooja')} onSave={saveService} />,
+    services: <ServiceCatalogPanel records={content.services || []} search={globalSearch} saving={savingAction.includes('Save service')} onSave={saveServiceCatalog} />,
     library: <LibraryPanel entries={libraryEntries} search={globalSearch} saving={savingAction.includes('library') || savingAction.includes('Shlok') || savingAction.includes('popularity')} onSave={saveLibraryEntry} onDelete={deleteLibraryEntry} onTogglePopular={togglePopular} onSetDailyShlok={setDailyShlok} />,
     store: <ProductsPanel records={productRecords} search={globalSearch} saving={savingAction.includes('product')} onSave={saveProduct} />,
     updates: <SiteUpdatesPanel settings={settings} instructions={instructions} saving={savingAction.includes('setting') || savingAction.includes('notice')} onSaveSetting={saveSetting} onSaveInstruction={saveInstruction} onDeleteInstruction={deleteInstruction} onUpdateInstruction={updateInstruction} />

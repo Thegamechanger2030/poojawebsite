@@ -84,9 +84,10 @@ the MIT License; its license and notice are included with the dependency.
 ## Admin dashboard and Supabase setup
 
 The public site runs with bundled starter content until Supabase is configured.
-The admin dashboard stores editable pujas, categories, festivals and vrats,
-products, services, and reviews in Supabase; it also stores booking requests
-and lets admins update their status.
+The admin dashboard stores editable homepage service cards, puja packages,
+products with photo galleries, and devotional library texts such as Shlok,
+Stotra, Aarti and Mantra in Supabase; it also stores booking requests and lets
+admins update their status.
 Partner applications are stored privately with a `pending` status until an
 administrator approves or rejects them. Optional verification documents use a
 private Supabase Storage bucket and are accessible only to registered admins.
@@ -102,7 +103,11 @@ private Supabase Storage bucket and are accessible only to registered admins.
    `20261128000001_partner_document_cleanup.sql` and
    `20261129000000_digital_hindu_library.sql`,
    `20261202000000_add_scanned_stotras.sql`, and
-   `20261203000000_add_navagraha_gemstones.sql`.
+   `20261203000000_add_navagraha_gemstones.sql`,
+   `20261209000000_repair_booking_submission_rpc.sql`,
+   `20261209120000_harden_booking_preference_validation.sql`, and
+   `20261209130000_admin_dashboard_modules.sql` (required for the admin
+   service, product, site-update, and notice editors).
 4. In Supabase Authentication, create the administrator's email/password user.
    Public sign-up is not needed. Add that user's UUID to `public.admin_users`
    from the SQL Editor:
