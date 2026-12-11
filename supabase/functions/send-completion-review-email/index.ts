@@ -60,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
     const bookingId = String(body?.bookingId ?? "").trim();
-    const siteOrigin = String(body?.origin ?? Deno.env.get("SITE_URL") ?? "https://maarajrajeshwari.com")
+    const siteOrigin = String(body?.origin ?? Deno.env.get("SITE_URL") ?? "https://maarajrajeshwaripooja.com")
       .replace(/\/+$/, "");
     if (!bookingId) {
       return new Response(JSON.stringify({ error: "bookingId is required" }), {
