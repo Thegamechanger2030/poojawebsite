@@ -1,0 +1,500 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertCircle, CalendarDays, CheckCircle2, Clock, LoaderCircle,
+  LogOut, MapPin, MessageCircle, RefreshCw, Save, ShieldCheck, Star, Sun, User, X, XCircle
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
+import { WHATSAPP_NUMBER } from '../config/contact';
+import { getBasicKundaliPreview } from '../data/panchang';
+import { getBookingPaymentBreakdown } from '../utils/bookingPayment';
+
+const STATUS_BADGE = {
+  new: { label: 'Pending Confirmation', cls: 'border-amber-300 bg-amber-100 text-amber-900' },
+  pending: { label: 'Pending Confirmation', cls: 'border-amber-300 bg-amber-100 text-amber-900' },
+  confirmed: { label: 'Confirmed', cls: 'border-emerald-300 bg-emerald-100 text-emerald-900' },
+  completed: { label: 'Completed', cls: 'border-sky-300 bg-sky-100 text-sky-900' },
+  cancelled: { label: 'Cancelled', cls: 'border-stone-300 bg-stone-100 text-stone-600' }
+};
+
+export default function MyBookingsPage({ onOpenAuth, onNavigatePooja }) {
+  const { user, authLoading, profile, saveProfile, signOut, isConfigured } = useAuth();
+  const [activeSubTab, setActiveSubTab] = useState('bookings');
+  const [bookings, setBookings] = useState([]);
+  const [userReviews, setUserReviews] = useState([]);
+  const [loadingBookings, setLoadingBookings] = useState(false);
+  const [bookingsError, setBookingsError] = useState('');
+  const [cancellingId, setCancellingId] = useState('');
+  const [reviewBooking, setReviewBooking] = useState(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+  const [profileDraft, setProfileDraft] = useState(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMessage, setProfileMessage] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const formProfile = profileDraft || profile;
+
+  useEffect(() => {
+    if (!supabase || !user) return undefined;
+    let active = true;
+
+    async function fetchMyBookings() {
+      setLoadingBookings(true);
+      setBookingsError('');
+      const [bookingRes, reviewRes] = await Promise.all([
+        supabase
+          .from('bookings')
+          .select('id, order_code, items, total, customer, booking_date, status, payment_status, created_at')
+          .order('created_at', { ascending: false })
+          .limit(100),
+        supabase
+          .from('reviews')
+          .select('id, booking_id, rating, is_approved')
+          .eq('user_id', user.id)
+      ]);
+      if (!active) return;
+      if (bookingRes.error) {
+        setBookingsError(bookingRes.error.message);
+      } else {
+        setBookings(bookingRes.data || []);
+      }
+      if (!reviewRes.error && reviewRes.data) {
+        setUserReviews(reviewRes.data);
+      }
+      setLoadingBookings(false);
+    }
+
+    fetchMyBookings();
+    return () => { active = false; };
+  }, [user, refreshTick]);
+
+  const handleSubmitBookingReview = async (event) => {
+    event.preventDefault();
+    if (!supabase || !reviewBooking) return;
+    if (reviewComment.trim().length < 10) {
+      setReviewError('Please write at least 10 characters.');
+      return;
+    }
+    setReviewSubmitting(true);
+    setReviewError('');
+    try {
+      const c = reviewBooking.customer || {};
+      const items = Array.isArray(reviewBooking.items) ? reviewBooking.items : [];
+      const pujaLabel = items.map(i => i.name).filter(Boolean).join(', ') || 'Vedic Pooja';
+      const { data, error } = await supabase.rpc('submit_review_v2', {
+        p_reviewer_name: c.name || formProfile.full_name || 'Devotee',
+        p_city: c.city || formProfile.city || '',
+        p_puja_name: pujaLabel,
+        p_rating: reviewRating,
+        p_comment: reviewComment.trim(),
+        p_booking_id: reviewBooking.id,
+        p_review_token: null,
+        p_library_slug: null
+      });
+      if (error) throw error;
+      setUserReviews(current => [...current, { id: data, booking_id: reviewBooking.id, rating: reviewRating, is_approved: false }]);
+      setReviewBooking(null);
+      setReviewComment('');
+      setReviewRating(5);
+    } catch (err) {
+      setReviewError(err.message || 'Could not submit review.');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
+  const handleCancelBooking = async (booking) => {
+    if (!supabase) return;
+    setCancellingId(booking.id);
+    setBookingsError('');
+    try {
+      const { error } = await supabase.rpc('cancel_my_booking', { p_booking_id: booking.id });
+      if (error) throw error;
+      setBookings(current => current.map(item => item.id === booking.id ? { ...item, status: 'cancelled' } : item));
+    } catch (err) {
+      setBookingsError(err.message || 'Could not cancel this booking. Please contact Pandit ji on WhatsApp.');
+    } finally {
+      setCancellingId('');
+    }
+  };
+
+  const handleSaveProfile = async (event) => {
+    event.preventDefault();
+    setSavingProfile(true);
+    setProfileMessage('');
+    setProfileError('');
+    try {
+      await saveProfile(formProfile);
+      setProfileDraft(null);
+      setProfileMessage('Profile & default address saved. Checkout forms will now auto-fill.');
+    } catch (err) {
+      setProfileError(err.message || 'Could not save profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  if (authLoading) {
+    return (
+      <section className="mx-auto max-w-5xl px-4 py-16 text-center text-stone-700">
+        <LoaderCircle className="mx-auto h-7 w-7 animate-spin text-[#D94E1F]" />
+        <p className="mt-3 text-sm font-semibold">Loading your account…</p>
+      </section>
+    );
+  }
+
+  if (!user) {
+    return (
+      <section className="mx-auto max-w-2xl px-4 py-14">
+        <div className="rounded-3xl border-2 border-amber-300 bg-[#FFFDF9] p-8 text-center shadow-lg">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-[#7A1E2D]">
+            <ShieldCheck className="h-7 w-7" />
+          </div>
+          <h1 className="mt-4 font-serif text-2xl font-bold text-[#3D1F2C]">My Bookings & Order Tracking</h1>
+          <p className="mt-2 text-sm leading-relaxed text-stone-600">
+            मेरी बुकिंग व ऑर्डर ट्रैक करने के लिए अपने खाते में लॉगिन करें। साइन-इन करने के बाद आप अपनी सभी पूजा बुकिंग, सामग्री ऑर्डर और डिफ़ॉल्ट पता देख व प्रबंधित कर सकते हैं।
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              disabled={!isConfigured}
+              className="btn-primary px-6 py-3 text-xs"
+            >
+              Sign In / Create Account
+            </button>
+            <button
+              type="button"
+              onClick={onNavigatePooja}
+              className="rounded-full border border-amber-400 bg-white px-5 py-3 text-xs font-bold text-rose-950 hover:bg-amber-50"
+            >
+              Explore Pujas
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const inputClass = 'mt-1 w-full rounded-xl border border-amber-300 bg-white px-3 py-2.5 text-xs text-stone-900 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-100';
+
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <div className="mb-6 flex flex-col gap-4 rounded-3xl border border-amber-300 bg-[#FFFDF9] p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-950 text-amber-300">
+            <User className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="font-serif text-xl font-bold text-[#3D1F2C]">
+              Namaste, {formProfile.full_name || user.email || user.phone || 'Devotee'}
+            </h1>
+            <p className="text-xs text-stone-600">{user.email || user.phone}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('bookings')}
+            className={`rounded-full px-4 py-2 text-xs font-bold transition ${activeSubTab === 'bookings' ? 'bg-[#D94E1F] text-white' : 'border border-amber-300 bg-white text-stone-700'}`}
+          >
+            My Bookings ({bookings.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('profile')}
+            className={`rounded-full px-4 py-2 text-xs font-bold transition ${activeSubTab === 'profile' ? 'bg-[#D94E1F] text-white' : 'border border-amber-300 bg-white text-stone-700'}`}
+          >
+            Profile & Address
+          </button>
+          <button
+            type="button"
+            onClick={signOut}
+            className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 hover:bg-rose-50 hover:text-rose-900"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Sign Out
+          </button>
+        </div>
+      </div>
+
+      {activeSubTab === 'bookings' ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-lg font-bold text-[#3D1F2C]">Your Pooja & Store Bookings</h2>
+            <button
+              type="button"
+              onClick={() => setRefreshTick(v => v + 1)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-amber-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </button>
+          </div>
+
+          {bookingsError && (
+            <p role="alert" className="flex items-center gap-2 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-medium text-rose-900">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{bookingsError}</span>
+            </p>
+          )}
+
+          {loadingBookings ? (
+            <div className="flex items-center justify-center rounded-3xl border border-amber-200 bg-[#FFFDF9] p-12 text-sm text-stone-600">
+              <LoaderCircle className="mr-2 h-5 w-5 animate-spin text-[#D94E1F]" /> Loading bookings…
+            </div>
+          ) : bookings.length === 0 ? (
+            <div className="rounded-3xl border border-amber-200 bg-[#FFFDF9] p-10 text-center">
+              <p className="font-serif text-lg font-bold text-[#3D1F2C]">No bookings found for this account yet</p>
+              <p className="mt-2 text-xs text-stone-600">
+                Note: Previous guest bookings appear here automatically if you used the same verified email address.
+              </p>
+              <button type="button" onClick={onNavigatePooja} className="btn-primary mt-5 px-6 py-2.5 text-xs">
+                Book a Vedic Pooja
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {bookings.map(booking => {
+                const customer = booking.customer || {};
+                const items = Array.isArray(booking.items) ? booking.items : [];
+                const badge = STATUS_BADGE[booking.status] || STATUS_BADGE.new;
+                const breakdown = getBookingPaymentBreakdown(booking);
+                const hasKundaliItem = items.some(item => item?.type === 'kundali');
+                const unlockedKundali = hasKundaliItem && booking.payment_status === 'paid'
+                  ? getBasicKundaliPreview(customer.dob, customer.tob)
+                  : null;
+                const waText = `Namaste Pandit ji, I am checking on my booking ${booking.order_code} (${customer.date || ''}).`;
+                return (
+                  <article key={booking.id} className="rounded-3xl border border-amber-300/80 bg-[#FFFDF9] p-5 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/70 pb-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-extrabold text-rose-950">{booking.order_code}</span>
+                        <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}>{badge.label}</span>
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                          Payment: {booking.payment_status || customer.paymentMode || 'unpaid'}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-serif text-lg font-bold text-[#D94E1F]">₹{Number(booking.total || 0).toLocaleString('en-IN')}</span>
+                        {breakdown.hasPuja && breakdown.balanceOnPoojaDay > 0 && (
+                          <p className="text-[11px] font-semibold text-emerald-900">
+                            Advance ₹{breakdown.payableNow.toLocaleString('en-IN')} · Rest ₹{breakdown.balanceOnPoojaDay.toLocaleString('en-IN')} on Pooja Day
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid gap-4 md:grid-cols-2">
+                      <div className="space-y-1.5 text-xs">
+                        <p className="font-bold uppercase tracking-wider text-stone-500">Items</p>
+                        {items.map((item, idx) => (
+                          <p key={`${item.id || item.name}-${idx}`} className="font-semibold text-stone-900">
+                            • {item.name}{item.packageName ? ` (${item.packageName})` : ''} × {item.quantity || 1} — ₹{Number(item.price || 0).toLocaleString('en-IN')}
+                          </p>
+                        ))}
+                        {customer.gotra && <p className="pt-1 text-stone-600">Gotra: <strong>{customer.gotra}</strong></p>}
+                        {customer.upiTxnRef && <p className="text-stone-600">UPI UTR Ref: <strong className="font-mono">{customer.upiTxnRef}</strong></p>}
+                      </div>
+                      <div className="space-y-1.5 text-xs text-stone-700">
+                        {hasKundaliItem ? (
+                          <p className="font-semibold text-stone-900">
+                            Birth Details: {customer.dob} · {customer.tob} · {customer.pob}
+                          </p>
+                        ) : (
+                          <>
+                            <p className="flex items-center gap-1.5 font-semibold text-stone-900">
+                              <CalendarDays className="h-3.5 w-3.5 text-[#D94E1F]" /> {customer.date || 'Date not set'}
+                              <Clock className="ml-2 h-3.5 w-3.5 text-[#D94E1F]" /> {customer.timeSlot || 'Slot not set'}
+                            </p>
+                            <p className="flex items-start gap-1.5">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                              <span>{customer.pujaMode === 'online' ? `E-Pooja (Online) · ${customer.city || ''}` : (customer.address || customer.city || 'Address on file')}</span>
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {hasKundaliItem && (
+                      unlockedKundali ? (
+                        <div className="mt-4 rounded-2xl border border-emerald-300 bg-emerald-50 p-3.5 text-xs text-stone-900 space-y-2">
+                          <div className="flex items-center gap-1.5 font-bold text-emerald-950">
+                            <Sun className="h-4 w-4 text-amber-600" />
+                            <span>Unlocked Instant Kundali (प्राथमिक वैदिक झलक · IST)</span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                            <div>चन्द्र राशि: <strong>{unlockedKundali.moonRashiHindi}</strong> ({unlockedKundali.moonRashiEnglish})</div>
+                            <div>जन्म नक्षत्र: <strong>{unlockedKundali.nakshatra}</strong> (चरण {unlockedKundali.pada})</div>
+                            <div>सूर्य राशि: <strong>{unlockedKundali.sunRashiHindi}</strong></div>
+                            <div>तिथि व योग: <strong>{unlockedKundali.paksha} {unlockedKundali.tithi}</strong> · {unlockedKundali.yoga}</div>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                          ₹101 भुगतान सत्यापन (Admin confirmation) के बाद आपकी Instant Kundali यहीं अनलॉक हो जाएगी।
+                        </p>
+                      )
+                    )}
+
+                    <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-amber-100 pt-3">
+                      <a
+                        href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#287447] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1d6038]"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> WhatsApp Support
+                      </a>
+                      {['new', 'pending'].includes(booking.status) && (
+                        <button
+                          type="button"
+                          disabled={cancellingId === booking.id}
+                          onClick={() => handleCancelBooking(booking)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-800 hover:bg-rose-50 disabled:opacity-50"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          {cancellingId === booking.id ? 'Cancelling…' : 'Cancel Booking'}
+                        </button>
+                      )}
+                      {['confirmed', 'completed'].includes(booking.status) && (() => {
+                        const existingReview = userReviews.find(r => r.booking_id === booking.id);
+                        if (existingReview) {
+                          return (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1.5 text-[11px] font-bold text-amber-900">
+                              <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                              Rated {existingReview.rating}/5 {existingReview.is_approved ? '· Published' : '· Pending Approval'}
+                            </span>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReviewBooking(booking);
+                              setReviewRating(5);
+                              setReviewComment('');
+                              setReviewError('');
+                            }}
+                            className="btn-gold px-4 py-2 text-xs"
+                          >
+                            <Star className="h-3.5 w-3.5" /> Rate & Review
+                          </button>
+                        );
+                      })()}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {reviewBooking && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm">
+              <section role="dialog" aria-modal="true" aria-label="Rate booking" className="w-full max-w-md overflow-hidden rounded-3xl border-2 border-amber-400 bg-amber-50 text-stone-900 shadow-2xl">
+                <div className="flex items-center justify-between bg-rose-950 p-4 text-white">
+                  <div>
+                    <h3 className="font-serif text-base font-bold text-amber-300">Rate Your Experience</h3>
+                    <p className="text-[10px] text-amber-100/80">Order: {reviewBooking.order_code}</p>
+                  </div>
+                  <button type="button" onClick={() => setReviewBooking(null)} className="rounded-lg p-1 text-amber-200 hover:text-white" aria-label="Close rating modal">
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <form onSubmit={handleSubmitBookingReview} className="space-y-4 p-5 text-xs">
+                  {reviewError && (
+                    <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3 font-medium text-rose-900">{reviewError}</p>
+                  )}
+                  <div>
+                    <span className="mb-1.5 block font-semibold text-stone-800">Rating</span>
+                    <div className="flex items-center gap-2">
+                      {[1, 2, 3, 4, 5].map(star => (
+                        <button key={star} type="button" onClick={() => setReviewRating(star)} className="p-1" aria-label={`${star} stars`}>
+                          <Star className={`h-7 w-7 ${star <= reviewRating ? 'fill-amber-400 text-amber-500' : 'text-stone-300'}`} />
+                        </button>
+                      ))}
+                      <span className="ml-2 font-bold text-rose-950">{reviewRating} / 5</span>
+                    </div>
+                  </div>
+                  <label className="block font-semibold text-stone-800">
+                    Your Experience <span className="text-rose-700">*</span>
+                    <textarea
+                      required
+                      rows="3"
+                      minLength={10}
+                      maxLength={1500}
+                      value={reviewComment}
+                      onChange={e => setReviewComment(e.target.value)}
+                      placeholder="Share your feedback about the ritual and Pandit ji…"
+                      className={inputClass}
+                    />
+                  </label>
+                  <button type="submit" disabled={reviewSubmitting} className="btn-primary w-full justify-center py-2.5 text-xs">
+                    {reviewSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Star className="h-4 w-4" />}
+                    <span>{reviewSubmitting ? 'Submitting…' : 'Submit Verified Review'}</span>
+                  </button>
+                </form>
+              </section>
+            </div>
+          )}
+        </div>
+      ) : (
+        <form onSubmit={handleSaveProfile} className="rounded-3xl border border-amber-300 bg-[#FFFDF9] p-6 shadow-sm space-y-4 text-xs">
+          <h2 className="font-serif text-lg font-bold text-[#3D1F2C]">Saved Devotee Profile & Default Address</h2>
+          {profileMessage && (
+            <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 font-medium text-emerald-900">
+              <CheckCircle2 className="h-4 w-4" /> {profileMessage}
+            </p>
+          )}
+          {profileError && (
+            <p role="alert" className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 p-3 font-medium text-rose-900">
+              <AlertCircle className="h-4 w-4" /> {profileError}
+            </p>
+          )}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="block font-semibold text-stone-800">
+              Full Name
+              <input type="text" value={formProfile.full_name} onChange={e => setProfileDraft({ ...formProfile, full_name: e.target.value })} className={inputClass} />
+            </label>
+            <label className="block font-semibold text-stone-800">
+              WhatsApp Number
+              <input type="tel" value={formProfile.phone} onChange={e => setProfileDraft({ ...formProfile, phone: e.target.value })} className={inputClass} placeholder="9876543210" />
+            </label>
+            <label className="block font-semibold text-stone-800">
+              Gotra / गोत्र (Optional)
+              <input type="text" value={formProfile.gotra} onChange={e => setProfileDraft({ ...formProfile, gotra: e.target.value })} className={inputClass} placeholder="Bharadwaj" />
+            </label>
+            <label className="block font-semibold text-stone-800">
+              House / Flat / Building
+              <input type="text" value={formProfile.house} onChange={e => setProfileDraft({ ...formProfile, house: e.target.value })} className={inputClass} />
+            </label>
+            <label className="block font-semibold text-stone-800">
+              Locality / Area
+              <input type="text" value={formProfile.locality} onChange={e => setProfileDraft({ ...formProfile, locality: e.target.value })} className={inputClass} />
+            </label>
+            <label className="block font-semibold text-stone-800">
+              PIN Code
+              <input type="text" maxLength={6} value={formProfile.pincode} onChange={e => setProfileDraft({ ...formProfile, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) })} className={inputClass} />
+            </label>
+            <label className="block font-semibold text-stone-800 sm:col-span-2">
+              Street / Colony / Landmark
+              <input type="text" value={formProfile.address} onChange={e => setProfileDraft({ ...formProfile, address: e.target.value })} className={inputClass} />
+            </label>
+            <label className="block font-semibold text-stone-800">
+              City
+              <input type="text" value={formProfile.city} onChange={e => setProfileDraft({ ...formProfile, city: e.target.value })} className={inputClass} />
+            </label>
+          </div>
+          <div className="flex justify-end pt-2">
+            <button type="submit" disabled={savingProfile} className="btn-primary px-6 py-2.5 text-xs">
+              {savingProfile ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              <span>Save Profile</span>
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

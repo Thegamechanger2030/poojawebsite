@@ -4,25 +4,42 @@ import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, WHATSAPP_NUMB
 
 const currentYear = new Date().getFullYear();
 
-export default function Footer({ onNavigate }) {
+export default function Footer({ onNavigate, onNavigateToSection }) {
   const [activePolicyModal, setActivePolicyModal] = useState(null);
 
   const policyContent = {
     refund: {
-      title: 'Refund & Cancellation Policy (रिफंड नीति)',
-      text: 'Puja booking cancellations made 24 hours prior to the scheduled slot receive 100% refund. Samagri store items can be returned within 7 days if unopened.'
+      title: 'Refund & Cancellation Policy (रिफंड एवं रद्दीकरण नीति)',
+      points: [
+        'Pending ("new") puja booking requests can be cancelled directly from My Bookings at no charge.',
+        'Confirmed puja cancellations made at least 24 hours before the scheduled muhurat slot are eligible for a 100% refund of any advance dakshina paid.',
+        'Cancellations within 24 hours of the ritual may deduct samagri preparation or travel expenses already incurred.',
+        'Sealed Samagri items can be returned or replaced within 7 days of delivery if unopened and undamaged (custom-energized gemstones are verified prior to dispatch).'
+      ]
     },
     shipping: {
-      title: 'Shipping Policy (शिपिंग नीति)',
-      text: 'For confirmed orders, the available shipping method, estimated dispatch timeline, and tracking details are shared at the time of confirmation.'
+      title: 'Shipping & Delivery Policy (शिपिंग एवं डिलीवरी नीति)',
+      points: [
+        'Samagri kits and lab-certified gemstones are dispatched from Bareilly (U.P.) after order confirmation.',
+        'Estimated dispatch timeline (typically 1–3 business days) and courier tracking details are shared via WhatsApp/Email upon confirmation.',
+        'Delivery across India generally takes 3–7 business days depending on PIN code serviceability.'
+      ]
     },
     astrology: {
       title: 'Astrology Disclaimer (ज्योतिष परामर्श डिस्क्लेमर)',
-      text: 'Astrological guidance and Kundali reports are based on traditional Vedic calculations. Results may vary. We do not make fear-inducing claims or guarantee specific outcomes.'
+      points: [
+        'Instant basic Kundali previews and Panchang timings are computed using astronomical planetary positions (Lahiri Ayanamsa) and traditional Vedic formulas.',
+        'Astrological guidance, remedies, and gemstone suggestions are based on traditional Shastra principles and personal belief.',
+        'Outcomes vary by individual karma and effort; we do not make fear-inducing claims or guarantee specific medical, legal, or financial results.'
+      ]
     },
     terms: {
-      title: 'Terms of Service & Privacy (सेवा शर्तें एवं गोपनीयता)',
-      text: 'Your birth details and Kundali data are handled confidentially in accordance with our privacy practices.'
+      title: 'Terms of Service & Privacy Policy (सेवा शर्तें एवं गोपनीयता)',
+      points: [
+        'Birth details (date, time, place), Gotra, phone number, email, and address are used solely to prepare your Kundali, assign a qualified Pandit ji, or deliver your Samagri order.',
+        'Your personal details are stored securely with row-level access controls and are never sold or shared with third-party advertisers.',
+        'Final ritual dakshina, travel charges (if outside Bareilly), and gemstone availability are confirmed transparently before payment.'
+      ]
     }
   };
 
@@ -93,15 +110,25 @@ export default function Footer({ onNavigate }) {
               <li>
                 <button
                   onClick={() => {
-                    onNavigate('home');
-                    window.setTimeout(() => {
-                      document.getElementById('kundali-section')?.scrollIntoView({ behavior: 'smooth' });
-                    }, 100);
+                    if (onNavigateToSection) {
+                      onNavigateToSection('home', 'kundali-section');
+                    } else {
+                      onNavigate('home');
+                      window.setTimeout(() => {
+                        document.getElementById('kundali-section')?.scrollIntoView({ behavior: 'smooth' });
+                      }, 100);
+                    }
                   }}
                   className="hover:text-amber-300 transition"
                 >
                   Request a Kundali
                 </button>
+              </li>
+              <li>
+                <button onClick={() => onNavigate('my-bookings')} className="hover:text-amber-300 transition">My Bookings & Tracking</button>
+              </li>
+              <li>
+                <button onClick={() => onNavigate('partner')} className="hover:text-amber-300 transition">Pandit / Partner Portal</button>
               </li>
             </ul>
           </div>
@@ -169,9 +196,11 @@ export default function Footer({ onNavigate }) {
             <h3 className="text-lg font-bold font-serif text-[#8A3B08]">
               {policyContent[activePolicyModal].title}
             </h3>
-            <p className="text-xs leading-relaxed text-stone-700">
-              {policyContent[activePolicyModal].text}
-            </p>
+            <ul className="list-disc space-y-2 pl-4 text-xs leading-relaxed text-stone-700">
+              {policyContent[activePolicyModal].points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
             <button 
               onClick={() => setActivePolicyModal(null)}
               className="btn-primary w-full justify-center py-2 text-xs"

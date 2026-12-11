@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bookmark, BookmarkCheck, Minus, Plus } from 'lucide-react';
 import { fetchLibraryContentBySlug, fetchRelatedLibraryContents } from '../../lib/library';
 import { copyLibraryText, createLibraryShareText, readLibraryBookmarks, writeLibraryBookmarks } from '../../lib/libraryStorage';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../context/AuthContext';
 import { LibraryCard, LibraryError, LibrarySkeletons } from './LibraryCards';
+import LibraryRatingsBox from './LibraryRatingsBox';
 import { CATEGORY_LABELS } from './libraryLabels';
 
 const LANGUAGES = [
@@ -16,6 +19,7 @@ function getReaderText(content, language) {
 }
 
 export default function LibraryReader({ slug, onOpenContent, onBackToLibrary, onBookPuja }) {
+  const { user } = useAuth();
   const [content, setContent] = useState(null);
   const [relatedItems, setRelatedItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -100,16 +104,34 @@ export default function LibraryReader({ slug, onOpenContent, onBackToLibrary, on
   const shouldShowBooking = ['puja_vidhi', 'stotra', 'mantra'].includes(content?.category);
   const canKeepScreenOn = Boolean(navigator.wakeLock?.request);
 
-  const handleBookmark = () => {
+  const handleBookmark = async () => {
     if (!content) return;
     try {
       const currentBookmarks = readLibraryBookmarks();
+      const nextBookmarked = !bookmarked;
       const nextBookmarks = bookmarked
         ? currentBookmarks.filter(item => item.slug !== content.slug)
         : [content, ...currentBookmarks.filter(item => item.slug !== content.slug)];
       writeLibraryBookmarks(nextBookmarks);
-      setBookmarked(!bookmarked);
-      setActionMessage(bookmarked ? 'Removed from saved library items.' : 'Saved on this device for offline reading.');
+      setBookmarked(nextBookmarked);
+
+      if (user && supabase) {
+        if (nextBookmarked) {
+          await supabase.from('user_library_bookmarks').upsert({
+            user_id: user.id,
+            content_slug: content.slug,
+            title: content.title,
+            category: content.category
+          }, { onConflict: 'user_id,content_slug' });
+        } else {
+          await supabase.from('user_library_bookmarks')
+            .delete()
+            .eq('user_id', user.id)
+            .eq('content_slug', content.slug);
+        }
+      }
+
+      setActionMessage(nextBookmarked ? (user ? 'Saved to your account & device.' : 'Saved on this device for offline reading.') : 'Removed from saved library items.');
     } catch (error) {
       setActionMessage(error.message);
     }
@@ -323,6 +345,11 @@ export default function LibraryReader({ slug, onOpenContent, onBackToLibrary, on
             </button>
           </section>
         )}
+
+        <LibraryRatingsBox
+          librarySlug={content.slug}
+          libraryTitle={content.title}
+        />
 
         {relatedError && <div className="mt-8"><LibraryError message={relatedError} /></div>}
         {relatedItems.length > 0 && (

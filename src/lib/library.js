@@ -107,4 +107,29 @@ export async function fetchRelatedLibraryContents({ slug, deity, category }) {
   return relatedItems;
 }
 
+export async function fetchLibraryRatingStats() {
+  if (!supabase) return {};
+  const { data, error } = await supabase
+    .from('reviews')
+    .select('library_slug, rating')
+    .not('library_slug', 'is', null)
+    .eq('is_approved', true);
+  if (error || !Array.isArray(data)) return {};
+
+  const buckets = new Map();
+  for (const row of data) {
+    if (!row.library_slug) continue;
+    const entry = buckets.get(row.library_slug) || { sum: 0, count: 0 };
+    entry.sum += Number(row.rating || 5);
+    entry.count += 1;
+    buckets.set(row.library_slug, entry);
+  }
+  return Object.fromEntries(
+    Array.from(buckets.entries()).map(([slug, { sum, count }]) => [
+      slug,
+      { avg: (sum / count).toFixed(1), count }
+    ])
+  );
+}
+
 export { PAGE_SIZE };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   CalendarDays,
@@ -9,10 +9,12 @@ import {
   Phone,
   ShoppingBag,
   Sun,
+  User,
   UsersRound,
   Video
 } from 'lucide-react';
 import HomeAnnouncementTicker from './HomeAnnouncementTicker';
+import { useAuth } from '../context/AuthContext';
 
 const NAV_ITEMS = [
   { label: 'Home', tab: 'home', icon: Home },
@@ -44,12 +46,34 @@ export default function Header({
   cartCount,
   onOpenCart,
   onOpenPartnerModal,
+  onOpenAuth,
   activeTab,
   tickerText
 }) {
+  const { user, partnerRecord, signOut } = useAuth();
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef(null);
   const [selectedNavigation, setSelectedNavigation] = useState(() => (
     /^\/library(?:\/|$)/.test(window.location.pathname) ? 'Library' : 'Home'
   ));
+
+  useEffect(() => {
+    if (!accountMenuOpen) return undefined;
+    const handleOutsideClick = (event) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   React.useEffect(() => {
     const syncLibraryNavigation = () => {
@@ -81,8 +105,10 @@ export default function Header({
     epooja: 'E-Pooja',
     gemstones: 'Gemstones',
     panchang: 'Panchang',
-    shop: 'Shop'
-  }[activeTab] || selectedNavigation;
+    shop: 'Shop',
+    'my-bookings': 'My Bookings',
+    partner: 'Partner Portal'
+  }[activeTab] || (['Home', 'Gallery', 'Kundali', 'Contact'].includes(selectedNavigation) ? selectedNavigation : 'Home');
   const isActive = (label) => activeNavigation === label;
   const desktopLinkClass = (label) => `relative inline-flex items-center rounded-full px-2.5 py-1.5 text-xs font-semibold transition-all duration-300 hover:-translate-y-0.5 hover:text-[#a83200] hover:shadow-sm ${
     isActive(label)
@@ -144,7 +170,57 @@ export default function Header({
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div ref={accountMenuRef} className="relative">
+            {user ? (
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen(open => !open)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-[#fff9ed] px-3 py-1.5 text-xs font-bold text-[#741b1b] transition hover:bg-amber-100"
+                aria-expanded={accountMenuOpen}
+                aria-label="Account menu"
+              >
+                <User className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline max-w-[7rem] truncate">
+                  {user.user_metadata?.full_name || 'Account'}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-[#fff9ed] px-3 py-1.5 text-xs font-bold text-[#741b1b] transition hover:bg-amber-100"
+              >
+                <User className="h-4 w-4" aria-hidden="true" />
+                <span>Sign In</span>
+              </button>
+            )}
+            {user && accountMenuOpen && (
+              <div className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-amber-300 bg-[#fffaf0] py-1.5 text-xs shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => { setAccountMenuOpen(false); setActiveTab('my-bookings'); }}
+                  className="block w-full px-4 py-2 text-left font-semibold text-[#482923] hover:bg-amber-100"
+                >
+                  My Bookings & Profile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAccountMenuOpen(false); setActiveTab('partner'); }}
+                  className="block w-full px-4 py-2 text-left font-semibold text-[#482923] hover:bg-amber-100"
+                >
+                  {partnerRecord?.status === 'approved' ? 'Partner Dashboard' : 'Partner Portal'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAccountMenuOpen(false); signOut(); }}
+                  className="block w-full border-t border-amber-200 px-4 py-2 text-left font-semibold text-rose-800 hover:bg-rose-50"
+                >
+                  Sign Out
+                </button>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={onOpenCart}

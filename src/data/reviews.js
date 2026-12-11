@@ -37,45 +37,5 @@ export const UPCOMING_FESTIVALS = [
   }
 ];
 
-export const REVIEWS = [
-  {
-    id: 1,
-    name: 'Rajesh Sharma',
-    city: 'Bareilly, U.P.',
-    rating: 5,
-    date: 'September 2026',
-    puja: 'Griha Pravesh & Vastu Puja',
-    comment: 'Acharya Ankit Mishra ji conducted our housewarming in Bareilly with complete Vedic discipline. The pandit ji brought full high-quality samagri kit. The Hawan atmosphere was truly divine!',
-    verified: true,
-  },
-  {
-    id: 2,
-    name: 'Sunita & Vikram Saxena',
-    city: 'Noida Sector 62',
-    rating: 5,
-    date: 'August 2026',
-    puja: 'Maa Baglamukhi Vishesh Sadhna',
-    comment: 'We were facing an unfair property dispute for 3 years. After Acharya ji suggested Baglamukhi Anushthan and Yellow Sapphire, our case resolved smoothly within 45 days. Truly blessed!',
-    verified: true,
-  },
-  {
-    id: 3,
-    name: 'Amitabh Verma',
-    city: 'Lucknow, U.P.',
-    rating: 5,
-    date: 'September 2026',
-    puja: 'Kundali Vishleshan & Yellow Sapphire',
-    comment: 'The Kundali report was exceptionally accurate regarding my career shift. Received the lab certified Pukhraj gem at my home in Lucknow with full verification certificate.',
-    verified: true,
-  },
-  {
-    id: 4,
-    name: 'Priyanka Rastogi',
-    city: 'Moradabad',
-    rating: 5,
-    date: 'July 2026',
-    puja: 'Rudrabhishek & Herbal Tilak Kit',
-    comment: 'Online pandit booking was smooth and completely hassle-free! Instant WhatsApp confirmation and the pandits recited Sanskrit mantras flawlessly. Pure sattvic experience!',
-    verified: true,
-  }
-];
+// Reviews are loaded live from Supabase after real puja completion & Admin approval.
+export const REVIEWS = [];

@@ -4,6 +4,7 @@ import {
   HelpCircle, ChevronDown, Flower2, AlertCircle, BookOpen
 } from 'lucide-react';
 import { PUJA_IMAGE_OVERRIDES } from '../data/pujas';
+import { getPoojaAdvanceSplit } from '../utils/bookingPayment';
 import DevotionalArtwork from './DevotionalArtwork';
 import PujaPhoto from './PujaPhoto';
 
@@ -311,9 +312,14 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-amber-200/60 flex items-baseline justify-between">
-                      <span className="text-xs text-stone-500 font-medium">Package Price:</span>
-                      <span className="text-xl font-bold font-serif text-[#D94E1F]">₹{pkg.price?.toLocaleString()}</span>
+                    <div className="mt-4 pt-3 border-t border-amber-200/60 space-y-1">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-xs text-stone-500 font-medium">Package Price:</span>
+                        <span className="text-xl font-bold font-serif text-[#D94E1F]">₹{pkg.price?.toLocaleString()}</span>
+                      </div>
+                      <p className="text-[11px] font-semibold text-emerald-800">
+                        Advance ₹{getPoojaAdvanceSplit(pkg.price).advance.toLocaleString('en-IN')} now · Balance ₹{getPoojaAdvanceSplit(pkg.price).balanceOnPoojaDay.toLocaleString('en-IN')} on Pooja Day
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -359,19 +365,32 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
                 Related Sacred Rituals (संबंधित पूजन)
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {relatedPoojas.map(rel => (
-                  <div 
-                    key={rel.id} 
-                    onClick={() => onSelectRelatedPuja(rel)}
-                    className="bg-white p-3 rounded-xl border border-amber-200/80 hover:border-[#D94E1F] cursor-pointer transition flex items-center gap-3 group"
-                  >
-                    <DevotionalArtwork label={rel.name} className="w-12 h-12 flex-shrink-0 rounded-lg" />
-                    <div className="overflow-hidden">
-                      <h5 className="font-serif font-bold text-xs text-stone-900 group-hover:text-[#D94E1F] truncate">{rel.name}</h5>
-                      <span className="text-[11px] text-amber-800 font-semibold block">₹{rel.startingPrice?.toLocaleString()}</span>
+                {relatedPoojas.map(rel => {
+                  const relImage = PUJA_IMAGE_OVERRIDES[rel.id]
+                    || PUJA_IMAGE_OVERRIDES[rel.slug]
+                    || rel.image
+                    || poojaImages[rel.id]
+                    || poojaImages[rel.slug];
+                  return (
+                    <div 
+                      key={rel.id} 
+                      onClick={() => onSelectRelatedPuja(rel)}
+                      className="bg-white p-3 rounded-xl border border-amber-200/80 hover:border-[#D94E1F] cursor-pointer transition flex items-center gap-3 group"
+                    >
+                      {relImage ? (
+                        <div className="relative w-12 h-12 flex-shrink-0 rounded-lg overflow-hidden bg-stone-950">
+                          <PujaPhoto src={relImage} alt={rel.name} className="absolute inset-0" />
+                        </div>
+                      ) : (
+                        <DevotionalArtwork label={rel.name} className="w-12 h-12 flex-shrink-0 rounded-lg" />
+                      )}
+                      <div className="overflow-hidden">
+                        <h5 className="font-serif font-bold text-xs text-stone-900 group-hover:text-[#D94E1F] truncate">{rel.name}</h5>
+                        <span className="text-[11px] text-amber-800 font-semibold block">₹{rel.startingPrice?.toLocaleString()}</span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -388,6 +407,9 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
               </span>
               <span className="text-xs text-stone-600 font-medium">({currentPackage.name})</span>
             </div>
+            <span className="text-[11px] font-semibold text-emerald-800 block">
+              Book now with ₹{getPoojaAdvanceSplit(currentPackage.price).advance.toLocaleString('en-IN')} advance · Balance ₹{getPoojaAdvanceSplit(currentPackage.price).balanceOnPoojaDay.toLocaleString('en-IN')} on Pooja Day
+            </span>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto">

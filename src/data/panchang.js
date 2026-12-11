@@ -619,3 +619,37 @@ export function getTithiEnd(sunrise, tithiIndex) {
 
   return getIntervalBoundary(sunrise, getTithiIndex, 1, tithiIndex);
 }
+
+const RASHI_ENGLISH = [
+  'Aries (Mesha)', 'Taurus (Vrishabha)', 'Gemini (Mithuna)', 'Cancer (Karka)',
+  'Leo (Simha)', 'Virgo (Kanya)', 'Libra (Tula)', 'Scorpio (Vrishchika)',
+  'Sagittarius (Dhanu)', 'Capricorn (Makara)', 'Aquarius (Kumbha)', 'Pisces (Meena)'
+];
+
+export function getBasicKundaliPreview(dobString, tobString = '12:00') {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dobString || ''))) return null;
+  const timePart = /^\d{2}:\d{2}/.test(String(tobString || '')) ? String(tobString).slice(0, 5) : '12:00';
+  const birthDate = new Date(`${dobString}T${timePart}:00+05:30`);
+  if (Number.isNaN(birthDate.getTime())) return null;
+
+  const { sun, moon } = getSiderealLongitudes(birthDate);
+  const moonRashiIdx = Math.floor(moon / 30) % 12;
+  const sunRashiIdx = Math.floor(sun / 30) % 12;
+  const nakshatraIdx = getNakshatraIndex(moon) % 27;
+  const nakshatraOffset = moon - (nakshatraIdx * NAKSHATRA_SPAN);
+  const pada = Math.min(4, Math.max(1, Math.floor((nakshatraOffset / NAKSHATRA_SPAN) * 4) + 1));
+  const tithiIdx = getTithiIndex(birthDate);
+  const yogaIdx = getYogaIndex(birthDate) % 27;
+
+  return {
+    moonRashiHindi: RASHI_NAMES[moonRashiIdx],
+    moonRashiEnglish: RASHI_ENGLISH[moonRashiIdx],
+    sunRashiHindi: RASHI_NAMES[sunRashiIdx],
+    sunRashiEnglish: RASHI_ENGLISH[sunRashiIdx],
+    nakshatra: NAKSHATRA_NAMES[nakshatraIdx],
+    pada,
+    paksha: tithiIdx < 15 ? 'शुक्ल पक्ष' : 'कृष्ण पक्ष',
+    tithi: getTithiName(tithiIdx),
+    yoga: YOGA_NAMES[yogaIdx]
+  };
+}

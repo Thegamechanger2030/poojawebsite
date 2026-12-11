@@ -3,6 +3,7 @@ import { AlertCircle, FileCheck, LockKeyhole, Upload, UserCheck, X } from 'lucid
 import confetti from 'canvas-confetti';
 import { supabase } from '../lib/supabase';
 import { useSiteContent } from '../context/SiteContentContext';
+import { useAuth } from '../context/AuthContext';
 
 const normalizeIndianPhone = (phone) => {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -21,8 +22,9 @@ function InlineError({ field, errors }) {
   );
 }
 
-export default function PartnerModal({ isOpen, onClose }) {
+export default function PartnerModal({ isOpen, onClose, onOpenPartnerPortal }) {
   const { submitPartnerApplication } = useSiteContent();
+  const { user, profile } = useAuth();
   const [role, setRole] = useState('pandit');
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -31,15 +33,15 @@ export default function PartnerModal({ isOpen, onClose }) {
   const [documentFile, setDocumentFile] = useState(null);
   const submissionLock = useRef(false);
 
-  const [form, setForm] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    city: 'Bareilly',
-    experience: '5+ Years',
+  const [form, setForm] = useState(() => ({
+    name: profile?.full_name || user?.user_metadata?.full_name || '',
+    phone: profile?.phone || user?.user_metadata?.phone || '',
+    email: profile?.email || user?.email || '',
+    city: profile?.city || 'Bareilly',
+    experience: '5 - 10 Years',
     specialization: 'Ved/Vastu',
-    address: ''
-  });
+    address: profile?.address || ''
+  }));
 
   if (!isOpen) return null;
 
@@ -293,6 +295,20 @@ export default function PartnerModal({ isOpen, onClose }) {
                 <span>Submit Partner Registration</span>
               )}
             </button>
+            {onOpenPartnerPortal && (
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenPartnerPortal();
+                  }}
+                  className="text-[11px] font-semibold text-rose-900 underline underline-offset-2 hover:text-amber-800"
+                >
+                  Already registered or approved? Open Partner Portal
+                </button>
+              </div>
+            )}
           </form>
         )}
       </div>

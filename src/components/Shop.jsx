@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, ShoppingBag, ShieldCheck, Filter, MessageCircle, Gem } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ShoppingBag, ShieldCheck, Filter, MessageCircle, Gem, ExternalLink, Eye, X } from 'lucide-react';
 import ProductImage from './ProductImage';
 import { WHATSAPP_NUMBER } from '../config/contact';
 
@@ -10,6 +10,7 @@ const isGemstoneCategory = (category = '') => (
 export default function Shop({ products, onAddToCart, searchQuery, showGemstones = false }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [galleryIndexes, setGalleryIndexes] = useState({});
+  const [selectedProduct, setSelectedProduct] = useState(null);
 
   const visibleProducts = products.filter(product => product.isActive !== false).filter(product => (
     showGemstones
@@ -128,7 +129,9 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
                     {prod.category}
                   </span>
                   <h3 className="font-serif font-bold text-stone-900 text-base line-clamp-1 group-hover:text-rose-900 transition">
-                    {prod.name}
+                    <button type="button" onClick={() => setSelectedProduct(prod)} className="text-left hover:underline">
+                      {prod.name}
+                    </button>
                   </h3>
                   <p className="font-hindi text-rose-800 text-xs">
                     {prod.nameHindi}
@@ -136,6 +139,34 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
                   <p className="text-xs text-stone-600 line-clamp-2 pt-1 leading-relaxed">
                     {prod.desc}
                   </p>
+                  {(prod.gemstoneWeight || prod.ratti || prod.labCertificateUrl || prod.desc) && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px]">
+                      {(prod.gemstoneWeight || prod.ratti) && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900">
+                          {prod.gemstoneWeight || prod.ratti}
+                        </span>
+                      )}
+                      {prod.labCertificateUrl && (
+                        <a
+                          href={prod.labCertificateUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-emerald-800 underline hover:text-emerald-950"
+                        >
+                          Lab Certificate
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProduct(prod)}
+                        className="inline-flex items-center gap-1 font-semibold text-rose-900 hover:underline"
+                      >
+                        <Eye className="h-3 w-3" aria-hidden="true" />
+                        Details
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -189,6 +220,101 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
           })}
         </div>
       </div>
+
+      {selectedProduct && (() => {
+        const outOfStock = selectedProduct.inStock === false
+          || (selectedProduct.stockQuantity !== null
+            && selectedProduct.stockQuantity !== undefined
+            && Number(selectedProduct.stockQuantity) <= 0);
+        const contactOnly = selectedProduct.contactOnly || selectedProduct.price === null || selectedProduct.price === undefined;
+        const imageUrl = selectedProduct.imageUrl || selectedProduct.image;
+        const imageUrls = Array.isArray(selectedProduct.imageUrls) ? selectedProduct.imageUrls.filter(Boolean) : [];
+        const gallery = imageUrls.length ? imageUrls : (imageUrl ? [imageUrl] : []);
+        const galleryIndex = gallery.length ? (galleryIndexes[selectedProduct.id] || 0) % gallery.length : 0;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm">
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-label={selectedProduct.name}
+              className="w-full max-w-lg overflow-hidden rounded-3xl border-2 border-amber-400 bg-amber-50 text-stone-900 shadow-2xl"
+            >
+              <div className="flex items-center justify-between bg-rose-950 p-4 text-white">
+                <div className="min-w-0 pr-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">{selectedProduct.category}</span>
+                  <h3 className="truncate font-serif text-base font-bold text-white">{selectedProduct.name}</h3>
+                </div>
+                <button type="button" onClick={() => setSelectedProduct(null)} className="rounded-lg p-1 text-amber-200 hover:text-white" aria-label="Close product details">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="space-y-4 p-5 text-xs">
+                <div className="relative h-56 overflow-hidden rounded-2xl border border-amber-200 bg-amber-100">
+                  {gallery.length ? (
+                    <img src={gallery[galleryIndex]} alt={selectedProduct.name} className="h-full w-full object-contain p-3" />
+                  ) : (
+                    <ProductImage productId={selectedProduct.id} label={selectedProduct.name} className="h-full w-full object-contain p-3" />
+                  )}
+                </div>
+                <div>
+                  {selectedProduct.nameHindi && <p className="font-hindi text-sm font-semibold text-rose-900">{selectedProduct.nameHindi}</p>}
+                  {selectedProduct.planetaryBody && <p className="mt-1 font-semibold text-amber-800">Planetary Association: {selectedProduct.planetaryBody}</p>}
+                  <p className="mt-2 leading-relaxed text-stone-700">{selectedProduct.desc}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {(selectedProduct.gemstoneWeight || selectedProduct.ratti) && (
+                    <span className="rounded-full bg-amber-200/70 px-3 py-1 font-bold text-amber-950">
+                      Weight: {selectedProduct.gemstoneWeight || selectedProduct.ratti}
+                    </span>
+                  )}
+                  {selectedProduct.labCertificateUrl && (
+                    <a
+                      href={selectedProduct.labCertificateUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-400 bg-emerald-50 px-3 py-1 font-bold text-emerald-900 hover:bg-emerald-100"
+                    >
+                      View Lab Certificate <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+                <div className="flex items-center justify-between border-t border-amber-200 pt-4">
+                  <div>
+                    {contactOnly ? (
+                      <p className="font-serif text-base font-bold text-rose-950">Price on request</p>
+                    ) : (
+                      <p className="font-serif text-xl font-bold text-rose-950">₹{Number(selectedProduct.price).toLocaleString('en-IN')}</p>
+                    )}
+                    <p className={`text-[11px] font-semibold ${outOfStock ? 'text-rose-700' : 'text-emerald-700'}`}>
+                      {outOfStock ? 'Out of Stock' : selectedProduct.stockQuantity !== null && selectedProduct.stockQuantity !== undefined ? `${selectedProduct.stockQuantity} in stock` : 'In Stock (Free Delivery)'}
+                    </p>
+                  </div>
+                  {contactOnly ? (
+                    <a
+                      href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Namaste, I am interested in ${selectedProduct.name} (${selectedProduct.nameHindi || ''}). Please share the current price, availability, and product details.`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-primary px-4 py-2.5 text-xs"
+                    >
+                      <MessageCircle className="h-4 w-4" /> Inquire on WhatsApp
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={outOfStock}
+                      onClick={() => { onAddToCart(selectedProduct); setSelectedProduct(null); }}
+                      className="btn-primary px-5 py-2.5 text-xs"
+                    >
+                      <ShoppingBag className="h-4 w-4" /> {outOfStock ? 'Unavailable' : 'Add to Cart'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          </div>
+        );
+      })()}
     </section>
   );
 }

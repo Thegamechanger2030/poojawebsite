@@ -1,11 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertCircle, ArrowDownRight, ArrowUpRight, BookOpen, CalendarDays, Check, Compass,
-  ChevronDown, CircleDollarSign, Eye, EyeOff, FilePlus2, Gem,
-  LibraryBig, MessageCircle, Package, Pencil, Plus, Save,
-  Flame, Megaphone, ShoppingBag, Trash2, TrendingUp, Users, X
+  ChevronDown, CircleDollarSign, Copy, Download, Eye, EyeOff, FilePlus2, Gem,
+  LibraryBig, Mail, MessageCircle, Package, Pencil, Plus, Save,
+  Flame, Megaphone, ShoppingBag, Star, Trash2, TrendingUp, Users, X
 } from 'lucide-react';
 import { PRODUCT_IMAGE_OPTIONS } from '../../data/productImageOptions';
+import { getBasicKundaliPreview } from '../../data/panchang';
+import { getBookingPaymentBreakdown } from '../../utils/bookingPayment';
 
 const INPUT_CLASS = 'mt-2 min-h-11 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-2.5 text-sm text-[#3D1F2C] outline-none placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/20';
 const TEXTAREA_CLASS = `${INPUT_CLASS} min-h-28 resize-y leading-6`;
@@ -153,6 +155,7 @@ function getTrend(current, previous) {
 }
 
 export function OverviewPanel({ bookings, products, libraryEntries, services, onNavigate, onConfirmBooking, onRestock }) {
+  const [todayLabel] = useState(() => new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(new Date()));
   const today = todayInIndia();
   const yesterdayDate = new Date(`${today}T12:00:00+05:30`);
   yesterdayDate.setDate(yesterdayDate.getDate() - 1);
@@ -199,7 +202,7 @@ export function OverviewPanel({ bookings, products, libraryEntries, services, on
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#F57C00]">Maa Rajrajeshwari Pooja</p>
             <h2 className="mt-1 text-xl font-extrabold text-[#3D1F2C] sm:text-2xl">आज का काम आसान रखें / Your daily overview</h2>
           </div>
-          <span className="hidden text-xs text-[#765D64] sm:inline">{new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(new Date())}</span>
+          <span className="hidden text-xs text-[#765D64] sm:inline">{todayLabel}</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
@@ -314,10 +317,60 @@ function BookingStatus({ status }) {
   return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold capitalize ${colors[status] || colors.new}`}>{label}</span>;
 }
 
-export function BookingsPanel({ bookings, partners, search, saving, onStatusChange, onReviewPartner, onOpenDocument }) {
+function exportBookingsCsv(bookings) {
+  const escape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const headers = ['Order Code', 'Status', 'Payment Status', 'UPI UTR Ref', 'Customer Name', 'Phone', 'Email', 'Gotra', 'Date', 'Time Slot', 'Mode', 'Items', 'Total (INR)', 'Payable Now / Advance (INR)', 'Balance on Pooja Day (INR)', 'Address/City'];
+  const rows = bookings.map(b => {
+    const c = b.customer || {};
+    const breakdown = getBookingPaymentBreakdown(b);
+    const itemsText = (Array.isArray(b.items) ? b.items : []).map(i => `${i.name}${i.packageName ? ` (${i.packageName})` : ''} x${i.quantity || 1}`).join('; ');
+    return [
+      b.order_code,
+      b.status,
+      b.payment_status || 'unpaid',
+      c.upiTxnRef || '',
+      c.name,
+      c.phone,
+      c.email,
+      c.gotra,
+      c.date,
+      c.timeSlot,
+      c.pujaMode,
+      itemsText,
+      b.total,
+      breakdown.payableNow,
+      breakdown.balanceOnPoojaDay,
+      c.address || c.city || (c.pob ? `DOB ${c.dob || ''} ${c.tob || ''} (${c.pob})` : '')
+    ].map(escape).join(',');
+  });
+  const csv = [headers.map(escape).join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `bookings-${todayInIndia()}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function BookingsPanel({
+  bookings,
+  partners,
+  hasMoreBookings = false,
+  onLoadMoreBookings,
+  search,
+  saving,
+  onStatusChange,
+  onPaymentStatusChange,
+  onAssignPartner,
+  onSendRatingEmail,
+  onReviewPartner,
+  onOpenDocument
+}) {
   const [mode, setMode] = useState('bookings');
   const [statusFilter, setStatusFilter] = useState('all');
   const query = search.trim().toLowerCase();
+  const approvedPartners = partners.filter(partner => partner.status === 'approved');
   const visibleBookings = bookings.filter(booking => {
     const matchesStatus = statusFilter === 'all'
       || (statusFilter === 'new' ? ['new', 'pending'].includes(booking.status) : booking.status === statusFilter);
@@ -340,7 +393,21 @@ export function BookingsPanel({ bookings, partners, search, saving, onStatusChan
       </div>
 
       {mode === 'bookings' ? (
-        <Panel title="Pooja bookings / पूजा बुकिंग" subtitle="Search by devotee, mobile number or booking code. Status changes save directly to Supabase." icon={CalendarDays} action={<span className="rounded-full border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-1.5 text-[10px] font-bold text-[#7A1E2D]">{visibleBookings.length} records</span>}>
+        <Panel
+          title="Pooja bookings / पूजा बुकिंग"
+          subtitle="Search by devotee, mobile number or booking code. Status changes save directly to Supabase."
+          icon={CalendarDays}
+          action={(
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-1.5 text-[10px] font-bold text-[#7A1E2D]">{visibleBookings.length} records</span>
+              {visibleBookings.length > 0 && (
+                <button type="button" onClick={() => exportBookingsCsv(visibleBookings)} className={SECONDARY_BUTTON}>
+                  <Download className="h-3.5 w-3.5" /> Export CSV
+                </button>
+              )}
+            </div>
+          )}
+        >
           <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
             {[['all', 'All'], ['new', 'Pending'], ['confirmed', 'Confirmed'], ['completed', 'Completed'], ['cancelled', 'Cancelled']].map(([value, label]) => (
               <button type="button" key={value} onClick={() => setStatusFilter(value)} className={`min-h-9 shrink-0 rounded-full border px-3 text-[10px] font-bold transition ${statusFilter === value ? 'border-[#F57C00] bg-[#F57C00]/15 text-[#7A1E2D]' : 'border-[#E4D4B8] text-[#765D64] hover:bg-[#F5E9D1]'}`}>{label}</button>
@@ -356,7 +423,18 @@ export function BookingsPanel({ bookings, partners, search, saving, onStatusChan
                 const waPhone = phoneDigits.startsWith('91') ? phoneDigits : phoneDigits.length === 10 ? `91${phoneDigits}` : '';
                 const items = Array.isArray(booking.items) ? booking.items : [];
                 const pujas = items.filter(item => item.type === 'puja');
-                const message = `Namaste ${customer.name || ''}, your puja booking ${booking.order_code} for ${customer.date || 'your selected date'} is now ${booking.status === 'new' ? 'pending confirmation' : booking.status}. Kripya final dakshina Pandit ji se confirm kar lein.`;
+                const hasKundali = items.some(item => item.type === 'kundali');
+                const breakdown = getBookingPaymentBreakdown(booking);
+                const kundaliPreview = hasKundali ? getBasicKundaliPreview(customer.dob, customer.tob) : null;
+                const message = hasKundali && kundaliPreview
+                  ? [
+                      `Namaste ${customer.name || ''}, your Instant Kundali (${booking.order_code}) details:`,
+                      `Chandra Rashi: ${kundaliPreview.moonRashiHindi} (${kundaliPreview.moonRashiEnglish})`,
+                      `Nakshatra: ${kundaliPreview.nakshatra} (Pada ${kundaliPreview.pada})`,
+                      `Surya Rashi: ${kundaliPreview.sunRashiHindi}`,
+                      `Tithi & Yoga: ${kundaliPreview.paksha} ${kundaliPreview.tithi}, ${kundaliPreview.yoga}`
+                    ].join('\n')
+                  : `Namaste ${customer.name || ''}, your puja booking ${booking.order_code} for ${customer.date || 'your selected date'} is now ${booking.status === 'new' ? 'pending confirmation' : booking.status}.${breakdown.hasPuja && breakdown.balanceOnPoojaDay > 0 ? ` Advance: Rs.${breakdown.payableNow}, Balance on Pooja Day: Rs.${breakdown.balanceOnPoojaDay}.` : ''}`;
                 return (
                   <article key={booking.id} className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4 sm:p-5">
                     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -364,35 +442,59 @@ export function BookingsPanel({ bookings, partners, search, saving, onStatusChan
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-extrabold text-[#7A1E2D]">{booking.order_code}</span>
                           <BookingStatus status={booking.status} />
-                          <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${customer.pujaMode === 'online' ? 'bg-[#7A1E2D]/25 text-[#F0A69D]' : 'bg-[#F5E9D1] text-[#6D5960]'}`}>
-                            {customer.pujaMode === 'online' ? 'E-Pooja / ऑनलाइन' : 'At location / स्थल पर'}
+                          <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${hasKundali ? 'bg-amber-200 text-amber-950' : customer.pujaMode === 'online' ? 'bg-[#7A1E2D]/25 text-[#F0A69D]' : 'bg-[#F5E9D1] text-[#6D5960]'}`}>
+                            {hasKundali ? 'Instant Kundali (₹101)' : customer.pujaMode === 'online' ? 'E-Pooja / ऑनलाइन' : 'At location / स्थल पर'}
                           </span>
                         </div>
                         <h3 className="mt-3 text-lg font-extrabold text-[#3D1F2C]">{customer.name || 'Devotee'}</h3>
                         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#6D5960]">
                           <span>{customer.phone || 'Phone not provided'}</span>
                           {customer.email && <span>{customer.email}</span>}
-                          <span>Gotra: {customer.gotra || 'Not provided'}</span>
+                          {!hasKundali && <span>Gotra: {customer.gotra || 'Not provided'}</span>}
+                          {customer.upiTxnRef && <span className="font-mono font-bold text-[#7A1E2D]">UTR: {customer.upiTxnRef}</span>}
                         </div>
                         <div className="mt-4 grid gap-3 sm:grid-cols-2">
                           <div className="rounded-xl border border-[#E4D4B8] bg-[#FFFCF5] p-3">
-                            <p className="text-[10px] font-bold uppercase tracking-wide text-[#765D64]">Pooja / पूजा</p>
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-[#765D64]">
+                              {hasKundali ? 'Kundali Birth Details' : 'Pooja / Items'}
+                            </p>
                             <div className="mt-2 space-y-1">
                               {(pujas.length ? pujas : items).map((item, index) => (
                                 <p key={`${item.id || item.name}-${index}`} className="text-xs font-semibold text-[#3D1F2C]">
                                   {item.name || 'Item'}{item.packageName ? ` · ${item.packageName}` : ''} × {item.quantity || 1}
                                 </p>
                               ))}
+                              {hasKundali && (
+                                <p className="text-[11px] text-[#6D5960]">
+                                  DOB: {customer.dob} · Time: {customer.tob} · Place: {customer.pob}
+                                </p>
+                              )}
                             </div>
                           </div>
                           <div className="rounded-xl border border-[#E4D4B8] bg-[#FFFCF5] p-3 text-xs">
-                            <p className="font-bold text-[#7A1E2D]">{customer.date || 'Date not set'} · {customer.timeSlot || 'Muhurat not set'}</p>
-                            <p className="mt-2 text-[#6D5960]">{customer.address || customer.city || 'Location not provided'}</p>
-                            <p className="mt-2 text-[10px] text-[#765D64]">Dakshina / कुल राशि: <strong className="text-[#3D1F2C]">{formatCurrency(booking.total)}</strong> · Payment: {booking.payment_status || customer.paymentStatus || customer.paymentMode || 'Not recorded'}</p>
+                            {hasKundali && kundaliPreview ? (
+                              <div className="space-y-1 text-[11px] text-[#3D1F2C]">
+                                <p className="font-bold text-[#7A1E2D]">Calculated Instant Kundali:</p>
+                                <p>चन्द्र राशि: <strong>{kundaliPreview.moonRashiHindi}</strong> · नक्षत्र: <strong>{kundaliPreview.nakshatra}</strong> (चरण {kundaliPreview.pada})</p>
+                                <p>सूर्य राशि: <strong>{kundaliPreview.sunRashiHindi}</strong> · {kundaliPreview.paksha} {kundaliPreview.tithi} · {kundaliPreview.yoga}</p>
+                              </div>
+                            ) : (
+                              <>
+                                <p className="font-bold text-[#7A1E2D]">{customer.date || 'Date not set'} · {customer.timeSlot || 'Muhurat not set'}</p>
+                                <p className="mt-2 text-[#6D5960]">{customer.address || customer.city || 'Location not provided'}</p>
+                              </>
+                            )}
+                            <p className="mt-2 text-[10px] text-[#765D64]">
+                              कुल राशि: <strong className="text-[#3D1F2C]">{formatCurrency(booking.total)}</strong>
+                              {breakdown.hasPuja && breakdown.balanceOnPoojaDay > 0 && (
+                                <> · Advance: <strong className="text-[#166534]">{formatCurrency(breakdown.payableNow)}</strong> · Pooja Day: <strong className="text-[#7A1E2D]">{formatCurrency(breakdown.balanceOnPoojaDay)}</strong></>
+                              )}
+                              {' '}· Payment: {booking.payment_status || customer.paymentStatus || customer.paymentMode || 'Not recorded'}
+                            </p>
                           </div>
                         </div>
                       </div>
-                      <div className="flex flex-col gap-2 xl:w-48">
+                      <div className="flex flex-col gap-2 xl:w-56">
                         <label className="text-[10px] font-bold text-[#765D64]">
                           Booking status / स्थिति
                           <select
@@ -407,6 +509,40 @@ export function BookingsPanel({ bookings, partners, search, saving, onStatusChan
                             <option value="cancelled">Cancelled / रद्द</option>
                           </select>
                         </label>
+                        {onPaymentStatusChange && (
+                          <label className="text-[10px] font-bold text-[#765D64]">
+                            Payment / भुगतान
+                            <select
+                              value={booking.payment_status || 'unpaid'}
+                              disabled={saving === 'Update payment'}
+                              onChange={event => onPaymentStatusChange(booking, event.target.value)}
+                              className={`${INPUT_CLASS} mt-1 min-h-10 py-2`}
+                            >
+                              <option value="unpaid">Unpaid</option>
+                              <option value="pending_verification">Pending Verification</option>
+                              <option value="paid">Paid</option>
+                              <option value="refunded">Refunded</option>
+                            </select>
+                          </label>
+                        )}
+                        {onAssignPartner && approvedPartners.length > 0 && (
+                          <label className="text-[10px] font-bold text-[#765D64]">
+                            Assign Pandit / Partner
+                            <select
+                              value={booking.assigned_partner_id || ''}
+                              disabled={saving === 'Assign partner'}
+                              onChange={event => onAssignPartner(booking, event.target.value)}
+                              className={`${INPUT_CLASS} mt-1 min-h-10 py-2`}
+                            >
+                              <option value="">Unassigned</option>
+                              {approvedPartners.map(partner => (
+                                <option key={partner.id} value={partner.id}>
+                                  {partner.full_name} ({partner.role} · {partner.city})
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
                         {waPhone ? (
                           <a
                             href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
@@ -419,11 +555,68 @@ export function BookingsPanel({ bookings, partners, search, saving, onStatusChan
                         ) : (
                           <span className="rounded-xl border border-[#E4D4B8] px-3 py-2 text-center text-[10px] text-[#90777D]">Phone number missing</span>
                         )}
+                        {['confirmed', 'completed'].includes(booking.status) && booking.review_token && (() => {
+                          const reviewUrl = `${window.location.origin}/?rate=${encodeURIComponent(booking.order_code)}&token=${encodeURIComponent(booking.review_token)}#reviews-section`;
+                          const emailHref = customer.email
+                            ? `mailto:${customer.email}?subject=${encodeURIComponent(`🙏 अपनी पूजा / सेवा अनुभव की रेटिंग दें — ${booking.order_code}`)}&body=${encodeURIComponent(`प्रणाम ${customer.name || ''} जी,\n\nकृपया नीचे दिए लिंक पर अपनी रेटिंग व अनुभव साझा करें:\n${reviewUrl}\n\nधन्यवाद,\nआचार्य अंकित मिश्रा`)}`
+                            : '';
+                          return (
+                            <div className="space-y-1.5 rounded-xl border border-[#E4D4B8] bg-[#FFFCF5] p-2.5">
+                              <p className="text-[10px] font-bold text-[#7A1E2D]">
+                                Rating link {booking.review_email_sent_at ? '· Emailed ✓' : ''}
+                              </p>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {onSendRatingEmail && customer.email && (
+                                  <button
+                                    type="button"
+                                    disabled={saving === 'Send rating email'}
+                                    onClick={() => onSendRatingEmail(booking)}
+                                    className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg bg-[#7A1E2D] px-2 text-[10px] font-bold text-white hover:bg-[#5E1622] disabled:opacity-50"
+                                  >
+                                    <Mail className="h-3 w-3" /> Email link
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => navigator.clipboard?.writeText(reviewUrl)}
+                                  className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[#E4D4B8] bg-white px-2 text-[10px] font-bold text-[#7A1E2D] hover:bg-[#F5E9D1]"
+                                >
+                                  <Copy className="h-3 w-3" /> Copy link
+                                </button>
+                                {emailHref && (
+                                  <a
+                                    href={emailHref}
+                                    className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[#E4D4B8] bg-white px-2 text-[10px] font-bold text-[#7A1E2D] hover:bg-[#F5E9D1]"
+                                  >
+                                    <Mail className="h-3 w-3" /> Mail app
+                                  </a>
+                                )}
+                                {waPhone && (
+                                  <a
+                                    href={`https://wa.me/${waPhone}?text=${encodeURIComponent(`प्रणाम ${customer.name || ''} जी, आपकी सेवा (${booking.order_code}) पूर्ण हुई। कृपया यहाँ रेटिंग दें: ${reviewUrl}`)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 px-2 text-[10px] font-bold text-[#166534] hover:bg-[#DCFCE7]"
+                                  >
+                                    <MessageCircle className="h-3 w-3" /> WA link
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </article>
                 );
               })}
+              {hasMoreBookings && onLoadMoreBookings && (
+                <div className="pt-2 text-center">
+                  <button type="button" onClick={onLoadMoreBookings} disabled={saving === 'Load bookings'} className={SECONDARY_BUTTON}>
+                    {saving === 'Load bookings' ? 'Loading…' : 'Load older bookings'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </Panel>
@@ -518,45 +711,41 @@ function scrollToEditor(editorRef) {
   });
 }
 
-export function PoojaServicesPanel({ records, search, saving, onSave }) {
+export function PoojaServicesPanel({ records, search, saving, onSave, onDelete }) {
   const [selectedId, setSelectedId] = useState(records[0]?.id || '');
-  const [draft, setDraft] = useState(records[0] ? hydratePoojaDraft(records[0]) : null);
+  const [draftOverride, setDraftOverride] = useState(null);
   const [formError, setFormError] = useState('');
   const editorRef = useRef(null);
   const query = search.trim().toLowerCase();
   const visibleRecords = records.filter(record => !query || [record.name, record.category, record.payload?.nameHindi].some(value => String(value || '').toLowerCase().includes(query)));
-
-  useEffect(() => {
-    const selected = records.find(item => item.id === selectedId);
-    if (selected) setDraft(hydratePoojaDraft(selected));
-    else if (!selectedId && records.length) {
-      setSelectedId(records[0].id);
-      setDraft(hydratePoojaDraft(records[0]));
-    }
-  }, [records, selectedId]);
+  const selectedRecord = records.find(item => item.id === selectedId) || records[0] || null;
+  const draft = draftOverride || (selectedRecord ? hydratePoojaDraft(selectedRecord) : null);
 
   const update = (key, value) => {
     setFormError('');
-    setDraft(current => ({ ...current, [key]: value }));
+    setDraftOverride(current => ({ ...(current || draft), [key]: value }));
   };
   const updatePackage = (index, key, value) => {
     setFormError('');
-    setDraft(current => ({
-      ...current,
-      packages: current.packages.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item)
-    }));
+    setDraftOverride(current => {
+      const base = current || draft;
+      return {
+        ...base,
+        packages: base.packages.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item)
+      };
+    });
   };
   const startNew = () => {
     const next = emptyPoojaDraft();
     setSelectedId(next.id);
-    setDraft(next);
+    setDraftOverride(next);
     setFormError('');
     scrollToEditor(editorRef);
   };
   const fillSample = () => {
     setFormError('');
-    setDraft(current => ({
-      ...current,
+    setDraftOverride(current => ({
+      ...(current || draft),
       name: 'Maha Rudrabhishek Pooja',
       nameHindi: 'महा रुद्राभिषेक पूजा',
       category: 'Graha Shanti',
@@ -609,7 +798,7 @@ export function PoojaServicesPanel({ records, search, saving, onSave }) {
       prePoojaInstructions: draft.prePoojaInstructions.trim(),
       details: { ...(draft.details || {}), introduction: draft.benefits.trim() }
     };
-    await onSave({
+    const saved = await onSave({
       id: payload.id,
       name: payload.name.trim(),
       category: payload.category,
@@ -622,6 +811,10 @@ export function PoojaServicesPanel({ records, search, saving, onSave }) {
       sort_order: records.find(item => item.id === payload.id)?.sort_order ?? records.length,
       payload
     });
+    if (saved) {
+      setSelectedId(payload.id);
+      setDraftOverride(null);
+    }
   };
 
   return (
@@ -632,7 +825,7 @@ export function PoojaServicesPanel({ records, search, saving, onSave }) {
         ) : (
           <div className="space-y-2">
             {visibleRecords.map(record => (
-              <button type="button" key={record.id} onClick={() => { setSelectedId(record.id); setDraft(hydratePoojaDraft(record)); setFormError(''); scrollToEditor(editorRef); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${selectedId === record.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}>
+              <button type="button" key={record.id} onClick={() => { setSelectedId(record.id); setDraftOverride(null); setFormError(''); scrollToEditor(editorRef); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${(selectedRecord?.id === record.id && selectedId === record.id) ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#7A1E2D]/10 text-[#7A1E2D]"><Flame className="h-4 w-4" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-bold text-[#3D1F2C]">{record.name}</span>
@@ -645,7 +838,7 @@ export function PoojaServicesPanel({ records, search, saving, onSave }) {
         )}
       </Panel>
 
-      <Panel key={selectedId || 'pooja-editor'} panelRef={editorRef} className="admin-editor-panel scroll-mt-24" title={draft?.id && records.some(record => record.id === draft.id) ? 'पूजा संपादित करें / Edit Pooja' : 'पूजा बनाएं / Create Pooja'} subtitle="Use familiar fields; the public catalog updates after you save." icon={Pencil} action={<button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> नमूना भरें / Fill sample</button>}>
+      <Panel key={selectedId || 'pooja-editor'} panelRef={editorRef} className="admin-editor-panel scroll-mt-24" title={draft?.id && records.some(record => record.id === draft.id) ? 'पूजा संपादित करें / Edit Pooja' : 'पूजा बनाएं / Create Pooja'} subtitle="Use familiar fields; the public catalog updates after you save." icon={Pencil} action={<div className="flex flex-wrap gap-2"><button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> नमूना भरें / Fill sample</button>{onDelete && draft?.id && records.some(record => record.id === draft.id) && <button type="button" onClick={() => onDelete(selectedRecord)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#EF4444]/30 px-3 text-xs font-bold text-[#B42318] hover:bg-[#EF4444]/10"><Trash2 className="h-4 w-4" /> Delete</button>}</div>}>
         {!draft ? (
           <EmptyState icon={FilePlus2} title="Select or add a Pooja" description="Your selected service editor will appear here." />
         ) : (
@@ -755,7 +948,7 @@ function serviceDraftFromRecord(record) {
   return { ...record, target: record.target || defaultTarget, isActive: record.isActive !== false };
 }
 
-export function ServiceCatalogPanel({ records, search, saving, onSave }) {
+export function ServiceCatalogPanel({ records, search, saving, onSave, onDelete }) {
   const initialRecord = records[0];
   const [selectedId, setSelectedId] = useState(initialRecord?.id || '__new__');
   const [draftOverride, setDraftOverride] = useState(null);
@@ -842,7 +1035,7 @@ export function ServiceCatalogPanel({ records, search, saving, onSave }) {
         )}
       </Panel>
 
-      <Panel key={selectedId} panelRef={editorRef} className="admin-editor-panel scroll-mt-24" title={draft.id ? 'सेवा संपादित करें / Edit service' : 'नई सेवा / Add service'} subtitle="These details appear on the public homepage service cards." icon={Pencil}>
+      <Panel key={selectedId} panelRef={editorRef} className="admin-editor-panel scroll-mt-24" title={draft.id ? 'सेवा संपादित करें / Edit service' : 'नई सेवा / Add service'} subtitle="These details appear on the public homepage service cards." icon={Pencil} action={onDelete && draft.id ? <button type="button" onClick={() => onDelete(selectedRecord)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#EF4444]/30 px-3 text-xs font-bold text-[#B42318] hover:bg-[#EF4444]/10"><Trash2 className="h-4 w-4" /> Delete</button> : null}>
         <form onSubmit={submit} className="space-y-5">
           {formError && <p role="alert" className="rounded-xl border border-[#EF4444]/35 bg-[#FCE8E6] px-3 py-2 text-xs font-semibold text-[#B42318]">{formError}</p>}
           <div className="grid gap-4 sm:grid-cols-2">
@@ -875,13 +1068,15 @@ export function ServiceCatalogPanel({ records, search, saving, onSave }) {
   );
 }
 
-export function ProductsPanel({ records, search, saving, onSave }) {
+export function ProductsPanel({ records, search, saving, onSave, onDelete }) {
   const [selectedId, setSelectedId] = useState(records[0]?.id || '');
-  const [draft, setDraft] = useState(records[0] ? hydrateProductDraft(records[0]) : null);
+  const [draftOverride, setDraftOverride] = useState(null);
   const [formError, setFormError] = useState('');
   const editorRef = useRef(null);
   const query = search.trim().toLowerCase();
   const visibleRecords = records.filter(record => !query || [record.name, record.category, record.payload?.nameHindi].some(value => String(value || '').toLowerCase().includes(query)));
+  const selectedRecord = records.find(item => item.id === selectedId) || records[0] || null;
+  const draft = draftOverride || (selectedRecord ? hydrateProductDraft(selectedRecord) : null);
   const isGemstone = /gemstone|ratna|rashi ratna/i.test(draft?.category || '');
   const selectedImages = Array.isArray(draft?.imageUrls) ? draft.imageUrls : [];
   const photoOptions = PRODUCT_IMAGE_OPTIONS.filter(imageUrl => (
@@ -890,30 +1085,21 @@ export function ProductsPanel({ records, search, saving, onSave }) {
       : imageUrl.includes('/puja-samagri/')
   ));
 
-  useEffect(() => {
-    const selected = records.find(item => item.id === selectedId);
-    if (selected) setDraft(hydrateProductDraft(selected));
-    else if (!selectedId && records.length) {
-      setSelectedId(records[0].id);
-      setDraft(hydrateProductDraft(records[0]));
-    }
-  }, [records, selectedId]);
-
   const update = (key, value) => {
     setFormError('');
-    setDraft(current => ({ ...current, [key]: value }));
+    setDraftOverride(current => ({ ...(current || draft), [key]: value }));
   };
   const startNew = () => {
     const next = emptyProductDraft();
     setSelectedId(next.id);
-    setDraft(next);
+    setDraftOverride(next);
     setFormError('');
     scrollToEditor(editorRef);
   };
   const fillSample = () => {
     setFormError('');
-    setDraft(current => ({
-      ...current,
+    setDraftOverride(current => ({
+      ...(current || draft),
       name: 'Certified Yellow Sapphire',
       nameHindi: 'प्रमाणित पीला पुखराज',
       category: 'Gemstone',
@@ -973,7 +1159,7 @@ export function ProductsPanel({ records, search, saving, onSave }) {
       gemstoneWeight: draft.gemstoneWeight.trim(),
       labCertificateUrl: draft.labCertificateUrl.trim()
     };
-    await onSave({
+    const saved = await onSave({
       id: payload.id,
       name: payload.name,
       category: payload.category || 'Uncategorized',
@@ -986,6 +1172,10 @@ export function ProductsPanel({ records, search, saving, onSave }) {
       sort_order: records.find(item => item.id === payload.id)?.sort_order ?? records.length,
       payload
     });
+    if (saved) {
+      setSelectedId(payload.id);
+      setDraftOverride(null);
+    }
   };
 
   return (
@@ -996,7 +1186,7 @@ export function ProductsPanel({ records, search, saving, onSave }) {
         ) : (
           <div className="space-y-2">
             {visibleRecords.map(record => (
-              <button type="button" key={record.id} onClick={() => { setSelectedId(record.id); setDraft(hydrateProductDraft(record)); setFormError(''); scrollToEditor(editorRef); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${selectedId === record.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}>
+              <button type="button" key={record.id} onClick={() => { setSelectedId(record.id); setDraftOverride(null); setFormError(''); scrollToEditor(editorRef); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${(selectedRecord?.id === record.id && selectedId === record.id) ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5] hover:bg-[#F5E9D1]'}`}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F57C00]/10 text-[#7A1E2D]"><Package className="h-4 w-4" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-bold text-[#3D1F2C]">{record.name}</span>
@@ -1009,7 +1199,7 @@ export function ProductsPanel({ records, search, saving, onSave }) {
         )}
       </Panel>
 
-      <Panel key={selectedId || 'product-editor'} panelRef={editorRef} className="admin-editor-panel scroll-mt-24" title={draft && records.some(item => item.id === draft.id) ? 'सामग्री संपादित करें / Edit item' : 'नया उत्पाद / New product'} subtitle="Set a clear price and stock count; leave stock blank if inventory is not tracked." icon={Pencil} action={<button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> नमूना भरें / Fill sample</button>}>
+      <Panel key={selectedId || 'product-editor'} panelRef={editorRef} className="admin-editor-panel scroll-mt-24" title={draft && records.some(item => item.id === draft.id) ? 'सामग्री संपादित करें / Edit item' : 'नया उत्पाद / New product'} subtitle="Set a clear price and stock count; leave stock blank if inventory is not tracked." icon={Pencil} action={<div className="flex flex-wrap gap-2"><button type="button" onClick={fillSample} className={SECONDARY_BUTTON}><FilePlus2 className="h-4 w-4" /> नमूना भरें / Fill sample</button>{onDelete && draft?.id && records.some(item => item.id === draft.id) && <button type="button" onClick={() => onDelete(selectedRecord)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#EF4444]/30 px-3 text-xs font-bold text-[#B42318] hover:bg-[#EF4444]/10"><Trash2 className="h-4 w-4" /> Delete</button>}</div>}>
         {!draft ? (
           <EmptyState icon={Package} title="Select or add a product" description="The product editor will appear here." />
         ) : (
@@ -1128,39 +1318,32 @@ function libraryDraftFromEntry(entry) {
 
 export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogglePopular, onSetDailyShlok }) {
   const [selectedId, setSelectedId] = useState(entries[0]?.id || '');
-  const [draft, setDraft] = useState(entries[0] ? libraryDraftFromEntry(entries[0]) : newLibraryDraft());
-  const [language, setLanguage] = useState(entries[0]?.languages?.[0] || 'hi');
+  const [draftOverride, setDraftOverride] = useState(null);
+  const [languageOverride, setLanguageOverride] = useState(null);
   const [formError, setFormError] = useState('');
   const editorRef = useRef(null);
   const textRef = useRef(null);
   const query = search.trim().toLowerCase();
   const visibleEntries = entries.filter(entry => !query || [entry.title, entry.deity, entry.slug, entry.category].some(value => String(value || '').toLowerCase().includes(query)));
+  const selectedEntry = selectedId === '__new__' ? null : (entries.find(item => item.id === selectedId) || entries[0] || null);
+  const draft = draftOverride || (selectedEntry ? libraryDraftFromEntry(selectedEntry) : newLibraryDraft());
+  const language = languageOverride || draft.languages?.[0] || 'hi';
   const body = draft.content_by_language?.[language] || '';
-
-  useEffect(() => {
-    const selected = entries.find(item => item.id === selectedId);
-    if (selected) {
-      const next = libraryDraftFromEntry(selected);
-      setDraft(next);
-      setLanguage(next.languages[0] || 'hi');
-    } else if (!selectedId && entries.length) {
-      setSelectedId(entries[0].id);
-      setDraft(libraryDraftFromEntry(entries[0]));
-      setLanguage(entries[0].languages?.[0] || 'hi');
-    }
-  }, [entries, selectedId]);
 
   const update = (key, value) => {
     setFormError('');
-    setDraft(current => ({ ...current, [key]: value }));
+    setDraftOverride(current => ({ ...(current || draft), [key]: value }));
   };
   const setBody = (value) => {
     setFormError('');
-    setDraft(current => ({
-      ...current,
-      languages: [...new Set([...(current.languages || []), language])],
-      content_by_language: { ...(current.content_by_language || {}), [language]: value }
-    }));
+    setDraftOverride(current => {
+      const base = current || draft;
+      return {
+        ...base,
+        languages: [...new Set([...(base.languages || []), language])],
+        content_by_language: { ...(base.content_by_language || {}), [language]: value }
+      };
+    });
   };
   const insertSymbol = (symbol) => {
     const element = textRef.current;
@@ -1179,28 +1362,31 @@ export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogg
   };
   const startNew = () => {
     setSelectedId('__new__');
-    setDraft(newLibraryDraft());
-    setLanguage('hi');
+    setDraftOverride(newLibraryDraft());
+    setLanguageOverride('hi');
     setFormError('');
     scrollToEditor(editorRef);
   };
   const fillSample = () => {
     setFormError('');
-    setDraft(current => ({
-      ...current,
-      title: 'माँ राजराजेश्वरी की सरल पूजा-विधि',
-      slug: 'maa-rajrajeshwari-saral-puja-vidhi',
-      category: 'puja_vidhi',
-      deity: 'Maa Rajrajeshwari',
-      languages: [...new Set([...(current.languages || []), language])],
-      content_by_language: {
-        ...(current.content_by_language || {}),
-        [language]: 'ॐ श्रीमात्रे नमः॥\nस्वच्छ स्थान पर दीपक जलाएँ और श्रद्धापूर्वक माँ का स्मरण करें॥'
-      },
-      summary: 'घर पर श्रद्धापूर्वक की जाने वाली सरल पूजा-विधि।',
-      meaning_hindi: 'स्वच्छता, श्रद्धा और कृतज्ञता के साथ पूजा करें।',
-      is_published: false
-    }));
+    setDraftOverride(current => {
+      const base = current || draft;
+      return {
+        ...base,
+        title: 'माँ राजराजेश्वरी की सरल पूजा-विधि',
+        slug: 'maa-rajrajeshwari-saral-puja-vidhi',
+        category: 'puja_vidhi',
+        deity: 'Maa Rajrajeshwari',
+        languages: [...new Set([...(base.languages || []), language])],
+        content_by_language: {
+          ...(base.content_by_language || {}),
+          [language]: 'ॐ श्रीमात्रे नमः॥\nस्वच्छ स्थान पर दीपक जलाएँ और श्रद्धापूर्वक माँ का स्मरण करें॥'
+        },
+        summary: 'घर पर श्रद्धापूर्वक की जाने वाली सरल पूजा-विधि।',
+        meaning_hindi: 'स्वच्छता, श्रद्धा और कृतज्ञता के साथ पूजा करें।',
+        is_published: false
+      };
+    });
   };
   const submit = async (event) => {
     event.preventDefault();
@@ -1230,8 +1416,8 @@ export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogg
     });
     if (saved && typeof saved === 'object') {
       setSelectedId(saved.id);
-      setDraft(libraryDraftFromEntry(saved));
-      setLanguage(saved.languages?.[0] || language);
+      setDraftOverride(null);
+      setLanguageOverride(saved.languages?.[0] || language);
     }
   };
 
@@ -1243,8 +1429,8 @@ export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogg
         ) : (
           <div className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
             {visibleEntries.map(entry => (
-              <article key={entry.id} className={`rounded-xl border p-3 transition hover:-translate-y-0.5 hover:shadow-md ${selectedId === entry.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5]'}`}>
-                <button type="button" onClick={() => { setSelectedId(entry.id); setDraft(libraryDraftFromEntry(entry)); setLanguage(entry.languages?.[0] || 'hi'); setFormError(''); scrollToEditor(editorRef); }} className="w-full text-left">
+              <article key={entry.id} className={`rounded-xl border p-3 transition hover:-translate-y-0.5 hover:shadow-md ${selectedEntry?.id === entry.id ? 'border-[#F57C00]/60 bg-[#F57C00]/10' : 'border-[#E4D4B8] bg-[#FBF3E5]'}`}>
+                <button type="button" onClick={() => { setSelectedId(entry.id); setDraftOverride(null); setLanguageOverride(entry.languages?.[0] || 'hi'); setFormError(''); scrollToEditor(editorRef); }} className="w-full text-left">
                   <span className="block truncate text-xs font-bold text-[#3D1F2C]">{entry.title}</span>
                   <span className="mt-1 block text-[10px] text-[#765D64]">{entry.category} · {entry.deity} · {entry.is_published ? 'Published' : 'Draft'}</span>
                 </button>
@@ -1266,7 +1452,7 @@ export function LibraryPanel({ entries, search, saving, onSave, onDelete, onTogg
             <Field label="Slug / लिंक नाम"><input value={draft.slug || ''} onChange={event => update('slug', event.target.value)} className={INPUT_CLASS} placeholder="Automatically created from title" /></Field>
             <Field label="श्रेणी / Category"><select value={draft.category} onChange={event => update('category', event.target.value)} className={INPUT_CLASS}>{LIBRARY_CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
             <Field label="देवता / Deity"><select value={draft.deity} onChange={event => update('deity', event.target.value)} className={INPUT_CLASS}>{['All', 'Maa Rajrajeshwari', 'Shiv', 'Hanuman', 'Ganesh', 'Vishnu', 'Durga'].map(item => <option key={item} value={item}>{item}</option>)}</select></Field>
-            <Field label="भाषा / Language"><select value={language} onChange={event => setLanguage(event.target.value)} className={INPUT_CLASS}>{LANGUAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+            <Field label="भाषा / Language"><select value={language} onChange={event => setLanguageOverride(event.target.value)} className={INPUT_CLASS}>{LANGUAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
             <Field label="Audio URL (optional)"><input type="url" value={draft.audio_url || ''} onChange={event => update('audio_url', event.target.value)} className={INPUT_CLASS} placeholder="https://…" /></Field>
           </div>
           <Field label="पाठ / Devotional text">
@@ -1321,6 +1507,101 @@ function emptyNoticeDraft() {
   return { title: '', body: '', priority: 'normal', show_on_homepage: false, is_active: true };
 }
 
+export function ReviewsPanel({ reviews, search, saving, onToggleApprove, onDelete }) {
+  const [filter, setFilter] = useState('all');
+  const query = search.trim().toLowerCase();
+  const visibleReviews = reviews.filter(review => {
+    const matchesStatus = filter === 'all'
+      || (filter === 'pending' ? !review.is_approved : review.is_approved);
+    const matchesQuery = !query || [
+      review.reviewer_name, review.city, review.puja_name, review.comment
+    ].some(val => String(val || '').toLowerCase().includes(query));
+    return matchesStatus && matchesQuery;
+  });
+
+  return (
+    <Panel
+      title="यजमान समीक्षाएँ / Devotee Reviews"
+      subtitle="Approve submitted ratings before they appear on the public website. Only admins can publish or remove reviews."
+      icon={Star}
+      action={<span className="rounded-full border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-1.5 text-[10px] font-bold text-[#7A1E2D]">{visibleReviews.length} reviews</span>}
+    >
+      <div className="mb-4 flex flex-wrap gap-2">
+        {[
+          ['all', `All (${reviews.length})`],
+          ['pending', `Pending Approval (${reviews.filter(r => !r.is_approved).length})`],
+          ['approved', `Published (${reviews.filter(r => r.is_approved).length})`]
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setFilter(id)}
+            className={`min-h-9 rounded-full border px-3 text-[10px] font-bold transition ${filter === id ? 'border-[#F57C00] bg-[#F57C00]/15 text-[#7A1E2D]' : 'border-[#E4D4B8] text-[#765D64] hover:bg-[#F5E9D1]'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {!visibleReviews.length ? (
+        <EmptyState icon={Star} title="कोई समीक्षा नहीं / No reviews found" description="Submitted devotee reviews will appear here for approval." />
+      ) : (
+        <div className="space-y-3">
+          {visibleReviews.map(review => (
+            <article key={review.id} className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map(star => (
+                        <Star key={star} className={`h-3.5 w-3.5 ${star <= review.rating ? 'fill-[#F57C00] text-[#F57C00]' : 'text-[#D8C6A7]'}`} />
+                      ))}
+                    </div>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${review.is_approved ? 'bg-[#22C55E]/15 text-[#166534]' : 'bg-[#EF4444]/10 text-[#B42318]'}`}>
+                      {review.is_approved ? 'Published' : 'Pending Approval'}
+                    </span>
+                    {review.library_slug && (
+                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                        Library: {review.library_slug === '__library_section__' ? 'Main Library' : review.library_slug}
+                      </span>
+                    )}
+                    {review.is_verified && (
+                      <span className="rounded-full bg-[#F57C00]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#7A1E2D]">
+                        Verified Booking
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-sm font-bold text-[#3D1F2C]">{review.reviewer_name} {review.city ? `· ${review.city}` : ''}</h3>
+                  {review.puja_name && <p className="text-[11px] font-semibold text-[#7A1E2D]">{review.puja_name}</p>}
+                  <p className="text-xs leading-6 text-[#6D5960]">{review.comment}</p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => onToggleApprove(review, !review.is_approved)}
+                    className={review.is_approved ? SECONDARY_BUTTON : 'inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#166534] px-3 text-xs font-bold text-[#DCFCE7] hover:bg-[#15803D]'}
+                  >
+                    {review.is_approved ? <><EyeOff className="h-4 w-4" /> Hide</> : <><Check className="h-4 w-4" /> Approve</>}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => onDelete(review)}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#EF4444]/30 px-3 text-xs font-bold text-[#B42318] hover:bg-[#EF4444]/10"
+                  >
+                    <Trash2 className="h-4 w-4" /> Delete
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 export function SiteUpdatesPanel({ settings, instructions, saving, onSaveSetting, onSaveInstruction, onDeleteInstruction, onUpdateInstruction }) {
   const tickerValue = typeof settings.announcement_ticker === 'string'
     ? settings.announcement_ticker
@@ -1328,34 +1609,33 @@ export function SiteUpdatesPanel({ settings, instructions, saving, onSaveSetting
   const panchangValue = settings.daily_panchang && typeof settings.daily_panchang === 'object'
     ? settings.daily_panchang
     : {};
-  const [ticker, setTicker] = useState(tickerValue);
-  const [panchang, setPanchang] = useState({
+  const upiValue = settings.upi_payment && typeof settings.upi_payment === 'object'
+    ? settings.upi_payment
+    : {};
+  const defaultPanchang = {
     date: panchangValue.date || todayInIndia(),
     tithi: panchangValue.tithi || '',
     nakshatra: panchangValue.nakshatra || '',
     rahukaal: panchangValue.rahukaal || '',
     abhijitMuhurat: panchangValue.abhijitMuhurat || ''
-  });
+  };
+  const [tickerOverride, setTickerOverride] = useState(null);
+  const [panchangOverride, setPanchangOverride] = useState(null);
+  const [upiOverride, setUpiOverride] = useState(null);
+  const ticker = tickerOverride ?? tickerValue;
+  const panchang = panchangOverride ?? defaultPanchang;
+  const upi = upiOverride ?? {
+    upiId: upiValue.upiId || '',
+    payeeName: upiValue.payeeName || 'Maa Rajrajeshwari Puja'
+  };
   const [noticeDraft, setNoticeDraft] = useState(null);
   const [editingNoticeId, setEditingNoticeId] = useState(null);
   const [noticeError, setNoticeError] = useState('');
 
-  useEffect(() => {
-    setTicker(tickerValue);
-  }, [tickerValue]);
-  useEffect(() => {
-    setPanchang({
-      date: panchangValue.date || todayInIndia(),
-      tithi: panchangValue.tithi || '',
-      nakshatra: panchangValue.nakshatra || '',
-      rahukaal: panchangValue.rahukaal || '',
-      abhijitMuhurat: panchangValue.abhijitMuhurat || ''
-    });
-  }, [panchangValue.date, panchangValue.tithi, panchangValue.nakshatra, panchangValue.rahukaal, panchangValue.abhijitMuhurat]);
-
-  const savePanchang = () => {
+  const savePanchang = async () => {
     if (!panchang.date || !panchang.tithi.trim() || !panchang.nakshatra.trim()) return;
-    onSaveSetting('daily_panchang', panchang);
+    const saved = await onSaveSetting('daily_panchang', panchang);
+    if (saved) setPanchangOverride(null);
   };
   const startEditNotice = (notice) => {
     setNoticeDraft({ ...notice });
@@ -1392,26 +1672,49 @@ export function SiteUpdatesPanel({ settings, instructions, saving, onSaveSetting
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel title="ऊपर चलने वाली सूचना / Top ticker" subtitle="The saved message appears in the scrolling strip on the public homepage." icon={Megaphone}>
           <Field label="Ticker संदेश / Announcement">
-            <textarea value={ticker} onChange={event => setTicker(event.target.value)} className={`${TEXTAREA_CLASS} min-h-24`} placeholder="॥ जय गौ माता • जय गोपाल • जय महामायी ॥" />
+            <textarea value={ticker} onChange={event => setTickerOverride(event.target.value)} className={`${TEXTAREA_CLASS} min-h-24`} placeholder="॥ जय गौ माता • जय गोपाल • जय महामायी ॥" />
           </Field>
           <div className="mt-3 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
             <p className="text-[9px] font-bold uppercase tracking-widest text-[#765D64]">Live preview</p>
             <p className="mt-2 truncate text-sm font-bold text-[#7A1E2D]">{ticker || 'Ticker text will appear here.'}</p>
           </div>
-          <div className="mt-4 flex justify-end"><button type="button" disabled={saving} onClick={() => onSaveSetting('announcement_ticker', ticker.trim())} className={PRIMARY_BUTTON}><Save className="h-4 w-4" /> सेव करें / Save ticker</button></div>
+          <div className="mt-4 flex justify-end"><button type="button" disabled={saving} onClick={async () => { const ok = await onSaveSetting('announcement_ticker', ticker.trim()); if (ok) setTickerOverride(null); }} className={PRIMARY_BUTTON}><Save className="h-4 w-4" /> सेव करें / Save ticker</button></div>
         </Panel>
 
         <Panel title="आज का पंचांग / Daily Panchang" subtitle="These values are shown on the homepage quick-access card." icon={CalendarDays}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="तारीख / Date"><input type="date" value={panchang.date} onChange={event => setPanchang(current => ({ ...current, date: event.target.value }))} className={INPUT_CLASS} /></Field>
-            <Field label="तिथि / Tithi"><input value={panchang.tithi} onChange={event => setPanchang(current => ({ ...current, tithi: event.target.value }))} className={INPUT_CLASS} placeholder="शुक्ल पक्ष पंचमी" /></Field>
-            <Field label="नक्षत्र / Nakshatra"><input value={panchang.nakshatra} onChange={event => setPanchang(current => ({ ...current, nakshatra: event.target.value }))} className={INPUT_CLASS} placeholder="रोहिणी" /></Field>
-            <Field label="राहुकाल / Rahukaal"><input value={panchang.rahukaal} onChange={event => setPanchang(current => ({ ...current, rahukaal: event.target.value }))} className={INPUT_CLASS} placeholder="10:30 AM – 12:00 PM" /></Field>
-            <Field label="अभिजित मुहूर्त / Abhijit Muhurat" className="sm:col-span-2"><input value={panchang.abhijitMuhurat} onChange={event => setPanchang(current => ({ ...current, abhijitMuhurat: event.target.value }))} className={INPUT_CLASS} placeholder="11:45 AM – 12:30 PM" /></Field>
+            <Field label="तारीख / Date"><input type="date" value={panchang.date} onChange={event => setPanchangOverride(current => ({ ...(current || panchang), date: event.target.value }))} className={INPUT_CLASS} /></Field>
+            <Field label="तिथि / Tithi"><input value={panchang.tithi} onChange={event => setPanchangOverride(current => ({ ...(current || panchang), tithi: event.target.value }))} className={INPUT_CLASS} placeholder="शुक्ल पक्ष पंचमी" /></Field>
+            <Field label="नक्षत्र / Nakshatra"><input value={panchang.nakshatra} onChange={event => setPanchangOverride(current => ({ ...(current || panchang), nakshatra: event.target.value }))} className={INPUT_CLASS} placeholder="रोहिणी" /></Field>
+            <Field label="राहुकाल / Rahukaal"><input value={panchang.rahukaal} onChange={event => setPanchangOverride(current => ({ ...(current || panchang), rahukaal: event.target.value }))} className={INPUT_CLASS} placeholder="10:30 AM – 12:00 PM" /></Field>
+            <Field label="अभिजित मुहूर्त / Abhijit Muhurat" className="sm:col-span-2"><input value={panchang.abhijitMuhurat} onChange={event => setPanchangOverride(current => ({ ...(current || panchang), abhijitMuhurat: event.target.value }))} className={INPUT_CLASS} placeholder="11:45 AM – 12:30 PM" /></Field>
           </div>
           <div className="mt-4 flex justify-end"><button type="button" disabled={saving || !panchang.tithi.trim() || !panchang.nakshatra.trim()} onClick={savePanchang} className={PRIMARY_BUTTON}><Save className="h-4 w-4" /> पंचांग सेव करें / Save Panchang</button></div>
         </Panel>
       </div>
+
+      <Panel title="UPI भुगतान विवरण / Direct UPI Payment" subtitle="Optional: Set your official UPI ID so devotees paying by UPI see a copyable ID & UPI app button after booking." icon={CircleDollarSign}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="UPI ID (e.g. name@okaxis)"><input value={upi.upiId} onChange={event => setUpiOverride(current => ({ ...(current || upi), upiId: event.target.value }))} className={INPUT_CLASS} placeholder="yourname@upi" /></Field>
+          <Field label="Payee Name / प्राप्तकर्ता"><input value={upi.payeeName} onChange={event => setUpiOverride(current => ({ ...(current || upi), payeeName: event.target.value }))} className={INPUT_CLASS} placeholder="Maa Rajrajeshwari Puja" /></Field>
+        </div>
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={async () => {
+              const ok = await onSaveSetting('upi_payment', {
+                upiId: upi.upiId.trim(),
+                payeeName: upi.payeeName.trim() || 'Maa Rajrajeshwari Puja'
+              });
+              if (ok) setUpiOverride(null);
+            }}
+            className={PRIMARY_BUTTON}
+          >
+            <Save className="h-4 w-4" /> UPI सेटिंग सेव करें / Save UPI
+          </button>
+        </div>
+      </Panel>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
         <Panel title="नई सूचना / Notice board" subtitle="Create festival announcements and pre-Pooja guidance." icon={AlertCircle} action={<button type="button" onClick={startNewNotice} className={SECONDARY_BUTTON}><Plus className="h-4 w-4" /> नया निर्देश / New</button>}>

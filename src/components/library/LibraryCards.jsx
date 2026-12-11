@@ -1,8 +1,8 @@
 import React from 'react';
-import { ArrowUpRight, BookOpen } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Star } from 'lucide-react';
 import { CATEGORY_LABELS } from './libraryLabels';
 
-export function LibraryCard({ item, onOpen }) {
+export function LibraryCard({ item, onOpen, ratingStat }) {
   return (
     <button
       type="button"
@@ -30,8 +30,16 @@ export function LibraryCard({ item, onOpen }) {
           </span>
           <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-[#a83200] opacity-0 transition group-hover:opacity-100" aria-hidden="true" />
         </span>
-        <span className="mt-1 block text-xs font-medium text-[#855e4b]">
-          {CATEGORY_LABELS[item.category] || item.category} <span aria-hidden="true">·</span> {item.deity}
+        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#855e4b]">
+          <span>{CATEGORY_LABELS[item.category] || item.category}</span>
+          <span aria-hidden="true">·</span>
+          <span>{item.deity}</span>
+          {ratingStat && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+              <Star className="h-3 w-3 fill-amber-400 text-amber-500" aria-hidden="true" />
+              {ratingStat.avg} ({ratingStat.count})
+            </span>
+          )}
         </span>
         {item.summary && (
           <span className="mt-2 line-clamp-2 block text-sm leading-6 text-[#66534a]">

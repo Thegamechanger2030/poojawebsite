@@ -1,7 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole, Mail, MessageCircle } from 'lucide-react';
+import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole, Mail, MessageCircle, Minus, Plus, CalendarCheck2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, WHATSAPP_NUMBER } from '../config/contact';
+import { useAuth } from '../context/AuthContext';
+import { calculateOrderPaymentBreakdown } from '../utils/bookingPayment';
 import ProductImage from './ProductImage';
 
 function getTodayInIndia() {
@@ -50,10 +52,15 @@ export default function CartDrawer({
   onClose,
   cartItems,
   onRemoveItem,
+  onUpdateQuantity,
   onClearCart,
   onCreateBooking,
+  onOpenAuth,
+  onNavigateBookings,
+  upiPayment,
   initialPujaMode = 'in-person'
 }) {
+  const { user, profile } = useAuth();
   const [checkoutStep, setCheckoutStep] = useState('cart'); // 'cart' | 'details' | 'success'
   const [submissionError, setSubmissionError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,39 +68,47 @@ export default function CartDrawer({
   const [touched, setTouched] = useState({});
   const submissionLock = useRef(false);
 
-  const [bookingDetails, setBookingDetails] = useState({
-    name: '',
-    phone: '',
-    email: '',
+  const [bookingDetails, setBookingDetails] = useState(() => ({
+    name: profile?.full_name || user?.user_metadata?.full_name || '',
+    phone: profile?.phone || user?.user_metadata?.phone || '',
+    email: profile?.email || user?.email || '',
+    gotra: profile?.gotra || '',
     date: INITIAL_BOOKING_DATE,
-    timeSlot: '08:00 AM - 10:30 AM',
-    city: '',
-    address: '',
-    house: '',
-    locality: '',
-    state: 'Uttar Pradesh',
-    pincode: '',
+    timeSlot: '07:00 AM - 09:30 AM',
+    city: profile?.city || '',
+    address: profile?.address || '',
+    house: profile?.house || '',
+    locality: profile?.locality || '',
+    state: profile?.state || 'Uttar Pradesh',
+    pincode: profile?.pincode || '',
     pujaMode: initialPujaMode,
     language: 'Hindi (हिंदी)',
-    paymentMode: 'upi'
-  });
+    paymentMode: 'upi',
+    upiTxnRef: ''
+  }));
 
   const [confirmedOrder, setConfirmedOrder] = useState(null);
 
-  const totalPrice = cartItems.reduce((acc, item) => acc + (item.price * (item.quantity || 1)), 0);
-  const hasPujaBooking = cartItems.some(item => item.type === 'puja');
+  const paymentBreakdown = calculateOrderPaymentBreakdown(cartItems);
+  const totalPrice = paymentBreakdown.total;
+  const hasPujaBooking = paymentBreakdown.hasPuja;
+  const effectivePaymentMode = hasPujaBooking ? 'upi' : bookingDetails.paymentMode;
+  const confirmedBreakdown = confirmedOrder ? calculateOrderPaymentBreakdown(confirmedOrder.items) : null;
   const confirmedPujas = confirmedOrder?.items.filter(item => item.type === 'puja') || [];
   const priceConfirmationMessage = confirmedOrder && confirmedPujas.length > 0
     ? [
-        'Namaste Pandit ji, please confirm the final price for my puja booking request before I proceed with payment.',
+        'Namaste Pandit ji, please confirm my puja booking request.',
         ...confirmedPujas.map(item => (
-          `- ${item.name}${item.packageName ? ` (${item.packageName})` : ''}: displayed price ₹${Number(item.price).toLocaleString()}${item.quantity > 1 ? ` × ${item.quantity}` : ''}`
+          `- ${item.name}${item.packageName ? ` (${item.packageName})` : ''}: package ₹${Number(item.price).toLocaleString()}${item.quantity > 1 ? ` × ${item.quantity}` : ''}`
         )),
+        `Advance Payable Now: ₹${Number(confirmedBreakdown?.payableNow || 1100).toLocaleString('en-IN')}`,
+        ...(confirmedBreakdown?.balanceOnPoojaDay > 0 ? [`Balance on Pooja Day: ₹${confirmedBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')}`] : []),
+        ...(confirmedOrder.customer.upiTxnRef ? [`UPI UTR / Ref: ${confirmedOrder.customer.upiTxnRef}`] : []),
         `Date: ${confirmedOrder.customer.date}`,
         `Mode: ${confirmedOrder.customer.pujaMode === 'online' ? 'Online' : 'At my location'}`,
         `Name: ${confirmedOrder.customer.name}`,
         `City / location: ${confirmedOrder.customer.city}`,
-        'Please confirm the final amount, including any additional travel or samagri charges.'
+        'Please confirm advance receipt and final arrangements for the puja.'
       ].join('\n')
     : '';
   const whatsappPriceConfirmationUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(priceConfirmationMessage)}`;
@@ -138,7 +153,7 @@ export default function CartDrawer({
     }
 
     if (!details.language) nextErrors.language = 'Please select a pandit language.';
-    if (!details.paymentMode) nextErrors.paymentMode = 'Please select a payment method.';
+    if (!(hasPujaBooking ? 'upi' : details.paymentMode)) nextErrors.paymentMode = 'Please select a payment method.';
     return nextErrors;
   };
 
@@ -193,10 +208,15 @@ export default function CartDrawer({
       : bookingDetails.city;
     const normalizedDetails = {
       ...bookingDetails,
+      paymentMode: effectivePaymentMode,
+      upiTxnRef: bookingDetails.upiTxnRef.trim(),
       name: bookingDetails.name.trim(),
       phone: normalizeIndianPhone(bookingDetails.phone),
       email: bookingDetails.email.trim(),
-      address: fullAddress
+      address: fullAddress,
+      advanceAmount: paymentBreakdown.advanceAmount,
+      balanceOnPoojaDay: paymentBreakdown.balanceOnPoojaDay,
+      payableNow: paymentBreakdown.payableNow
     };
     const orderData = {
       orderId: createOrderId(),
@@ -270,11 +290,13 @@ export default function CartDrawer({
                 <div key={idx} className="bg-white p-3.5 rounded-2xl border border-amber-200 shadow-sm flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     {item.type === 'product' && (
-                      <ProductImage
-                        productId={item.id}
-                        label={item.name}
-                        className="h-14 w-14 shrink-0 rounded-xl border border-amber-200 bg-amber-50 object-contain p-1"
-                      />
+                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-amber-200 bg-amber-50 p-1">
+                        <ProductImage
+                          productId={item.id}
+                          label={item.name}
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
                     )}
                     <div>
                       <span className="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
@@ -284,7 +306,31 @@ export default function CartDrawer({
                       {item.packageName && (
                         <p className="text-[10px] text-rose-900 font-medium">Package: {item.packageName}</p>
                       )}
-                      <p className="text-sm font-bold text-rose-950 font-serif mt-0.5">₹{item.price.toLocaleString()}</p>
+                      <div className="mt-1 flex items-center gap-2">
+                        <p className="text-sm font-bold text-rose-950 font-serif">₹{(item.price * (item.quantity || 1)).toLocaleString()}</p>
+                        {onUpdateQuantity && (
+                          <div className="inline-flex items-center rounded-lg border border-amber-300 bg-amber-50">
+                            <button
+                              type="button"
+                              onClick={() => onUpdateQuantity(idx, -1)}
+                              className="p-1 text-stone-700 hover:bg-amber-100"
+                              aria-label={`Decrease ${item.name} quantity`}
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="px-2 text-[11px] font-bold text-stone-900">{item.quantity || 1}</span>
+                            <button
+                              type="button"
+                              disabled={item.stockQuantity !== null && item.stockQuantity !== undefined && (item.quantity || 1) >= item.stockQuantity}
+                              onClick={() => onUpdateQuantity(idx, 1)}
+                              className="p-1 text-stone-700 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-40"
+                              aria-label={`Increase ${item.name} quantity`}
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -326,9 +372,25 @@ export default function CartDrawer({
                 </div>
               </div>
             )}
-            <div className="bg-amber-100/70 p-3 rounded-xl border border-amber-300 font-medium">
-              <span className="text-stone-600 block">Total Order Value:</span>
-              <span className="text-xl font-bold font-serif text-rose-950">₹{totalPrice.toLocaleString()}</span>
+            <div className="bg-amber-100/70 p-3.5 rounded-xl border border-amber-300 space-y-1.5 font-medium">
+              <div className="flex items-center justify-between text-xs text-stone-700">
+                <span>Total Order Value:</span>
+                <span className="font-bold font-serif text-stone-900">₹{totalPrice.toLocaleString('en-IN')}</span>
+              </div>
+              {hasPujaBooking && (
+                <>
+                  <div className="flex items-center justify-between text-sm font-bold text-rose-950 border-t border-amber-300/70 pt-1.5">
+                    <span>Advance Payable Now (पूजा अग्रिम):</span>
+                    <span className="font-serif text-lg">₹{paymentBreakdown.payableNow.toLocaleString('en-IN')}</span>
+                  </div>
+                  {paymentBreakdown.balanceOnPoojaDay > 0 && (
+                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-900">
+                      <span>Balance on Pooja Day (पूजा वाले दिन देय):</span>
+                      <span>₹{paymentBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
 
             <div className="space-y-3">
@@ -415,6 +477,19 @@ export default function CartDrawer({
                 />
                 <InlineError field="email" errors={errors} />
               </div>
+
+              {hasPujaBooking && (
+                <div>
+                  <label className="block font-semibold text-stone-800 mb-1">Gotra / गोत्र (Optional — Sankalp के लिए)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., Bharadwaj, Kashyap (if known)"
+                    value={bookingDetails.gotra}
+                    onChange={e => updateField('gotra', e.target.value)}
+                    className={fieldClass('gotra')}
+                  />
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -575,21 +650,44 @@ export default function CartDrawer({
                 </div>
               )}
 
-              <div>
-                <label className="block font-semibold text-stone-800 mb-1">Payment Method <span className="text-rose-700">*</span></label>
-                <div className={`grid gap-2 font-medium ${bookingDetails.pujaMode === 'online' ? 'grid-cols-1' : 'grid-cols-2'}`}>
-                  <label className="flex items-center gap-1.5 p-2 bg-white rounded-lg border border-amber-300 cursor-pointer">
-                    <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'upi'} onChange={() => updateField('paymentMode', 'upi')} />
-                    <span>UPI / QR Scan</span>
-                  </label>
+              <div className="space-y-2">
+                <label className="block font-semibold text-stone-800">Payment Method <span className="text-rose-700">*</span></label>
+                {hasPujaBooking ? (
+                  <div className="rounded-xl border border-amber-400 bg-white p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-rose-950">UPI / QR Advance Payment (₹{paymentBreakdown.payableNow.toLocaleString('en-IN')} Now)</span>
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">Mandatory for Puja</span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-stone-600">
+                      पूजा बुकिंग के लिए ₹{paymentBreakdown.advanceAmount.toLocaleString('en-IN')} अग्रिम राशि ऑनलाइन/UPI से अभी देय है{paymentBreakdown.otherSubtotal > 0 ? ` (+ ₹${paymentBreakdown.otherSubtotal.toLocaleString('en-IN')} सामग्री राशि)` : ''}। शेष ₹{paymentBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')} पूजा वाले दिन देय होगा।
+                    </p>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                        UPI UTR / Transaction Ref (वैकल्पिक — यदि अभी भुगतान किया है)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        placeholder="e.g., 432198765432 (or pay on next step)"
+                        value={bookingDetails.upiTxnRef}
+                        onChange={e => updateField('upiTxnRef', e.target.value)}
+                        className={fieldClass('upiTxnRef')}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 font-medium">
+                    <label className="flex items-center gap-1.5 p-2 bg-white rounded-lg border border-amber-300 cursor-pointer">
+                      <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'upi'} onChange={() => updateField('paymentMode', 'upi')} />
+                      <span>UPI / QR Scan</span>
+                    </label>
 
-                  {bookingDetails.pujaMode !== 'online' && (
                     <label className="flex items-center gap-1.5 p-2 bg-white rounded-lg border border-amber-300 cursor-pointer">
                       <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'cash'} onChange={() => updateField('paymentMode', 'cash')} />
-                      <span>{hasPujaBooking ? 'Cash after Puja' : 'Cash on Delivery'}</span>
+                      <span>Cash on Delivery</span>
                     </label>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </div>
           </form>
@@ -604,7 +702,72 @@ export default function CartDrawer({
                 {confirmedOrder.items.some(item => item.type === 'puja') ? 'Booking Request Saved!' : 'Order Request Saved!'}
               </h4>
               <p className="text-xs">Order ID: <strong className="font-mono">{confirmedOrder.orderId}</strong></p>
+              {user && onNavigateBookings ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearCart();
+                    setCheckoutStep('cart');
+                    onClose();
+                    onNavigateBookings();
+                  }}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800"
+                >
+                  <CalendarCheck2 className="h-3.5 w-3.5" />
+                  Track in My Bookings
+                </button>
+              ) : onOpenAuth ? (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-700 bg-white px-3 py-1.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-50"
+                >
+                  Sign in to track bookings anytime
+                </button>
+              ) : null}
             </div>
+
+            {confirmedOrder.customer.paymentMode === 'upi' && (
+              <div className="rounded-2xl border border-amber-400 bg-white p-4 text-stone-900 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-sm text-rose-950">
+                    {confirmedBreakdown?.hasPuja ? `Advance Payment Due Now: ₹${Number(confirmedBreakdown.payableNow).toLocaleString('en-IN')}` : 'Direct UPI Payment Details'}
+                  </p>
+                  {confirmedBreakdown?.balanceOnPoojaDay > 0 && (
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-900">
+                      Rest ₹{confirmedBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')} on Pooja Day
+                    </span>
+                  )}
+                </div>
+                {upiPayment?.upiId ? (
+                  <>
+                    <p className="text-[11px] text-stone-600">
+                      Payable to: <strong>{upiPayment.payeeName || 'Maa Rajrajeshwari Puja'}</strong>
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2">
+                      <span className="font-mono text-xs font-bold text-rose-950">{upiPayment.upiId}</span>
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard?.writeText(upiPayment.upiId)}
+                        className="rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-950 hover:bg-amber-100"
+                      >
+                        Copy UPI ID
+                      </button>
+                    </div>
+                    <a
+                      href={`upi://pay?pa=${encodeURIComponent(upiPayment.upiId)}&pn=${encodeURIComponent(upiPayment.payeeName || 'Maa Rajrajeshwari Puja')}&am=${encodeURIComponent(String(confirmedBreakdown?.payableNow ?? confirmedOrder.total))}&cu=INR&tn=${encodeURIComponent(`Order ${confirmedOrder.orderId}`)}`}
+                      className="btn-primary w-full justify-center py-2.5 text-xs"
+                    >
+                      Open UPI App to Pay ₹{Number(confirmedBreakdown?.payableNow ?? confirmedOrder.total).toLocaleString('en-IN')}
+                    </a>
+                  </>
+                ) : (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-950">
+                    ₹{Number(confirmedBreakdown?.payableNow ?? confirmedOrder.total).toLocaleString('en-IN')} के UPI / QR भुगतान के लिए नीचे दिए WhatsApp बटन पर क्लिक करके पंडित जी से QR प्राप्त करें और बुकिंग नंबर <strong>{confirmedOrder.orderId}</strong> साझा करें।
+                  </p>
+                )}
+              </div>
+            )}
 
             {confirmedPujas.length > 0 && (
               <div className="rounded-2xl border border-amber-400 bg-amber-100 p-4 text-amber-950 space-y-3">
@@ -658,14 +821,28 @@ export default function CartDrawer({
               <span className="font-bold text-stone-800 text-xs block">Order Summary:</span>
               {confirmedOrder.items.map((it, i) => (
                 <div key={i} className="flex justify-between text-xs text-stone-700">
-                  <span>{it.name}</span>
-                  <span className="font-bold font-serif">₹{it.price.toLocaleString()}</span>
+                  <span>{it.name}{(it.quantity || 1) > 1 ? ` × ${it.quantity}` : ''}</span>
+                  <span className="font-bold font-serif">₹{(Number(it.price) * (it.quantity || 1)).toLocaleString('en-IN')}</span>
                 </div>
               ))}
-              <div className="border-t border-stone-200 pt-2 flex justify-between font-bold text-rose-950 text-sm">
+              <div className="border-t border-stone-200 pt-2 flex justify-between font-bold text-stone-800 text-xs">
                 <span>Total Amount</span>
-                <span>₹{confirmedOrder.total.toLocaleString()}</span>
+                <span>₹{confirmedOrder.total.toLocaleString('en-IN')}</span>
               </div>
+              {confirmedBreakdown?.hasPuja && (
+                <>
+                  <div className="flex justify-between font-bold text-rose-950 text-sm">
+                    <span>Advance Payable Now</span>
+                    <span>₹{confirmedBreakdown.payableNow.toLocaleString('en-IN')}</span>
+                  </div>
+                  {confirmedBreakdown.balanceOnPoojaDay > 0 && (
+                    <div className="flex justify-between font-semibold text-emerald-900 text-xs">
+                      <span>Balance on Pooja Day</span>
+                      <span>₹{confirmedBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </div>
         )}
@@ -675,8 +852,17 @@ export default function CartDrawer({
           {checkoutStep === 'cart' && (
             <>
               <div>
-                <span className="text-[10px] text-stone-500 uppercase block font-semibold">Subtotal</span>
-                <span className="text-xl font-bold font-serif text-rose-950">₹{totalPrice.toLocaleString()}</span>
+                <span className="text-[10px] text-stone-500 uppercase block font-semibold">
+                  {hasPujaBooking ? `Payable Now (₹${paymentBreakdown.advanceAmount.toLocaleString('en-IN')} Advance)` : 'Subtotal'}
+                </span>
+                <span className="text-xl font-bold font-serif text-rose-950">
+                  ₹{(hasPujaBooking ? paymentBreakdown.payableNow : totalPrice).toLocaleString('en-IN')}
+                </span>
+                {hasPujaBooking && paymentBreakdown.balanceOnPoojaDay > 0 && (
+                  <span className="block text-[10px] font-semibold text-emerald-800">
+                    Total ₹{totalPrice.toLocaleString('en-IN')} · Rest ₹{paymentBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')} on Pooja Day
+                  </span>
+                )}
               </div>
 
               <button 

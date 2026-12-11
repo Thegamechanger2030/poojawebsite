@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, BookOpenText, Flower2, Flame, Heart, Music2, ScrollText, Search, Sparkles, Sun, X } from 'lucide-react';
+import { ArrowUpRight, BookOpenText, Flower2, Flame, Heart, Music2, ScrollText, Search, Sun, X } from 'lucide-react';
 import { copyLibraryText, createLibraryShareText, readLibraryBookmarks } from '../../lib/libraryStorage';
-import { fetchDailyShloks, fetchLibraryContents, PAGE_SIZE } from '../../lib/library';
+import { fetchDailyShloks, fetchLibraryContents, fetchLibraryRatingStats, PAGE_SIZE } from '../../lib/library';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../context/AuthContext';
 import { LibraryCard, LibraryError, LibrarySkeletons } from './LibraryCards';
+import LibraryRatingsBox from './LibraryRatingsBox';
 import { CATEGORY_LABELS } from './libraryLabels';
 
 const DAILY_CYCLE_DAY = Math.floor(Date.now() / 86400000);
@@ -26,16 +29,17 @@ const CATEGORIES = [
   { id: 'puja_vidhi', label: 'Puja Vidhi', detail: 'Ritual guides', icon: Flower2 }
 ];
 const DEITY_ICONS = {
-  All: Sparkles,
+  All: Flower2,
   'Maa Rajrajeshwari': Flower2,
   Shiv: Flame,
   Hanuman: Sun,
   Ganesh: BookOpenText,
   Durga: Flower2,
-  Vishnu: Sparkles
+  Vishnu: Sun
 };
 
 export default function LibraryPage({ onOpenContent }) {
+  const { user } = useAuth();
   const resultsRef = useRef(null);
   const [heroShlokaIndex, setHeroShlokaIndex] = useState(0);
   const [search, setSearch] = useState('');
@@ -56,6 +60,7 @@ export default function LibraryPage({ onOpenContent }) {
       return { items: [], error: error.message };
     }
   });
+  const [cloudBookmarks, setCloudBookmarks] = useState([]);
   const [recentState, setRecentState] = useState({
     key: '',
     items: [],
@@ -67,6 +72,15 @@ export default function LibraryPage({ onOpenContent }) {
   });
   const [actionMessage, setActionMessage] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [ratingStats, setRatingStats] = useState({});
+
+  useEffect(() => {
+    let active = true;
+    fetchLibraryRatingStats()
+      .then(stats => { if (active) setRatingStats(stats); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [refreshKey]);
   useEffect(() => {
     const timer = window.setInterval(() => {
       setHeroShlokaIndex(index => (index + 1) % HERO_SHLOKAS.length);
@@ -74,11 +88,40 @@ export default function LibraryPage({ onOpenContent }) {
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    if (!user || !supabase) return undefined;
+    let active = true;
+    supabase
+      .from('user_library_bookmarks')
+      .select('content_slug, title, category, created_at')
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!active || error || !data) return;
+        setCloudBookmarks(data.map(row => ({
+          slug: row.content_slug,
+          title: row.title,
+          category: row.category,
+          deity: 'Saved in account',
+          languages: ['hi'],
+          summary: ''
+        })));
+      });
+    return () => { active = false; };
+  }, [user]);
+
   const filterKey = JSON.stringify({ category, deity, language, search: deferredSearch });
   const currentRecent = recentState.key === filterKey
     ? recentState
     : { items: [], count: 0, page: 0, loading: true, loadingMore: false, error: '' };
-  const { items: bookmarks, error: bookmarkError } = bookmarkState;
+  const { items: localBookmarks, error: bookmarkError } = bookmarkState;
+  const bookmarks = React.useMemo(() => {
+    if (!user || !cloudBookmarks.length) return localBookmarks;
+    const seen = new Map(localBookmarks.map(item => [item.slug, item]));
+    for (const item of cloudBookmarks) {
+      if (!seen.has(item.slug)) seen.set(item.slug, item);
+    }
+    return [...seen.values()];
+  }, [cloudBookmarks, localBookmarks, user]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDeferredSearch(search), 220);
@@ -469,7 +512,7 @@ export default function LibraryPage({ onOpenContent }) {
             <LibrarySkeletons count={3} />
           ) : popularItems.length ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {popularItems.map(item => <LibraryCard key={item.id} item={item} onOpen={onOpenContent} />)}
+              {popularItems.map(item => <LibraryCard key={item.id} item={item} ratingStat={ratingStats[item.slug]} onOpen={onOpenContent} />)}
             </div>
           ) : (
             <p className="rounded-2xl border border-dashed border-[#d9c9b4] px-4 py-6 text-sm text-[#80695a]">Popular content will appear here as the library grows.</p>
@@ -496,7 +539,7 @@ export default function LibraryPage({ onOpenContent }) {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {currentRecent.items.map((item, index) => (
                   <div key={item.id} className="library-result-item" style={{ animationDelay: `${Math.min(index * 55, 330)}ms` }}>
-                    <LibraryCard item={item} onOpen={onOpenContent} />
+                    <LibraryCard item={item} ratingStat={ratingStats[item.slug]} onOpen={onOpenContent} />
                   </div>
                 ))}
               </div>
@@ -520,6 +563,11 @@ export default function LibraryPage({ onOpenContent }) {
             </div>
           )}
         </section>
+
+        <LibraryRatingsBox
+          librarySlug="__library_section__"
+          libraryTitle="Digital Sanatan Library"
+        />
       </div>
     </div>
   );

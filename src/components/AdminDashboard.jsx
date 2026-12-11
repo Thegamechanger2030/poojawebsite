@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronRight,
   CircleHelp, Compass, ExternalLink, Home, LoaderCircle, LogOut,
-  Flame, Menu, Package, Search, Settings2, ShieldCheck, X
+  Flame, Menu, Package, Search, Settings2, ShieldCheck, Star, X
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useSiteContent } from '../context/SiteContentContext';
 import {
   BookingsPanel, LibraryPanel, OverviewPanel, ProductsPanel,
-  PoojaServicesPanel, ServiceCatalogPanel, SiteUpdatesPanel
+  PoojaServicesPanel, ReviewsPanel, ServiceCatalogPanel, SiteUpdatesPanel
 } from './admin/AdminPanels';
 
 const NAV_ITEMS = [
@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { id: 'services', label: 'Main services', hindi: 'मुख्य सेवाएँ', icon: Compass },
   { id: 'library', label: 'Digital library', hindi: 'डिजिटल लाइब्रेरी', icon: BookOpen },
   { id: 'store', label: 'Store & stock', hindi: 'सामग्री व रत्न', icon: Package },
+  { id: 'reviews', label: 'Reviews', hindi: 'यजमान समीक्षा', icon: Star },
   { id: 'updates', label: 'Site updates', hindi: 'सूचनाएँ व पंचांग', icon: Settings2 }
 ];
 
@@ -75,7 +76,20 @@ function Spinner({ className = 'h-5 w-5' }) {
   return <LoaderCircle className={`${className} animate-spin`} aria-hidden="true" />;
 }
 
-function AdminLogin({ email, setEmail, password, setPassword, onSubmit, busy, error, configured }) {
+function AdminLogin({
+  email,
+  setEmail,
+  password,
+  setPassword,
+  onSubmit,
+  onResetPassword,
+  resetSent,
+  busy,
+  error,
+  configured
+}) {
+  const [forgotMode, setForgotMode] = useState(false);
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#FFF8EC] px-4 py-10 text-[#3D1F2C]">
       <section className="w-full max-w-md rounded-[2rem] border border-[#E4D4B8] bg-[#FFFCF5] p-6 shadow-2xl shadow-black/30 sm:p-9">
@@ -85,7 +99,7 @@ function AdminLogin({ email, setEmail, password, setPassword, onSubmit, busy, er
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7A1E2D]">Maa Rajrajeshwari Pooja</p>
-            <h1 className="mt-1 text-2xl font-bold">Admin sign in</h1>
+            <h1 className="mt-1 text-2xl font-bold">{forgotMode ? 'Reset admin password' : 'Admin sign in'}</h1>
           </div>
         </div>
         <p className="mb-6 text-sm leading-6 text-[#6D5960]">
@@ -103,41 +117,161 @@ function AdminLogin({ email, setEmail, password, setPassword, onSubmit, busy, er
             <span>{error}</span>
           </div>
         )}
-        <form onSubmit={onSubmit} className="space-y-4">
+        {resetSent && (
+          <div role="status" className="mb-5 flex gap-3 rounded-xl border border-[#22C55E]/40 bg-[#E8F5EA] p-3 text-sm text-[#166534]">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>{resetSent}</span>
+          </div>
+        )}
+        {forgotMode ? (
+          <form onSubmit={onResetPassword} className="space-y-4">
+            <label className="block text-sm font-semibold text-[#7A1E2D]">
+              ईमेल / Admin Email
+              <input
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={event => setEmail(event.target.value)}
+                className="mt-2 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-4 py-3 text-[#3D1F2C] outline-none transition placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/25"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={busy || !configured}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F57C00] px-4 py-3 font-bold text-[#3D1F2C] transition hover:bg-[#FFE2B8] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {busy ? <Spinner /> : <ShieldCheck className="h-5 w-5" />}
+              {busy ? 'Sending link…' : 'Send password reset link'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setForgotMode(false)}
+              className="block w-full text-center text-xs font-semibold text-[#7A1E2D] underline underline-offset-2"
+            >
+              Back to sign in
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={onSubmit} className="space-y-4">
+            <label className="block text-sm font-semibold text-[#7A1E2D]">
+              ईमेल / Email
+              <input
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={event => setEmail(event.target.value)}
+                className="mt-2 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-4 py-3 text-[#3D1F2C] outline-none transition placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/25"
+              />
+            </label>
+            <label className="block text-sm font-semibold text-[#7A1E2D]">
+              पासवर्ड / Password
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={event => setPassword(event.target.value)}
+                className="mt-2 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-4 py-3 text-[#3D1F2C] outline-none transition placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/25"
+              />
+            </label>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setForgotMode(true)}
+                className="text-xs font-semibold text-[#7A1E2D] underline underline-offset-2 hover:text-[#A83200]"
+              >
+                Forgot password?
+              </button>
+            </div>
+            <button
+              type="submit"
+              disabled={busy || !configured}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F57C00] px-4 py-3 font-bold text-[#3D1F2C] transition hover:bg-[#FFE2B8] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {busy ? <Spinner /> : <ShieldCheck className="h-5 w-5" />}
+              {busy ? 'Signing in…' : 'सुरक्षित लॉगिन / Sign in securely'}
+            </button>
+          </form>
+        )}
+        <p className="mt-6 text-center text-xs leading-5 text-[#765D64]">
+          Access is checked against the protected Supabase admin list.
+        </p>
+      </section>
+    </main>
+  );
+}
+
+function AdminRecoveryForm({ onUpdatePassword, busy, error }) {
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [localError, setLocalError] = useState('');
+
+  const submit = (event) => {
+    event.preventDefault();
+    if (newPassword.length < 8) {
+      setLocalError('Password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setLocalError('Passwords do not match.');
+      return;
+    }
+    setLocalError('');
+    onUpdatePassword(newPassword);
+  };
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#FFF8EC] px-4 py-10 text-[#3D1F2C]">
+      <section className="w-full max-w-md rounded-[2rem] border border-[#E4D4B8] bg-[#FFFCF5] p-6 shadow-2xl shadow-black/30 sm:p-9">
+        <div className="mb-6 flex items-center gap-4">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#F57C00]/50 bg-[#F5E9D1] text-[#7A1E2D]">
+            <ShieldCheck className="h-7 w-7" />
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7A1E2D]">Maa Rajrajeshwari Pooja</p>
+            <h1 className="mt-1 text-2xl font-bold">Set new admin password</h1>
+          </div>
+        </div>
+        {(localError || error) && (
+          <div role="alert" className="mb-5 flex gap-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-sm text-[#B42318]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>{localError || error}</span>
+          </div>
+        )}
+        <form onSubmit={submit} className="space-y-4">
           <label className="block text-sm font-semibold text-[#7A1E2D]">
-            ईमेल / Email
+            New Password
             <input
-              type="email"
-              autoComplete="username"
+              type="password"
               required
-              value={email}
-              onChange={event => setEmail(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-4 py-3 text-[#3D1F2C] outline-none transition placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/25"
+              minLength={8}
+              value={newPassword}
+              onChange={event => setNewPassword(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-4 py-3 text-[#3D1F2C] outline-none"
             />
           </label>
           <label className="block text-sm font-semibold text-[#7A1E2D]">
-            पासवर्ड / Password
+            Confirm Password
             <input
               type="password"
-              autoComplete="current-password"
               required
-              value={password}
-              onChange={event => setPassword(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-4 py-3 text-[#3D1F2C] outline-none transition placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/25"
+              minLength={8}
+              value={confirmPassword}
+              onChange={event => setConfirmPassword(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-4 py-3 text-[#3D1F2C] outline-none"
             />
           </label>
           <button
             type="submit"
-            disabled={busy || !configured}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F57C00] px-4 py-3 font-bold text-[#3D1F2C] transition hover:bg-[#FFE2B8] disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={busy}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F57C00] px-4 py-3 font-bold text-[#3D1F2C] transition hover:bg-[#FFE2B8] disabled:opacity-50"
           >
             {busy ? <Spinner /> : <ShieldCheck className="h-5 w-5" />}
-            {busy ? 'Signing in…' : 'सुरक्षित लॉगिन / Sign in securely'}
+            {busy ? 'Updating…' : 'Update Password'}
           </button>
         </form>
-        <p className="mt-6 text-center text-xs leading-5 text-[#765D64]">
-          Access is checked against the protected Supabase admin list.
-        </p>
       </section>
     </main>
   );
@@ -265,10 +399,12 @@ function SideNavigation({ activeView, onNavigate, onSignOut, mobile = false, onC
 export default function AdminDashboard() {
   const { content, refreshContent, refreshSiteUpdates, saveCollection, isConfigured } = useSiteContent();
   const [session, setSession] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
-  const [adminChecked, setAdminChecked] = useState(false);
+  const [authLoading, setAuthLoading] = useState(Boolean(supabase));
+  const [adminChecked, setAdminChecked] = useState(!supabase);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [resetSent, setResetSent] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [activeView, setActiveView] = useState('overview');
@@ -281,10 +417,12 @@ export default function AdminDashboard() {
   const [toast, setToast] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const [bookings, setBookings] = useState([]);
+  const [hasMoreBookings, setHasMoreBookings] = useState(false);
   const [partners, setPartners] = useState([]);
   const [databaseServices, setDatabaseServices] = useState([]);
   const [databaseProducts, setDatabaseProducts] = useState([]);
   const [libraryEntries, setLibraryEntries] = useState([]);
+  const [reviews, setReviews] = useState([]);
   const [settings, setSettings] = useState({});
   const [instructions, setInstructions] = useState([]);
 
@@ -298,11 +436,7 @@ export default function AdminDashboard() {
   );
 
   useEffect(() => {
-    if (!supabase) {
-      setAuthLoading(false);
-      setAdminChecked(true);
-      return undefined;
-    }
+    if (!supabase) return undefined;
 
     let active = true;
     supabase.auth.getSession().then(({ data, error }) => {
@@ -319,8 +453,11 @@ export default function AdminDashboard() {
       setAdminChecked(true);
     });
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+      }
       setSession(nextSession);
       setAdminChecked(!nextSession);
       setIsAdmin(false);
@@ -334,10 +471,7 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    if (!session || !supabase) {
-      setIsAdmin(false);
-      return undefined;
-    }
+    if (!session || !supabase) return undefined;
     let active = true;
 
     async function checkAdminAccess() {
@@ -392,6 +526,7 @@ export default function AdminDashboard() {
         ['digital library', supabase.from('library_contents').select('*').order('created_at', { ascending: false }).limit(500)],
         ['site settings', supabase.from('site_settings').select('setting_key, value')],
         ['important instructions', supabase.from('important_instructions').select('*').order('created_at', { ascending: false })],
+        ['reviews', supabase.from('reviews').select('*').order('created_at', { ascending: false }).limit(500)],
         ['Supabase connection', supabase.from('site_content').select('content_key').limit(1)]
       ];
       const results = await Promise.all(queries.map(([, query]) => query));
@@ -414,15 +549,20 @@ export default function AdminDashboard() {
       const libraryRows = read(4, 'Digital library');
       const settingRows = read(5, 'Site settings');
       const instructionRows = read(6, 'Important instructions');
-      const connectionRows = read(7, 'Supabase connection');
+      const reviewRows = read(7, 'Reviews');
+      const connectionRows = read(8, 'Supabase connection');
 
-      if (bookingRows) setBookings(bookingRows);
+      if (bookingRows) {
+        setBookings(bookingRows);
+        setHasMoreBookings(bookingRows.length === 1000);
+      }
       if (partnerRows) setPartners(partnerRows);
       if (serviceRows) setDatabaseServices(serviceRows);
       if (productRows) setDatabaseProducts(productRows);
       if (libraryRows) setLibraryEntries(libraryRows);
       if (settingRows) setSettings(Object.fromEntries(settingRows.map(row => [row.setting_key, row.value])));
       if (instructionRows) setInstructions(instructionRows);
+      if (reviewRows) setReviews(reviewRows);
       setConnected(Boolean(connectionRows));
       setDataErrors(errors);
       if (errors.length) {
@@ -480,6 +620,7 @@ export default function AdminDashboard() {
     if (!supabase) return;
     setSavingAction('Sign in');
     setAuthError('');
+    setResetSent('');
     try {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) setAuthError(error.message);
@@ -489,6 +630,57 @@ export default function AdminDashboard() {
     } finally {
       setSavingAction('');
     }
+  };
+
+  const handleResetPassword = async (event) => {
+    event.preventDefault();
+    if (!supabase) return;
+    setSavingAction('Reset password');
+    setAuthError('');
+    setResetSent('');
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/admin`
+      });
+      if (error) setAuthError(error.message);
+      else setResetSent('Password reset link sent to your email. Open the link to set a new admin password.');
+    } catch (error) {
+      setAuthError(error.message || 'Could not send reset email.');
+    } finally {
+      setSavingAction('');
+    }
+  };
+
+  const handleUpdatePassword = async (newPassword) => {
+    if (!supabase) return;
+    setSavingAction('Update password');
+    setAuthError('');
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) setAuthError(error.message);
+      else {
+        setRecoveryMode(false);
+        setToast({ type: 'success', title: 'Password updated', message: 'Your admin password has been changed.' });
+      }
+    } catch (error) {
+      setAuthError(error.message || 'Could not update password.');
+    } finally {
+      setSavingAction('');
+    }
+  };
+
+  const loadMoreBookings = async () => {
+    if (!supabase) return;
+    await executeAction('Load bookings', async () => {
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .range(bookings.length, bookings.length + 999);
+      if (error) throw error;
+      setBookings(current => [...current, ...(data || [])]);
+      setHasMoreBookings((data || []).length === 1000);
+    }, 'More bookings loaded');
   };
 
   const handleSignOut = async () => {
@@ -508,6 +700,48 @@ export default function AdminDashboard() {
     }
   };
 
+  const sendRatingInviteEmail = async (booking, { silentToast = false } = {}) => {
+    try {
+      const { data, error } = await supabase.functions.invoke('send-completion-review-email', {
+        body: { bookingId: booking.id, origin: window.location.origin }
+      });
+      if (error) throw error;
+      if (data?.sent) {
+        const sentAt = new Date().toISOString();
+        setBookings(current => current.map(item => (
+          item.id === booking.id ? { ...item, review_email_sent_at: sentAt } : item
+        )));
+        setToast({
+          type: 'success',
+          title: 'Rating link email sent',
+          message: `Sent review link to ${data.to}`
+        });
+        return data;
+      }
+      if (!silentToast) {
+        const mailtoUrl = data?.to && data?.reviewUrl
+          ? `mailto:${data.to}?subject=${encodeURIComponent(data.subject || 'Rate your experience')}&body=${encodeURIComponent(data.textBody || data.reviewUrl)}`
+          : '';
+        if (mailtoUrl && data?.reason === 'RESEND_API_KEY_NOT_CONFIGURED') {
+          window.open(mailtoUrl, '_blank', 'noopener,noreferrer');
+        }
+        setToast({
+          type: 'success',
+          title: 'Rating link ready',
+          message: data?.reason === 'RESEND_API_KEY_NOT_CONFIGURED'
+            ? 'Direct link ready (Email app / Copy / WhatsApp below). Add RESEND_API_KEY secret in Supabase for automatic background email.'
+            : (data?.detail || data?.reason || 'Use Copy or WhatsApp Rating Link on the booking card.')
+        });
+      }
+      return data;
+    } catch (err) {
+      if (!silentToast) {
+        showError('Could not send rating email', err);
+      }
+      return null;
+    }
+  };
+
   const updateBookingStatus = async (booking, nextStatus) => {
     const performUpdate = async () => {
       const { error } = await supabase
@@ -515,7 +749,29 @@ export default function AdminDashboard() {
         .update({ status: nextStatus })
         .eq('id', booking.id);
       if (error) throw error;
-      setBookings(current => current.map(item => item.id === booking.id ? { ...item, status: nextStatus } : item));
+      const updatedBooking = { ...booking, status: nextStatus };
+      setBookings(current => current.map(item => item.id === booking.id ? updatedBooking : item));
+
+      if (nextStatus === 'completed') {
+        const mailResult = await sendRatingInviteEmail(updatedBooking, { silentToast: true });
+        if (mailResult?.sent) {
+          setToast({
+            type: 'success',
+            title: 'Completed & rating email sent',
+            message: `Rating link emailed to ${mailResult.to}`
+          });
+          return { skipDefaultToast: true };
+        }
+        setToast({
+          type: 'success',
+          title: 'Service marked completed',
+          message: mailResult?.reviewUrl
+            ? 'Rating link generated! Use Email / Copy / WhatsApp on this card (or add RESEND_API_KEY in Supabase for auto email).'
+            : 'Service completed.'
+        });
+        return { skipDefaultToast: true };
+      }
+      return undefined;
     };
     if (nextStatus === 'cancelled') {
       requestConfirmation({
@@ -529,8 +785,80 @@ export default function AdminDashboard() {
       });
       return;
     }
-    await executeAction('Update booking', performUpdate, 'Booking status updated');
+    setSavingAction('Update booking');
+    try {
+      const res = await performUpdate();
+      if (!res?.skipDefaultToast) {
+        setToast({ type: 'success', title: 'Booking status updated', message: '' });
+      }
+    } catch (error) {
+      showError('Update booking failed', error);
+    } finally {
+      setSavingAction('');
+    }
   };
+
+  const updateBookingPaymentStatus = async (booking, nextPaymentStatus) => executeAction('Update payment', async () => {
+    const { error } = await supabase
+      .from('bookings')
+      .update({ payment_status: nextPaymentStatus })
+      .eq('id', booking.id);
+    if (error) throw error;
+    setBookings(current => current.map(item => item.id === booking.id ? { ...item, payment_status: nextPaymentStatus } : item));
+  }, 'Payment status updated');
+
+  const assignPartnerToBooking = async (booking, partnerId) => executeAction('Assign partner', async () => {
+    const nextPartnerId = partnerId || null;
+    const { error } = await supabase
+      .from('bookings')
+      .update({ assigned_partner_id: nextPartnerId })
+      .eq('id', booking.id);
+    if (error) throw error;
+    setBookings(current => current.map(item => item.id === booking.id ? { ...item, assigned_partner_id: nextPartnerId } : item));
+  }, 'Partner assignment updated');
+
+  const deleteService = (record) => requestConfirmation({
+    title: 'पूजा सेवा हटाएँ? / Delete Pooja service?',
+    message: `“${record.name}” को डेटाबेस से स्थायी रूप से हटाया जाएगा।`,
+    danger: true,
+    confirmLabel: 'हटाएँ / Delete',
+    actionLabel: 'Delete Pooja',
+    successTitle: 'Pooja deleted',
+    action: async () => {
+      const { error } = await supabase.from('pooja_services').delete().eq('id', record.id);
+      if (error) throw error;
+      setDatabaseServices(current => current.filter(item => item.id !== record.id));
+      await refreshContent();
+    }
+  });
+
+  const deleteProduct = (record) => requestConfirmation({
+    title: 'उत्पाद हटाएँ? / Delete product?',
+    message: `“${record.name}” को स्टोर से स्थायी रूप से हटाया जाएगा।`,
+    danger: true,
+    confirmLabel: 'हटाएँ / Delete',
+    actionLabel: 'Delete product',
+    successTitle: 'Product deleted',
+    action: async () => {
+      const { error } = await supabase.from('products').delete().eq('id', record.id);
+      if (error) throw error;
+      setDatabaseProducts(current => current.filter(item => item.id !== record.id));
+      await refreshContent();
+    }
+  });
+
+  const deleteServiceCatalogItem = (service) => requestConfirmation({
+    title: 'मुख्य सेवा हटाएँ? / Delete main service?',
+    message: `“${service.titleHindi || service.titleEng}” को होमपेज से हटाया जाएगा।`,
+    danger: true,
+    confirmLabel: 'हटाएँ / Delete',
+    actionLabel: 'Delete service',
+    successTitle: 'Service removed',
+    action: async () => {
+      const next = (content.services || []).filter(item => item.id !== service.id);
+      await saveCollection('services', next);
+    }
+  });
 
   const saveService = async (record) => executeAction('Save Pooja', async () => {
     const { data, error } = await supabase.from('pooja_services').upsert(record, { onConflict: 'id' }).select('*').single();
@@ -629,6 +957,26 @@ export default function AdminDashboard() {
     await refreshSiteUpdates();
   }, 'सूचना सेव हुई / Notice saved');
 
+  const toggleReviewApproval = async (review, nextApproved) => executeAction('Update review', async () => {
+    const { error } = await supabase.from('reviews').update({ is_approved: nextApproved }).eq('id', review.id);
+    if (error) throw error;
+    setReviews(current => current.map(item => item.id === review.id ? { ...item, is_approved: nextApproved } : item));
+  }, nextApproved ? 'समीक्षा प्रकाशित / Review approved' : 'समीक्षा छुपाई गई / Review hidden');
+
+  const deleteReview = (review) => requestConfirmation({
+    title: 'समीक्षा हटाएँ? / Delete review?',
+    message: `${review.reviewer_name} की समीक्षा स्थायी रूप से हटाई जाएगी।`,
+    danger: true,
+    confirmLabel: 'हटाएँ / Delete',
+    actionLabel: 'Delete review',
+    successTitle: 'Review deleted',
+    action: async () => {
+      const { error } = await supabase.from('reviews').delete().eq('id', review.id);
+      if (error) throw error;
+      setReviews(current => current.filter(item => item.id !== review.id));
+    }
+  });
+
   const deleteInstruction = (instruction) => requestConfirmation({
     title: 'सूचना हटाएँ? / Delete notice?',
     message: `“${instruction.title}” को स्थायी रूप से हटाया जाएगा।`,
@@ -708,13 +1056,16 @@ export default function AdminDashboard() {
         .map(item => ({ id: item.id, title: item.name, detail: 'Store product', view: 'store' })),
       ...libraryEntries
         .filter(item => [item.title, item.slug, item.deity, item.category].some(value => String(value || '').toLowerCase().includes(query)))
-        .map(item => ({ id: item.id, title: item.title, detail: 'Digital library', view: 'library' }))
+        .map(item => ({ id: item.id, title: item.title, detail: 'Digital library', view: 'library' })),
+      ...reviews
+        .filter(item => [item.reviewer_name, item.city, item.puja_name, item.comment].some(value => String(value || '').toLowerCase().includes(query)))
+        .map(item => ({ id: item.id, title: item.reviewer_name, detail: `${item.rating}★ · Review`, view: 'reviews' }))
     ];
     return results.slice(0, 7);
-  }, [bookings, content.services, globalSearch, libraryEntries, productRecords, serviceRecords]);
+  }, [bookings, content.services, globalSearch, libraryEntries, productRecords, reviews, serviceRecords]);
 
   if (!isConfigured || !supabase) {
-    return <AdminLogin configured={false} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={handleSignIn} busy={false} error={authError} />;
+    return <AdminLogin configured={false} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={handleSignIn} onResetPassword={handleResetPassword} resetSent={resetSent} busy={false} error={authError} />;
   }
   if (authLoading) {
     return (
@@ -724,7 +1075,7 @@ export default function AdminDashboard() {
     );
   }
   if (!session) {
-    return <AdminLogin configured email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={handleSignIn} busy={savingAction === 'Sign in'} error={authError} />;
+    return <AdminLogin configured email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={handleSignIn} onResetPassword={handleResetPassword} resetSent={resetSent} busy={savingAction === 'Sign in' || savingAction === 'Reset password'} error={authError} />;
   }
   if (!adminChecked) {
     return (
@@ -734,18 +1085,22 @@ export default function AdminDashboard() {
     );
   }
   if (!isAdmin) {
-    return <AdminLogin configured email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={handleSignIn} busy={savingAction === 'Sign in'} error={authError} />;
+    return <AdminLogin configured email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={handleSignIn} onResetPassword={handleResetPassword} resetSent={resetSent} busy={savingAction === 'Sign in' || savingAction === 'Reset password'} error={authError} />;
+  }
+  if (recoveryMode) {
+    return <AdminRecoveryForm onUpdatePassword={handleUpdatePassword} busy={savingAction === 'Update password'} error={authError} />;
   }
 
   const activeSection = NAV_ITEMS.find(item => item.id === activeView) || NAV_ITEMS[0];
   const ActiveIcon = activeSection.icon;
   const visiblePanel = {
     overview: <OverviewPanel bookings={bookings} products={productRecords} libraryEntries={libraryEntries} services={serviceRecords} onNavigate={setActiveView} onConfirmBooking={booking => updateBookingStatus(booking, 'confirmed')} onRestock={restockProduct} />,
-    bookings: <BookingsPanel bookings={bookings} partners={partners} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onReviewPartner={reviewPartner} onOpenDocument={openPartnerDocument} />,
-    poojas: <PoojaServicesPanel records={serviceRecords} search={globalSearch} saving={savingAction.includes('Save Pooja')} onSave={saveService} />,
-    services: <ServiceCatalogPanel records={content.services || []} search={globalSearch} saving={savingAction.includes('Save service')} onSave={saveServiceCatalog} />,
+    bookings: <BookingsPanel bookings={bookings} partners={partners} hasMoreBookings={hasMoreBookings} onLoadMoreBookings={loadMoreBookings} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onPaymentStatusChange={updateBookingPaymentStatus} onAssignPartner={assignPartnerToBooking} onSendRatingEmail={booking => executeAction('Send rating email', () => sendRatingInviteEmail(booking), 'Rating link processed')} onReviewPartner={reviewPartner} onOpenDocument={openPartnerDocument} />,
+    poojas: <PoojaServicesPanel records={serviceRecords} search={globalSearch} saving={savingAction.includes('Save Pooja') || savingAction.includes('Delete Pooja')} onSave={saveService} onDelete={deleteService} />,
+    services: <ServiceCatalogPanel records={content.services || []} search={globalSearch} saving={savingAction.includes('Save service') || savingAction.includes('Delete service')} onSave={saveServiceCatalog} onDelete={deleteServiceCatalogItem} />,
     library: <LibraryPanel entries={libraryEntries} search={globalSearch} saving={savingAction.includes('library') || savingAction.includes('Shlok') || savingAction.includes('popularity')} onSave={saveLibraryEntry} onDelete={deleteLibraryEntry} onTogglePopular={togglePopular} onSetDailyShlok={setDailyShlok} />,
-    store: <ProductsPanel records={productRecords} search={globalSearch} saving={savingAction.includes('product')} onSave={saveProduct} />,
+    store: <ProductsPanel records={productRecords} search={globalSearch} saving={savingAction.includes('product')} onSave={saveProduct} onDelete={deleteProduct} />,
+    reviews: <ReviewsPanel reviews={reviews} search={globalSearch} saving={savingAction.includes('review')} onToggleApprove={toggleReviewApproval} onDelete={deleteReview} />,
     updates: <SiteUpdatesPanel settings={settings} instructions={instructions} saving={savingAction.includes('setting') || savingAction.includes('notice')} onSaveSetting={saveSetting} onSaveInstruction={saveInstruction} onDeleteInstruction={deleteInstruction} onUpdateInstruction={updateInstruction} />
   }[activeView];
 

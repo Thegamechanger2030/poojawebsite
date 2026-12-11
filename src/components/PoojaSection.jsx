@@ -392,6 +392,9 @@ export default function PoojaSection({
                       {isEpooja ? 'ई-पूजा का शुरुआती मूल्य' : 'Starting Price'}
                     </span>
                     <span className="text-xl font-bold text-[#D94E1F] font-serif">₹{puja.startingPrice.toLocaleString()}</span>
+                    <span className="block text-[10px] font-semibold text-emerald-800">
+                      Advance ₹{Math.min(Number(puja.startingPrice) || 1100, 1100).toLocaleString('en-IN')} · Rest on Pooja Day
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-2">

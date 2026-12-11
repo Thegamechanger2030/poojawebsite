@@ -19,9 +19,26 @@ const HinduPanchangCalendar = lazy(() => import('./components/HinduPanchangCalen
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
 const LibraryPage = lazy(() => import('./components/library/LibraryPage'));
 const LibraryReader = lazy(() => import('./components/library/LibraryReader'));
+const AccountModal = lazy(() => import('./components/AccountModal'));
+const MyBookingsPage = lazy(() => import('./components/MyBookingsPage'));
+const PartnerPortal = lazy(() => import('./components/PartnerPortal'));
+const Reviews = lazy(() => import('./components/Reviews'));
 
 import { DEFAULT_LOCATION } from './data/panchang';
 import { useSiteContent } from './context/SiteContentContext';
+
+const CART_STORAGE_KEY = 'maa-rajrajeshwari-cart';
+
+function readStoredCart() {
+  try {
+    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 function getLibrarySlug() {
   const match = window.location.pathname.match(/^\/library\/([^/]+)\/?$/);
@@ -31,6 +48,8 @@ function getLibrarySlug() {
 function getInitialTab() {
   if (window.location.pathname === '/admin') return 'admin';
   if (window.location.hash === '#admin') return 'admin';
+  if (window.location.pathname === '/my-bookings') return 'my-bookings';
+  if (window.location.pathname === '/partner') return 'partner';
   return /^\/library(?:\/|$)/.test(window.location.pathname) ? 'library' : 'home';
 }
 
@@ -46,7 +65,7 @@ export default function App() {
     setActiveTabState('library');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const setActiveTab = (tab) => {
+  const setActiveTab = (tab, { scrollToTop = true } = {}) => {
     if (tab === 'library') {
       navigateToLibrary();
       return;
@@ -55,7 +74,13 @@ export default function App() {
     if (tab === 'admin' && window.location.pathname !== '/admin') {
       window.history.pushState(null, '', '/admin');
       setLibrarySlug(null);
-    } else if (tab !== 'admin' && window.location.pathname === '/admin') {
+    } else if (tab === 'my-bookings' && window.location.pathname !== '/my-bookings') {
+      window.history.pushState(null, '', '/my-bookings');
+      setLibrarySlug(null);
+    } else if (tab === 'partner' && window.location.pathname !== '/partner') {
+      window.history.pushState(null, '', '/partner');
+      setLibrarySlug(null);
+    } else if (!['admin', 'my-bookings', 'partner'].includes(tab) && ['/admin', '/my-bookings', '/partner'].includes(window.location.pathname)) {
       window.history.pushState(null, '', '/');
       setLibrarySlug(null);
     } else if (tab !== 'admin' && /^\/library(?:\/|$)/.test(window.location.pathname)) {
@@ -67,18 +92,22 @@ export default function App() {
     if (tab !== 'admin' && window.location.hash === '#admin') {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     }
+    if (scrollToTop && tab !== 'admin') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
   const [selectedCity, setSelectedCity] = useState('Bareilly (बरेली)');
   const [panchangLocation, setPanchangLocation] = useState(DEFAULT_LOCATION);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Cart State
-  const [cartItems, setCartItems] = useState([]);
+  // Cart State (persisted in localStorage)
+  const [cartItems, setCartItems] = useState(readStoredCart);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
 
   // Modals
   const [selectedPujaDetail, setSelectedPujaDetail] = useState(null);
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   // Toast message
   const [toastMessage, setToastMessage] = useState(null);
@@ -96,38 +125,83 @@ export default function App() {
     };
   }, []);
 
+  React.useEffect(() => {
+    try {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [cartItems]);
+
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  // Add Product to Cart
+  // Add Product to Cart (merge quantities if already in cart and enforce stock limit)
   const handleAddToCartProduct = (product) => {
-    const newItem = {
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      type: 'product',
-      quantity: 1
-    };
-    setCartItems([...cartItems, newItem]);
+    const maxStock = product.stockQuantity !== null && product.stockQuantity !== undefined
+      ? Number(product.stockQuantity)
+      : null;
+    if (maxStock !== null && maxStock <= 0) {
+      showToast(`"${product.name}" is currently out of stock.`);
+      return;
+    }
+
+    const existing = cartItems.find(item => item.type === 'product' && item.id === product.id);
+    if (existing && maxStock !== null && (existing.quantity || 1) >= maxStock) {
+      showToast(`Only ${maxStock} unit(s) of "${product.name}" available in stock.`);
+      return;
+    }
+
+    setCartItems(current => {
+      const existingIndex = current.findIndex(item => item.type === 'product' && item.id === product.id);
+      if (existingIndex >= 0) {
+        return current.map((item, idx) => idx === existingIndex ? { ...item, quantity: (item.quantity || 1) + 1, stockQuantity: maxStock } : item);
+      }
+      return [...current, {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        type: 'product',
+        quantity: 1,
+        stockQuantity: maxStock
+      }];
+    });
     showToast(`Added "${product.name}" to cart!`);
   };
 
-  // Add Puja Package to Cart
+  // Add Puja Package to Cart (merge if same puja & package)
   const handleBookPujaPackage = (puja, selectedPackage) => {
-    const newItem = {
-      id: `${puja.id}-${selectedPackage.name}`,
-      name: `${puja.name}`,
-      packageName: selectedPackage.name,
-      price: selectedPackage.price,
-      type: 'puja',
-      quantity: 1
-    };
-    setCartItems([...cartItems, newItem]);
+    const itemId = `${puja.id}-${selectedPackage.name}`;
+    setCartItems(current => {
+      const existingIndex = current.findIndex(item => item.type === 'puja' && item.id === itemId);
+      if (existingIndex >= 0) {
+        return current.map((item, idx) => idx === existingIndex ? { ...item, quantity: (item.quantity || 1) + 1 } : item);
+      }
+      return [...current, {
+        id: itemId,
+        name: `${puja.name}`,
+        packageName: selectedPackage.name,
+        price: selectedPackage.price,
+        type: 'puja',
+        quantity: 1
+      }];
+    });
     setSelectedPujaDetail(null);
     setCartDrawerOpen(true);
     showToast(`Added ${puja.name} (${selectedPackage.name}) to booking cart!`);
+  };
+
+  const handleUpdateCartQuantity = (index, delta) => {
+    setCartItems(current => current.flatMap((item, idx) => {
+      if (idx !== index) return [item];
+      const nextQty = (item.quantity || 1) + delta;
+      if (delta > 0 && item.stockQuantity !== null && item.stockQuantity !== undefined && nextQty > item.stockQuantity) {
+        return [item];
+      }
+      return nextQty <= 0 ? [] : [{ ...item, quantity: nextQty }];
+    }));
   };
 
   const handleRemoveCartItem = (index) => {
@@ -150,7 +224,7 @@ export default function App() {
   };
 
   const navigateToSection = (tab, sectionId) => {
-    setActiveTab(tab);
+    setActiveTab(tab, { scrollToTop: false });
     let attempts = 0;
     const scrollToTarget = () => {
       const target = document.getElementById(sectionId);
@@ -162,7 +236,7 @@ export default function App() {
       }
 
       attempts += 1;
-      if (attempts < 60) {
+      if (attempts < 300) {
         window.requestAnimationFrame(scrollToTarget);
       } else {
         console.error(`Service navigation target "${sectionId}" was not found.`);
@@ -216,9 +290,10 @@ export default function App() {
       <Header 
         setActiveTab={setActiveTab}
         onNavigateToSection={navigateToSection}
-        cartCount={cartItems.length}
+        cartCount={cartItems.reduce((sum, item) => sum + (item.quantity || 1), 0)}
         onOpenCart={() => setCartDrawerOpen(true)}
         onOpenPartnerModal={() => setPartnerModalOpen(true)}
+        onOpenAuth={() => setAuthModalOpen(true)}
         tickerText={siteSettings.announcement_ticker}
         selectedCity={selectedCity}
         setSelectedCity={setSelectedCity}
@@ -273,6 +348,9 @@ export default function App() {
               onAddToCart={handleAddToCartProduct} 
               searchQuery={searchQuery}
             />
+            <Suspense fallback={<div className="min-h-[200px]" aria-label="Loading reviews" />}>
+              <Reviews />
+            </Suspense>
             <Suspense fallback={<div className="min-h-[240px]" aria-label="Loading panchang" />}>
               <HinduPanchangCalendar
                 location={panchangLocation}
@@ -317,6 +395,7 @@ export default function App() {
         {activeTab === 'gemstones' && (
           <div className="py-8">
             <Shop
+              key="gemstones"
               products={content.products}
               onAddToCart={handleAddToCartProduct}
               searchQuery=""
@@ -343,6 +422,7 @@ export default function App() {
         {activeTab === 'shop' && (
           <div className="py-8">
             <Shop 
+              key="shop"
               products={content.products}
               onAddToCart={handleAddToCartProduct} 
               searchQuery={searchQuery}
@@ -372,15 +452,34 @@ export default function App() {
           </Suspense>
         )}
 
+        {activeTab === 'my-bookings' && (
+          <Suspense fallback={<div className="min-h-[60vh] bg-[#F5EBDD]" aria-label="Loading bookings" />}>
+            <MyBookingsPage
+              onOpenAuth={() => setAuthModalOpen(true)}
+              onNavigatePooja={() => setActiveTab('pooja')}
+            />
+          </Suspense>
+        )}
+
+        {activeTab === 'partner' && (
+          <Suspense fallback={<div className="min-h-[60vh] bg-[#F5EBDD]" aria-label="Loading partner portal" />}>
+            <PartnerPortal
+              onOpenAuth={() => setAuthModalOpen(true)}
+              onOpenPartnerRegistration={() => setPartnerModalOpen(true)}
+            />
+          </Suspense>
+        )}
+
       </main>
 
       {/* Footer */}
-      <Footer onNavigate={setActiveTab} />
+      <Footer onNavigate={setActiveTab} onNavigateToSection={navigateToSection} />
 
       {/* Rich Pooja Details Modal & Cart Drawer */}
       {selectedPujaDetail && (
         <Suspense fallback={<div className="fixed inset-0 z-50 bg-black/20" aria-label="Loading puja details" />}>
           <PoojaDetailView
+            key={selectedPujaDetail.id}
             puja={selectedPujaDetail}
             pujas={content.pujas}
             onClose={() => setSelectedPujaDetail(null)}
@@ -398,8 +497,12 @@ export default function App() {
             onClose={() => setCartDrawerOpen(false)}
             cartItems={cartItems}
             onRemoveItem={handleRemoveCartItem}
+            onUpdateQuantity={handleUpdateCartQuantity}
             onClearCart={handleClearCart}
             onCreateBooking={createBooking}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onNavigateBookings={() => setActiveTab('my-bookings')}
+            upiPayment={siteSettings.upi_payment}
             initialPujaMode={activeTab === 'epooja' ? 'online' : 'in-person'}
           />
         </Suspense>
@@ -408,14 +511,23 @@ export default function App() {
       <PartnerModal 
         isOpen={partnerModalOpen}
         onClose={() => setPartnerModalOpen(false)}
+        onOpenPartnerPortal={() => setActiveTab('partner')}
       />
+
+      <Suspense fallback={null}>
+        <AccountModal
+          isOpen={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          redirectPath={activeTab === 'partner' ? '/partner' : '/my-bookings'}
+        />
+      </Suspense>
 
       <a
         href={`https://wa.me/${WHATSAPP_NUMBER}`}
         target="_blank"
         rel="noreferrer"
         title="Chat with Pandit ji"
-        className="group fixed bottom-5 right-5 z-50 inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg transition hover:scale-105 hover:bg-[#1fb95a] hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128c4a]"
+        className="group fixed bottom-5 right-5 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg transition hover:scale-105 hover:bg-[#1fb95a] hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128c4a]"
         aria-label="Chat with Pandit ji on WhatsApp"
       >
         <span className="relative flex h-7 w-7 items-center justify-center" aria-hidden="true">

@@ -25,9 +25,10 @@ export default function SampleHero({ onNavigate }) {
               जन्म विवरण के आधार पर कुण्डली अनुरोध भेजें
             </h2>
             <p className="max-w-xl text-sm leading-7 text-[#654f42] sm:text-base">
-              Basic या Detailed Kundali पैकेज चुनें। अनुरोध भेजने के बाद टीम मूल्य और आगे की प्रक्रिया की पुष्टि करेगी।
+              Instant बेसिक वैदिक झलक (₹101) या Basic / Detailed Kundali पैकेज चुनें। भुगतान सत्यापन और अनुरोध के बाद कुंडली तैयार की जाएगी।
             </p>
             <div className="flex flex-wrap gap-2 text-xs font-semibold text-[#54251f]">
+              <span className="rounded-full border border-[#EADBC8] bg-[#FFFDF9] px-3 py-1.5">Instant Preview • ₹101</span>
               <span className="rounded-full border border-[#EADBC8] bg-[#FFFDF9] px-3 py-1.5">Basic • ₹2,100</span>
               <span className="rounded-full border border-[#EADBC8] bg-[#FFFDF9] px-3 py-1.5">Detailed • ₹4,100</span>
             </div>

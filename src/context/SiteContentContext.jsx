@@ -5,6 +5,7 @@ import { PRODUCTS } from '../data/products';
 import { SERVICES } from '../data/services';
 import { REVIEWS } from '../data/reviews';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { calculateOrderPaymentBreakdown } from '../utils/bookingPayment';
 
 const DEFAULT_CONTENT = {
   pujas: PUJAS,
@@ -17,7 +18,8 @@ const DEFAULT_CONTENT = {
 
 const DEFAULT_SITE_SETTINGS = {
   announcement_ticker: '॥ जय गौ माता • जय गोपाल • जय महामायी ॥',
-  daily_panchang: null
+  daily_panchang: null,
+  upi_payment: null
 };
 
 const REMOVED_PUJA_IDS = new Set(['annaprashan', 'mundan', 'pitru-tarpan']);
@@ -36,6 +38,17 @@ function mergeRecordsById(defaultRecords, savedRecords) {
     merged.set(key, { ...merged.get(key), ...record });
   });
   return [...merged.values()];
+}
+
+function mergeCategories(baseCategories, pujas) {
+  const seen = new Set(Array.isArray(baseCategories) ? baseCategories : ['All']);
+  if (!seen.has('All')) seen.add('All');
+  for (const puja of pujas || []) {
+    if (puja?.isActive !== false && puja?.category) {
+      seen.add(String(puja.category));
+    }
+  }
+  return [...seen];
 }
 
 function mergeCollection(key, savedValue) {
@@ -147,18 +160,48 @@ export function SiteContentProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) return undefined;
     let active = true;
-    refreshSiteUpdates().catch(error => {
-      if (!active) return;
-      setSiteUpdatesError(error.message);
-      console.error('Could not load homepage settings and notices.', error);
-    });
+
+    async function loadSiteUpdates() {
+      try {
+        const [settingsResult, instructionsResult] = await Promise.all([
+          supabase.from('site_settings').select('setting_key, value'),
+          supabase
+            .from('important_instructions')
+            .select('id, title, body, priority')
+            .eq('is_active', true)
+            .eq('show_on_homepage', true)
+            .order('created_at', { ascending: false })
+        ]);
+        if (!active) return;
+        if (settingsResult.error) throw new Error(`Could not load website settings: ${settingsResult.error.message}`);
+        if (instructionsResult.error) throw new Error(`Could not load homepage notices: ${instructionsResult.error.message}`);
+
+        setSiteSettings({
+          ...DEFAULT_SITE_SETTINGS,
+          ...Object.fromEntries((settingsResult.data || []).map(row => [row.setting_key, row.value]))
+        });
+        setHomepageInstructions(instructionsResult.data || []);
+        setSiteUpdatesError('');
+      } catch (error) {
+        if (!active) return;
+        setSiteUpdatesError(error.message);
+        console.error('Could not load homepage settings and notices.', error);
+      }
+    }
+
+    loadSiteUpdates();
     return () => { active = false; };
-  }, [refreshSiteUpdates]);
+  }, []);
+
+  const resolvedContent = useMemo(() => ({
+    ...content,
+    pujaCategories: mergeCategories(content.pujaCategories, content.pujas)
+  }), [content]);
 
   const value = useMemo(() => ({
-    content,
+    content: resolvedContent,
     defaults: DEFAULT_CONTENT,
     loadError,
     siteSettings,
@@ -255,9 +298,8 @@ export function SiteContentProvider({ children }) {
       if (name.length < 2) throw new Error('Please enter your full name.');
       if (!/^[6-9][0-9]{9}$/.test(phone)) throw new Error('Please enter a valid 10-digit Indian mobile number.');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error('Please enter a valid email address.');
-      if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(customer.date || '')) {
-        throw new Error('Please select a valid booking date.');
-      }
+      const breakdown = calculateOrderPaymentBreakdown(order.items);
+      const isKundaliOnly = breakdown.isKundaliOnly;
       const todayParts = new Intl.DateTimeFormat('en-CA', {
         year: 'numeric',
         month: '2-digit',
@@ -266,53 +308,78 @@ export function SiteContentProvider({ children }) {
       }).formatToParts(new Date());
       const todayValues = Object.fromEntries(todayParts.map(({ type, value }) => [type, value]));
       const todayInIndia = `${todayValues.year}-${todayValues.month}-${todayValues.day}`;
-      if (customer.date < todayInIndia) {
-        throw new Error('Past booking dates are not allowed.');
-      }
-      if (!String(customer.timeSlot || '').trim()) throw new Error('Please select a time slot.');
-      if (!['Hindi (हिंदी)', 'Sanskrit (संस्कृत)', 'English'].includes(customer.language)) {
-        throw new Error('Please select Hindi, Sanskrit, or English as the pandit language preference.');
-      }
-      if (!['upi', 'cash'].includes(customer.paymentMode)) throw new Error('Please select a payment method.');
+      const bookingDate = String(customer.date || todayInIndia).trim();
 
-      const hasPuja = order.items.some(item => item.type === 'puja');
-      if (hasPuja && !['in-person', 'online'].includes(customer.pujaMode)) {
-        throw new Error('Please select whether the puja is at your location or online.');
-      }
-      if (customer.pujaMode === 'in-person' || !hasPuja) {
-        if (!String(customer.house || '').trim()) throw new Error('House or flat details are required.');
-        if (!String(customer.address || '').trim() || customer.address.trim().length < 8) {
-          throw new Error('A complete street address or landmark is required.');
+      if (isKundaliOnly) {
+        if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(customer.dob || ''))) {
+          throw new Error('Please enter a valid date of birth.');
         }
-        if (!String(customer.locality || '').trim()) throw new Error('Locality or area is required.');
-        if (!String(customer.city || '').trim()) throw new Error('City is required.');
-        if (!/^[1-9][0-9]{5}$/.test(String(customer.pincode || '').trim())) {
-          throw new Error('A valid 6-digit PIN code is required.');
+        if (String(customer.tob || '').trim().length < 4) {
+          throw new Error('Please enter a valid time of birth.');
         }
-      } else if (!String(customer.city || '').trim()) {
-        throw new Error('City and country are required for an online puja.');
+        if (String(customer.pob || '').trim().length < 2) {
+          throw new Error('Please enter your place of birth.');
+        }
+        if (customer.paymentMode !== 'upi') {
+          throw new Error('Instant Kundali fee of ₹101 requires UPI payment.');
+        }
+      } else {
+        if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(bookingDate)) {
+          throw new Error('Please select a valid booking date.');
+        }
+        if (bookingDate < todayInIndia) {
+          throw new Error('Past booking dates are not allowed.');
+        }
+        if (!String(customer.timeSlot || '').trim()) throw new Error('Please select a time slot.');
+        if (!['Hindi (हिंदी)', 'Sanskrit (संस्कृत)', 'English'].includes(customer.language)) {
+          throw new Error('Please select Hindi, Sanskrit, or English as the pandit language preference.');
+        }
+        if (!['upi', 'cash'].includes(customer.paymentMode)) throw new Error('Please select a payment method.');
+
+        const hasPuja = breakdown.hasPuja;
+        if (hasPuja && customer.paymentMode !== 'upi') {
+          throw new Error('Pooja bookings require ₹1,100 advance online/UPI payment; remaining balance is payable on the pooja day.');
+        }
+        if (hasPuja && !['in-person', 'online'].includes(customer.pujaMode)) {
+          throw new Error('Please select whether the puja is at your location or online.');
+        }
+        if (customer.pujaMode === 'in-person' || !hasPuja) {
+          if (!String(customer.house || '').trim()) throw new Error('House or flat details are required.');
+          if (!String(customer.address || '').trim() || customer.address.trim().length < 8) {
+            throw new Error('A complete street address or landmark is required.');
+          }
+          if (!String(customer.locality || '').trim()) throw new Error('Locality or area is required.');
+          if (!String(customer.city || '').trim()) throw new Error('City is required.');
+          if (!/^[1-9][0-9]{5}$/.test(String(customer.pincode || '').trim())) {
+            throw new Error('A valid 6-digit PIN code is required.');
+          }
+        } else if (!String(customer.city || '').trim()) {
+          throw new Error('City and country are required for an online puja.');
+        }
       }
 
-      const calculatedTotal = order.items.reduce(
-        (total, item) => total + (Number(item.price) * (Number(item.quantity) || 1)),
-        0
-      );
+      const calculatedTotal = breakdown.total;
       if (!Number.isFinite(calculatedTotal) || Math.abs(calculatedTotal - Number(order.total)) > 0.01) {
         throw new Error('The cart total could not be verified. Please reopen your cart and try again.');
       }
 
       const normalizedCustomer = {
         ...customer,
+        date: bookingDate,
         name,
         phone,
-        email
+        email,
+        advanceAmount: breakdown.advanceAmount,
+        balanceOnPoojaDay: breakdown.balanceOnPoojaDay,
+        payableNow: breakdown.payableNow,
+        upiTxnRef: String(customer.upiTxnRef || '').trim()
       };
       const { data, error } = await supabase.rpc('submit_booking', {
         p_order_code: order.orderId,
         p_items: order.items,
         p_total: calculatedTotal,
         p_customer: normalizedCustomer,
-        p_booking_date: `${customer.date}T12:00:00+05:30`
+        p_booking_date: `${bookingDate}T12:00:00+05:30`
       });
       if (error) throw new Error(error.message || 'The booking could not be saved. Please try again.');
       if (!data || data !== order.orderId) {
@@ -320,7 +387,7 @@ export function SiteContentProvider({ children }) {
       }
       return data;
     }
-  }), [content, homepageInstructions, loadError, refreshContent, refreshSiteUpdates, siteSettings, siteUpdatesError]);
+  }), [resolvedContent, homepageInstructions, loadError, refreshContent, refreshSiteUpdates, siteSettings, siteUpdatesError]);
 
   return (
     <SiteContentContext.Provider value={value}>
