@@ -213,7 +213,7 @@ export default function Header({
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setAccountMenuOpen(false); signOut(); }}
+                  onClick={() => { setAccountMenuOpen(false); Promise.resolve(signOut()).catch(() => {}); }}
                   className="block w-full border-t border-amber-200 px-4 py-2 text-left font-semibold text-rose-800 hover:bg-rose-50"
                 >
                   Sign Out

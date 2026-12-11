@@ -60,6 +60,10 @@ export default function Reviews() {
         setLinkNotice(rpcError?.message || 'Rating link is invalid or expired.');
         return;
       }
+      if (data.valid === false) {
+        setLinkNotice(data.message || 'Rating link is invalid or expired.');
+        return;
+      }
       if (data.already_reviewed) {
         setLinkNotice(`बुकिंग ${data.order_code} की रेटिंग पहले ही दर्ज हो चुकी है। धन्यवाद!`);
         return;

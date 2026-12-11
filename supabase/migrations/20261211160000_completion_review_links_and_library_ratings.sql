@@ -31,7 +31,7 @@ declare
 begin
   if nullif(trim(coalesce(p_order_code, '')), '') is null
      or length(trim(coalesce(p_token, ''))) < 16 then
-    raise exception 'Invalid or expired rating link.';
+    return jsonb_build_object('valid', false, 'message', 'Invalid or expired rating link.');
   end if;
 
   select id, order_code, status, customer, items, review_token
@@ -42,11 +42,11 @@ begin
   limit 1;
 
   if not found then
-    raise exception 'This rating link is invalid or could not be found.';
+    return jsonb_build_object('valid', false, 'message', 'This rating link is invalid or could not be found.');
   end if;
 
   if v_booking.status not in ('confirmed', 'completed') then
-    raise exception 'Rating opens once your booking or service is confirmed or completed.';
+    return jsonb_build_object('valid', false, 'message', 'Rating opens once your booking or service is confirmed or completed.');
   end if;
 
   select exists (
@@ -60,6 +60,7 @@ begin
   ) into v_first_item_name;
 
   return jsonb_build_object(
+    'valid', true,
     'booking_id', v_booking.id,
     'order_code', v_booking.order_code,
     'reviewer_name', coalesce(v_booking.customer ->> 'name', ''),

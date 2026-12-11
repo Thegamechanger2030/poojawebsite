@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, KeyRound, LoaderCircle, Mail, Phone, ShieldCheck, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -6,6 +6,10 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
   const {
     isConfigured,
     passwordRecoveryMode,
+    authCapabilities,
+    authUrlError,
+    clearAuthUrlError,
+    refreshAuthCapabilities,
     signInWithPassword,
     signUpWithPassword,
     sendMagicLink,
@@ -29,9 +33,20 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  useEffect(() => {
+    if (isOpen) {
+      refreshAuthCapabilities();
+    }
+  }, [isOpen, refreshAuthCapabilities]);
+
+  const effectiveOtpType = authCapabilities.phoneEnabled ? otpType : 'email';
+  const effectiveMode = (!authCapabilities.signupEnabled && mode === 'signup') ? 'signin' : mode;
+  const displayedError = error || authUrlError;
+
   const handleClose = () => {
     setError('');
     setNotice('');
+    clearAuthUrlError();
     setPassword('');
     setNewPassword('');
     setOtpSentTo('');
@@ -44,6 +59,7 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
   const resetMessages = () => {
     setError('');
     setNotice('');
+    clearAuthUrlError();
   };
 
   const handlePasswordSignIn = async (event) => {
@@ -92,9 +108,9 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
     resetMessages();
     setBusy(true);
     try {
-      if (otpType === 'email') {
+      if (effectiveOtpType === 'email') {
         await sendMagicLink(email, redirectPath);
-        setNotice('Sign-in link sent! Please check your email inbox.');
+        setNotice('Sign-in link sent! Please check your email inbox (or spam folder).');
       } else if (!otpSentTo) {
         const digits = phone.replace(/\D/g, '');
         if (!/^(?:91|0)?[6-9]\d{9}$/.test(digits)) {
@@ -199,10 +215,10 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
               <span>Supabase is not configured in this environment.</span>
             </p>
           )}
-          {error && (
+          {displayedError && (
             <p role="alert" className="flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 p-3 font-medium text-rose-900">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+              <span>{displayedError}</span>
             </p>
           )}
           {notice && (
@@ -233,24 +249,24 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
             </form>
           ) : (
             <>
-              <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-amber-300 bg-white p-1 font-bold">
+              <div className={`grid gap-1.5 rounded-xl border border-amber-300 bg-white p-1 font-bold ${authCapabilities.signupEnabled ? 'grid-cols-3' : 'grid-cols-2'}`}>
                 {[
                   ['signin', 'Sign In'],
-                  ['signup', 'Sign Up'],
-                  ['otp', 'OTP / Link']
+                  ...(authCapabilities.signupEnabled ? [['signup', 'Sign Up']] : []),
+                  ['otp', 'Email Link']
                 ].map(([id, label]) => (
                   <button
                     key={id}
                     type="button"
                     onClick={() => { setMode(id); resetMessages(); setOtpSentTo(''); }}
-                    className={`rounded-lg py-2 text-[11px] transition ${mode === id ? 'bg-rose-950 text-amber-300' : 'text-stone-700 hover:bg-amber-50'}`}
+                    className={`rounded-lg py-2 text-[11px] transition ${effectiveMode === id ? 'bg-rose-950 text-amber-300' : 'text-stone-700 hover:bg-amber-50'}`}
                   >
                     {label}
                   </button>
                 ))}
               </div>
 
-              {mode === 'signin' && (
+              {effectiveMode === 'signin' && (
                 <form onSubmit={handlePasswordSignIn} className="space-y-3">
                   <label className="block font-semibold text-stone-800">
                     Email Address
@@ -272,7 +288,7 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
                 </form>
               )}
 
-              {mode === 'signup' && (
+              {effectiveMode === 'signup' && (
                 <form onSubmit={handleSignUp} className="space-y-3">
                   <label className="block font-semibold text-stone-800">
                     Full Name
@@ -290,35 +306,37 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
                     Password
                     <input type="password" required minLength={6} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} className={inputClass} placeholder="Minimum 6 characters" />
                   </label>
-                  <button type="submit" disabled={busy || !isConfigured} className="btn-primary w-full justify-center py-2.5 text-xs">
+                  <button type="submit" disabled={busy || !isConfigured} className="btn-primary w-full justify-center py-2.5 text-xs disabled:opacity-50">
                     {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <User className="h-4 w-4" />}
                     <span>Create Account</span>
                   </button>
                 </form>
               )}
 
-              {mode === 'otp' && (
+              {effectiveMode === 'otp' && (
                 <form onSubmit={handleOtpSubmit} className="space-y-3">
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => { setOtpType('email'); setOtpSentTo(''); resetMessages(); }}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 font-semibold ${otpType === 'email' ? 'border-amber-600 bg-amber-100 text-rose-950' : 'border-amber-300 bg-white text-stone-700'}`}
-                    >
-                      <Mail className="h-3.5 w-3.5" /> Email Link
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setOtpType('phone'); setOtpSentTo(''); resetMessages(); }}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 font-semibold ${otpType === 'phone' ? 'border-amber-600 bg-amber-100 text-rose-950' : 'border-amber-300 bg-white text-stone-700'}`}
-                    >
-                      <Phone className="h-3.5 w-3.5" /> Mobile OTP
-                    </button>
-                  </div>
+                  {authCapabilities.phoneEnabled && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => { setOtpType('email'); setOtpSentTo(''); resetMessages(); }}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 font-semibold ${effectiveOtpType === 'email' ? 'border-amber-600 bg-amber-100 text-rose-950' : 'border-amber-300 bg-white text-stone-700'}`}
+                      >
+                        <Mail className="h-3.5 w-3.5" /> Email Link
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setOtpType('phone'); setOtpSentTo(''); resetMessages(); }}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 font-semibold ${effectiveOtpType === 'phone' ? 'border-amber-600 bg-amber-100 text-rose-950' : 'border-amber-300 bg-white text-stone-700'}`}
+                      >
+                        <Phone className="h-3.5 w-3.5" /> Mobile OTP
+                      </button>
+                    </div>
+                  )}
 
-                  {otpType === 'email' ? (
+                  {effectiveOtpType === 'email' ? (
                     <label className="block font-semibold text-stone-800">
-                      Email Address
+                      Registered Email Address
                       <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className={inputClass} placeholder="you@example.com" />
                     </label>
                   ) : !otpSentTo ? (
@@ -336,7 +354,7 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
                   <button type="submit" disabled={busy || !isConfigured} className="btn-primary w-full justify-center py-2.5 text-xs">
                     {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
                     <span>
-                      {otpType === 'email'
+                      {effectiveOtpType === 'email'
                         ? 'Send Magic Sign-In Link'
                         : otpSentTo
                           ? 'Verify OTP & Sign In'
@@ -346,7 +364,7 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
                 </form>
               )}
 
-              {mode === 'forgot' && (
+              {effectiveMode === 'forgot' && (
                 <form onSubmit={handleForgot} className="space-y-3">
                   <label className="block font-semibold text-stone-800">
                     Registered Email Address
@@ -362,20 +380,24 @@ export default function AccountModal({ isOpen, onClose, initialMode = 'signin', 
                 </form>
               )}
 
-              <div className="relative flex items-center py-1">
-                <div className="flex-grow border-t border-amber-300" />
-                <span className="mx-3 text-[10px] font-semibold uppercase text-stone-500">or</span>
-                <div className="flex-grow border-t border-amber-300" />
-              </div>
+              {authCapabilities.googleEnabled && (
+                <>
+                  <div className="relative flex items-center py-1">
+                    <div className="flex-grow border-t border-amber-300" />
+                    <span className="mx-3 text-[10px] font-semibold uppercase text-stone-500">or</span>
+                    <div className="flex-grow border-t border-amber-300" />
+                  </div>
 
-              <button
-                type="button"
-                disabled={busy || !isConfigured}
-                onClick={handleGoogle}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-white px-4 py-2.5 font-bold text-stone-800 shadow-sm transition hover:bg-amber-100/60 disabled:opacity-50"
-              >
-                <span>Continue with Google</span>
-              </button>
+                  <button
+                    type="button"
+                    disabled={busy || !isConfigured}
+                    onClick={handleGoogle}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-white px-4 py-2.5 font-bold text-stone-800 shadow-sm transition hover:bg-amber-100/60 disabled:opacity-50"
+                  >
+                    <span>Continue with Google</span>
+                  </button>
+                </>
+              )}
             </>
           )}
         </div>
