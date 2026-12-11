@@ -102,8 +102,11 @@ function AdminLogin({
             <h1 className="mt-1 text-2xl font-bold">{forgotMode ? 'Reset admin password' : 'Admin sign in'}</h1>
           </div>
         </div>
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-[#A83200]">
+          Admin: Acharya Ankit Mishra (आचार्य अंकित मिश्रा)
+        </p>
         <p className="mb-6 text-sm leading-6 text-[#6D5960]">
-          अधिकृत व्यवस्थापक / Authorized administrators only
+          अधिकृत व्यवस्थापक / Authorized sole administrator login
         </p>
         {!configured && (
           <div role="alert" className="mb-5 flex gap-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-sm text-[#B42318]">
@@ -344,7 +347,8 @@ function SideNavigation({ activeView, onNavigate, onSignOut, mobile = false, onC
           </div>
           <div>
             <p className="text-xs font-bold tracking-wide text-[#7A1E2D]">MAA RAJRAJESHWARI</p>
-            <p className="mt-1 text-xs text-[#765D64]">Pooja · Admin</p>
+            <p className="mt-0.5 text-xs font-bold text-[#3D1F2C]">Acharya Ankit Mishra</p>
+            <p className="text-[10px] text-[#765D64]">आचार्य अंकित मिश्रा · Sole Admin</p>
           </div>
         </div>
         {mobile && (
@@ -742,6 +746,48 @@ export default function AdminDashboard() {
     }
   };
 
+  const sendPaymentBillEmail = async (booking, { forceResend = false, silentToast = false } = {}) => {
+    try {
+      const { data, error } = await supabase.functions.invoke('send-payment-bill-email', {
+        body: { bookingId: booking.id, forceResend }
+      });
+      if (error) throw error;
+      if (data?.sent) {
+        if (!silentToast) {
+          setToast({
+            type: 'success',
+            title: data.alreadySent ? 'Payment bill already emailed' : 'Payment bill emailed',
+            message: `Bill ${data.billNumber || ''} sent to ${data.to || booking.customer?.email || 'devotee'}`
+          });
+        }
+        return data;
+      }
+      if (!silentToast) {
+        const mailtoUrl = data?.to && data?.subject && data?.textBody
+          ? `mailto:${data.to}?subject=${encodeURIComponent(data.subject)}&body=${encodeURIComponent(data.textBody)}`
+          : '';
+        if (mailtoUrl && data?.reason === 'RESEND_API_KEY_NOT_CONFIGURED') {
+          window.open(mailtoUrl, '_blank', 'noopener,noreferrer');
+        }
+        setToast({
+          type: 'success',
+          title: 'Payment bill saved',
+          message: data?.reason === 'RESEND_API_KEY_NOT_CONFIGURED'
+            ? `Bill ${data.billNumber || ''} saved in payment_bills (add RESEND_API_KEY in Supabase for automatic background email).`
+            : (data?.reason === 'CUSTOMER_EMAIL_MISSING'
+              ? `Bill ${data.billNumber || ''} saved in payment_bills (customer email missing).`
+              : (data?.detail || data?.reason || 'Bill saved in payment_bills.'))
+        });
+      }
+      return data;
+    } catch (err) {
+      if (!silentToast) {
+        showError('Could not process payment bill email', err);
+      }
+      return null;
+    }
+  };
+
   const updateBookingStatus = async (booking, nextStatus) => {
     const performUpdate = async () => {
       const { error } = await supabase
@@ -798,14 +844,53 @@ export default function AdminDashboard() {
     }
   };
 
-  const updateBookingPaymentStatus = async (booking, nextPaymentStatus) => executeAction('Update payment', async () => {
-    const { error } = await supabase
-      .from('bookings')
-      .update({ payment_status: nextPaymentStatus })
-      .eq('id', booking.id);
-    if (error) throw error;
-    setBookings(current => current.map(item => item.id === booking.id ? { ...item, payment_status: nextPaymentStatus } : item));
-  }, 'Payment status updated');
+  const updateBookingPaymentStatus = async (booking, nextPaymentStatus) => {
+    setSavingAction('Update payment');
+    try {
+      const { error } = await supabase
+        .from('bookings')
+        .update({ payment_status: nextPaymentStatus })
+        .eq('id', booking.id);
+      if (error) throw error;
+      const updatedBooking = { ...booking, payment_status: nextPaymentStatus };
+      setBookings(current => current.map(item => item.id === booking.id ? updatedBooking : item));
+
+      if (nextPaymentStatus === 'paid') {
+        const billResult = await sendPaymentBillEmail(updatedBooking, { silentToast: true });
+        if (billResult?.sent) {
+          setToast({
+            type: 'success',
+            title: 'Paid & payment bill emailed',
+            message: `Bill ${billResult.billNumber || ''} sent to ${billResult.to || updatedBooking.customer?.email || 'devotee'}`
+          });
+          return;
+        }
+        setToast({
+          type: 'success',
+          title: 'Payment marked Paid',
+          message: billResult?.billNumber
+            ? `Bill ${billResult.billNumber} saved in payment_bills. Use Email Bill / Mail app on this card (or add RESEND_API_KEY in Supabase for auto email).`
+            : 'Payment status updated to Paid.'
+        });
+        return;
+      }
+
+      setToast({ type: 'success', title: 'Payment status updated', message: '' });
+    } catch (error) {
+      showError('Update payment failed', error);
+    } finally {
+      setSavingAction('');
+    }
+  };
+
+  const handleManualSendBillEmail = async (booking) => {
+    setSavingAction('Send bill email');
+    try {
+      await sendPaymentBillEmail(booking, { forceResend: true });
+    } finally {
+      setSavingAction('');
+    }
+  };
 
   const assignPartnerToBooking = async (booking, partnerId) => executeAction('Assign partner', async () => {
     const nextPartnerId = partnerId || null;
@@ -1095,7 +1180,7 @@ export default function AdminDashboard() {
   const ActiveIcon = activeSection.icon;
   const visiblePanel = {
     overview: <OverviewPanel bookings={bookings} products={productRecords} libraryEntries={libraryEntries} services={serviceRecords} onNavigate={setActiveView} onConfirmBooking={booking => updateBookingStatus(booking, 'confirmed')} onRestock={restockProduct} />,
-    bookings: <BookingsPanel bookings={bookings} partners={partners} hasMoreBookings={hasMoreBookings} onLoadMoreBookings={loadMoreBookings} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onPaymentStatusChange={updateBookingPaymentStatus} onAssignPartner={assignPartnerToBooking} onSendRatingEmail={booking => executeAction('Send rating email', () => sendRatingInviteEmail(booking), 'Rating link processed')} onReviewPartner={reviewPartner} onOpenDocument={openPartnerDocument} />,
+    bookings: <BookingsPanel bookings={bookings} partners={partners} hasMoreBookings={hasMoreBookings} onLoadMoreBookings={loadMoreBookings} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onPaymentStatusChange={updateBookingPaymentStatus} onAssignPartner={assignPartnerToBooking} onSendRatingEmail={booking => executeAction('Send rating email', () => sendRatingInviteEmail(booking), 'Rating link processed')} onSendBillEmail={handleManualSendBillEmail} onReviewPartner={reviewPartner} onOpenDocument={openPartnerDocument} />,
     poojas: <PoojaServicesPanel records={serviceRecords} search={globalSearch} saving={savingAction.includes('Save Pooja') || savingAction.includes('Delete Pooja')} onSave={saveService} onDelete={deleteService} />,
     services: <ServiceCatalogPanel records={content.services || []} search={globalSearch} saving={savingAction.includes('Save service') || savingAction.includes('Delete service')} onSave={saveServiceCatalog} onDelete={deleteServiceCatalogItem} />,
     library: <LibraryPanel entries={libraryEntries} search={globalSearch} saving={savingAction.includes('library') || savingAction.includes('Shlok') || savingAction.includes('popularity')} onSave={saveLibraryEntry} onDelete={deleteLibraryEntry} onTogglePopular={togglePopular} onSetDailyShlok={setDailyShlok} />,
@@ -1160,6 +1245,11 @@ export default function AdminDashboard() {
                   )) : <p className="px-4 py-3 text-xs text-[#765D64]">कोई रिकॉर्ड नहीं मिला / No matching records</p>}
                 </div>
               )}
+            </div>
+            <div className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E4D4B8] bg-[#F5E9D1] px-3 text-[11px] font-bold text-[#7A1E2D]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#F57C00]" aria-hidden="true" />
+              <span>Acharya Ankit Mishra</span>
+              <span className="hidden text-[10px] font-medium text-[#765D64] xl:inline">· Admin</span>
             </div>
             <div className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[11px] font-bold ${connected ? 'border-[#22C55E]/30 bg-[#22C55E]/10 text-[#166534]' : 'border-[#EF4444]/30 bg-[#EF4444]/10 text-[#B42318]'}`}>
               <span className={`h-2 w-2 rounded-full ${connected ? 'bg-[#22C55E]' : 'bg-[#EF4444]'}`} />

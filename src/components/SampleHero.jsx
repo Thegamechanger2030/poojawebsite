@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { BookOpen, ArrowRight, CheckCircle2, Crown } from 'lucide-react';
 import KundaliCalculator from './KundaliCalculator';
 import TrustStrip from './TrustStrip';
-import kalashArtwork from '../../Kalash.png';
+import kalashArtwork from '../assets/kalash.jpg';
 
 export default function SampleHero({ onNavigate }) {
   const [selectedPackage, setSelectedPackage] = useState('');
@@ -121,6 +121,8 @@ export default function SampleHero({ onNavigate }) {
               <img
                 src={kalashArtwork}
                 alt="A sacred golden kalash"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-[320px] sm:h-[370px] object-cover object-center hover:scale-105 transition-transform duration-500"
               />
             </div>

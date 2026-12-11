@@ -348,6 +348,7 @@ export default function LibraryPage({ onOpenContent }) {
                 src="/gyan-sanatani.jpeg"
                 alt="A traditional guru teaching Sanatani knowledge to students beside a river"
                 fetchPriority="high"
+                decoding="async"
                 className="h-full w-full rounded-[156px_156px_17px_17px] object-cover"
               />
             </div>

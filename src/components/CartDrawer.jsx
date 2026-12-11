@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole, Mail, MessageCircle, Minus, Plus, CalendarCheck2 } from 'lucide-react';
+import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole, Mail, MessageCircle, Minus, Plus, CalendarCheck2, CreditCard, ShieldCheck } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, WHATSAPP_NUMBER } from '../config/contact';
 import { useAuth } from '../context/AuthContext';
 import { calculateOrderPaymentBreakdown } from '../utils/bookingPayment';
+import { runRazorpayCheckout } from '../utils/razorpay';
 import ProductImage from './ProductImage';
 
 function getTodayInIndia() {
@@ -83,16 +84,20 @@ export default function CartDrawer({
     pincode: profile?.pincode || '',
     pujaMode: initialPujaMode,
     language: 'Hindi (हिंदी)',
-    paymentMode: 'upi',
+    paymentMode: 'razorpay',
     upiTxnRef: ''
   }));
 
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const [gatewayState, setGatewayState] = useState(null); // { status: 'paid'|'not_configured'|'dismissed'|'error', paymentId?, paidAmount?, message? }
+  const [retryingPayment, setRetryingPayment] = useState(false);
 
   const paymentBreakdown = calculateOrderPaymentBreakdown(cartItems);
   const totalPrice = paymentBreakdown.total;
   const hasPujaBooking = paymentBreakdown.hasPuja;
-  const effectivePaymentMode = hasPujaBooking ? 'upi' : bookingDetails.paymentMode;
+  const effectivePaymentMode = hasPujaBooking
+    ? (bookingDetails.paymentMode === 'upi' ? 'upi' : 'razorpay')
+    : bookingDetails.paymentMode;
   const confirmedBreakdown = confirmedOrder ? calculateOrderPaymentBreakdown(confirmedOrder.items) : null;
   const confirmedPujas = confirmedOrder?.items.filter(item => item.type === 'puja') || [];
   const priceConfirmationMessage = confirmedOrder && confirmedPujas.length > 0
@@ -118,7 +123,7 @@ export default function CartDrawer({
     setBookingDetails({
       ...bookingDetails,
       pujaMode,
-      paymentMode: pujaMode === 'online' ? 'upi' : bookingDetails.paymentMode
+      paymentMode: pujaMode === 'online' && bookingDetails.paymentMode === 'cash' ? 'razorpay' : bookingDetails.paymentMode
     });
     setErrors(current => ({ ...current, address: '', house: '', locality: '', city: '', pincode: '' }));
   };
@@ -243,10 +248,70 @@ export default function CartDrawer({
       submissionLock.current = false;
       return;
     }
+
+    let nextGatewayState = null;
+    if (effectivePaymentMode === 'razorpay') {
+      try {
+        const result = await runRazorpayCheckout({
+          orderCode: orderData.orderId,
+          description: hasPujaBooking
+            ? `Pooja Advance (₹${paymentBreakdown.payableNow.toLocaleString('en-IN')})`
+            : `Order ${orderData.orderId}`
+        });
+        nextGatewayState = result;
+      } catch (payError) {
+        nextGatewayState = {
+          status: 'error',
+          message: payError.message || 'Online payment was not completed. You can retry below.'
+        };
+      }
+    }
+
+    setGatewayState(nextGatewayState);
     setConfirmedOrder(orderData);
+    onClearCart();
     setCheckoutStep('success');
     setIsSubmitting(false);
     confetti({ particleCount: 80, spread: 80, origin: { y: 0.5 } });
+  };
+
+  const resetSuccessState = () => {
+    submissionLock.current = false;
+    setGatewayState(null);
+    setConfirmedOrder(null);
+    setCheckoutStep('cart');
+  };
+
+  const handleCloseDrawer = () => {
+    if (isSubmitting) return;
+    if (checkoutStep === 'success') {
+      resetSuccessState();
+    }
+    onClose();
+  };
+
+  const handleRetryRazorpay = async () => {
+    if (!confirmedOrder || retryingPayment) return;
+    setRetryingPayment(true);
+    try {
+      const result = await runRazorpayCheckout({
+        orderCode: confirmedOrder.orderId,
+        description: confirmedBreakdown?.hasPuja
+          ? `Pooja Advance (₹${Number(confirmedBreakdown.payableNow).toLocaleString('en-IN')})`
+          : `Order ${confirmedOrder.orderId}`
+      });
+      setGatewayState(result);
+      if (result.status === 'paid') {
+        confetti({ particleCount: 80, spread: 80, origin: { y: 0.5 } });
+      }
+    } catch (err) {
+      setGatewayState({
+        status: 'error',
+        message: err.message || 'Online payment could not be completed.'
+      });
+    } finally {
+      setRetryingPayment(false);
+    }
   };
 
   if (!isOpen) return null;
@@ -267,7 +332,7 @@ export default function CartDrawer({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCloseDrawer}
             disabled={isSubmitting}
             className="p-1 text-amber-200 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
             aria-label="Close cart"
@@ -653,36 +718,51 @@ export default function CartDrawer({
               <div className="space-y-2">
                 <label className="block font-semibold text-stone-800">Payment Method <span className="text-rose-700">*</span></label>
                 {hasPujaBooking ? (
-                  <div className="rounded-xl border border-amber-400 bg-white p-3 space-y-2">
+                  <div className="rounded-xl border border-amber-400 bg-white p-3 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-rose-950">UPI / QR Advance Payment (₹{paymentBreakdown.payableNow.toLocaleString('en-IN')} Now)</span>
+                      <span className="font-bold text-rose-950">Advance Payment: ₹{paymentBreakdown.payableNow.toLocaleString('en-IN')} Now</span>
                       <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">Mandatory for Puja</span>
                     </div>
                     <p className="text-[11px] leading-relaxed text-stone-600">
-                      पूजा बुकिंग के लिए ₹{paymentBreakdown.advanceAmount.toLocaleString('en-IN')} अग्रिम राशि ऑनलाइन/UPI से अभी देय है{paymentBreakdown.otherSubtotal > 0 ? ` (+ ₹${paymentBreakdown.otherSubtotal.toLocaleString('en-IN')} सामग्री राशि)` : ''}। शेष ₹{paymentBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')} पूजा वाले दिन देय होगा।
+                      पूजा बुकिंग के लिए ₹{paymentBreakdown.advanceAmount.toLocaleString('en-IN')} अग्रिम राशि ऑनलाइन देय है{paymentBreakdown.otherSubtotal > 0 ? ` (+ ₹${paymentBreakdown.otherSubtotal.toLocaleString('en-IN')} सामग्री राशि)` : ''}। शेष ₹{paymentBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')} पूजा वाले दिन देय होगा।
                     </p>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-stone-700 mb-1">
-                        UPI UTR / Transaction Ref (वैकल्पिक — यदि अभी भुगतान किया है)
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 font-medium">
+                      <label className={`flex items-center gap-1.5 p-2 rounded-lg border cursor-pointer ${effectivePaymentMode === 'razorpay' ? 'border-amber-600 bg-amber-50' : 'border-amber-300 bg-white'}`}>
+                        <input type="radio" name="pay" checked={effectivePaymentMode === 'razorpay'} onChange={() => updateField('paymentMode', 'razorpay')} />
+                        <span>Online Gateway (UPI / Card / QR)</span>
                       </label>
-                      <input
-                        type="text"
-                        maxLength={40}
-                        placeholder="e.g., 432198765432 (or pay on next step)"
-                        value={bookingDetails.upiTxnRef}
-                        onChange={e => updateField('upiTxnRef', e.target.value)}
-                        className={fieldClass('upiTxnRef')}
-                      />
+                      <label className={`flex items-center gap-1.5 p-2 rounded-lg border cursor-pointer ${effectivePaymentMode === 'upi' ? 'border-amber-600 bg-amber-50' : 'border-amber-300 bg-white'}`}>
+                        <input type="radio" name="pay" checked={effectivePaymentMode === 'upi'} onChange={() => updateField('paymentMode', 'upi')} />
+                        <span>Direct UPI / UTR Ref</span>
+                      </label>
                     </div>
+                    {effectivePaymentMode === 'upi' && (
+                      <div>
+                        <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                          UPI UTR / Transaction Ref (वैकल्पिक — यदि अभी भुगतान किया है)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={40}
+                          placeholder="e.g., 432198765432 (or pay on next step)"
+                          value={bookingDetails.upiTxnRef}
+                          onChange={e => updateField('upiTxnRef', e.target.value)}
+                          className={fieldClass('upiTxnRef')}
+                        />
+                      </div>
+                    )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2 font-medium">
-                    <label className="flex items-center gap-1.5 p-2 bg-white rounded-lg border border-amber-300 cursor-pointer">
-                      <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'upi'} onChange={() => updateField('paymentMode', 'upi')} />
-                      <span>UPI / QR Scan</span>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 font-medium">
+                    <label className={`flex items-center gap-1.5 p-2 rounded-lg border cursor-pointer ${bookingDetails.paymentMode === 'razorpay' ? 'border-amber-600 bg-amber-50' : 'border-amber-300 bg-white'}`}>
+                      <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'razorpay'} onChange={() => updateField('paymentMode', 'razorpay')} />
+                      <span>Online (UPI / Card)</span>
                     </label>
-
-                    <label className="flex items-center gap-1.5 p-2 bg-white rounded-lg border border-amber-300 cursor-pointer">
+                    <label className={`flex items-center gap-1.5 p-2 rounded-lg border cursor-pointer ${bookingDetails.paymentMode === 'upi' ? 'border-amber-600 bg-amber-50' : 'border-amber-300 bg-white'}`}>
+                      <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'upi'} onChange={() => updateField('paymentMode', 'upi')} />
+                      <span>Direct UPI / QR</span>
+                    </label>
+                    <label className={`flex items-center gap-1.5 p-2 rounded-lg border cursor-pointer ${bookingDetails.paymentMode === 'cash' ? 'border-amber-600 bg-amber-50' : 'border-amber-300 bg-white'}`}>
                       <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'cash'} onChange={() => updateField('paymentMode', 'cash')} />
                       <span>Cash on Delivery</span>
                     </label>
@@ -707,7 +787,7 @@ export default function CartDrawer({
                   type="button"
                   onClick={() => {
                     onClearCart();
-                    setCheckoutStep('cart');
+                    resetSuccessState();
                     onClose();
                     onNavigateBookings();
                   }}
@@ -727,11 +807,43 @@ export default function CartDrawer({
               ) : null}
             </div>
 
-            {confirmedOrder.customer.paymentMode === 'upi' && (
+            {(gatewayState?.status === 'paid' || gatewayState?.status === 'already_paid') ? (
+              <div className="rounded-2xl border border-emerald-400 bg-emerald-50 p-4 text-emerald-950 space-y-1.5">
+                <p className="flex items-center gap-2 font-bold text-sm">
+                  <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                  Online Payment Verified! (₹{Number(gatewayState.paidAmount || confirmedBreakdown?.payableNow || confirmedOrder.total).toLocaleString('en-IN')})
+                </p>
+                {gatewayState.paymentId && (
+                  <p className="text-[11px]">
+                    Razorpay Payment ID: <strong className="font-mono">{gatewayState.paymentId}</strong>
+                  </p>
+                )}
+                {confirmedBreakdown?.balanceOnPoojaDay > 0 && (
+                  <p className="text-[11px] font-semibold text-emerald-900">
+                    शेष ₹{confirmedBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')} पूजा वाले दिन देय होगा।
+                  </p>
+                )}
+              </div>
+            ) : (confirmedOrder.customer.paymentMode === 'razorpay' || confirmedOrder.customer.paymentMode === 'upi') && (
               <div className="rounded-2xl border border-amber-400 bg-white p-4 text-stone-900 space-y-2.5">
+                {gatewayState?.status === 'error' && (
+                  <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-2.5 text-[11px] font-semibold text-rose-900">
+                    {gatewayState.message}
+                  </p>
+                )}
+                {gatewayState?.status === 'dismissed' && (
+                  <p className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-[11px] font-semibold text-amber-950">
+                    भुगतान पूरा नहीं हुआ था। आपकी बुकिंग सहेजी जा चुकी है — नीचे क्लिक करके अभी भुगतान पूरा करें।
+                  </p>
+                )}
+                {gatewayState?.status === 'not_configured' && (
+                  <p className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-950">
+                    ऑनलाइन Razorpay गेटवे कीज़ अभी सेट नहीं हुई हैं — तब तक नीचे दिए UPI / WhatsApp विकल्प से भुगतान करें।
+                  </p>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-bold text-sm text-rose-950">
-                    {confirmedBreakdown?.hasPuja ? `Advance Payment Due Now: ₹${Number(confirmedBreakdown.payableNow).toLocaleString('en-IN')}` : 'Direct UPI Payment Details'}
+                    {confirmedBreakdown?.hasPuja ? `Advance Payment Due Now: ₹${Number(confirmedBreakdown.payableNow).toLocaleString('en-IN')}` : `Amount Due Now: ₹${Number(confirmedBreakdown?.payableNow ?? confirmedOrder.total).toLocaleString('en-IN')}`}
                   </p>
                   {confirmedBreakdown?.balanceOnPoojaDay > 0 && (
                     <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-900">
@@ -739,10 +851,21 @@ export default function CartDrawer({
                     </span>
                   )}
                 </div>
+                {confirmedOrder.customer.paymentMode === 'razorpay' && gatewayState?.status !== 'not_configured' && (
+                  <button
+                    type="button"
+                    disabled={retryingPayment}
+                    onClick={handleRetryRazorpay}
+                    className="btn-primary w-full justify-center py-2.5 text-xs disabled:opacity-60"
+                  >
+                    <CreditCard className="h-4 w-4" />
+                    <span>{retryingPayment ? 'Opening Razorpay…' : `Pay ₹${Number(confirmedBreakdown?.payableNow ?? confirmedOrder.total).toLocaleString('en-IN')} Online (Razorpay)`}</span>
+                  </button>
+                )}
                 {upiPayment?.upiId ? (
                   <>
                     <p className="text-[11px] text-stone-600">
-                      Payable to: <strong>{upiPayment.payeeName || 'Maa Rajrajeshwari Puja'}</strong>
+                      Or pay directly via UPI to: <strong>{upiPayment.payeeName || 'Maa Rajrajeshwari Puja'}</strong>
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2">
                       <span className="font-mono text-xs font-bold text-rose-950">{upiPayment.upiId}</span>
@@ -756,7 +879,7 @@ export default function CartDrawer({
                     </div>
                     <a
                       href={`upi://pay?pa=${encodeURIComponent(upiPayment.upiId)}&pn=${encodeURIComponent(upiPayment.payeeName || 'Maa Rajrajeshwari Puja')}&am=${encodeURIComponent(String(confirmedBreakdown?.payableNow ?? confirmedOrder.total))}&cu=INR&tn=${encodeURIComponent(`Order ${confirmedOrder.orderId}`)}`}
-                      className="btn-primary w-full justify-center py-2.5 text-xs"
+                      className="inline-flex w-full items-center justify-center rounded-full border border-amber-500 bg-amber-50 py-2 text-xs font-bold text-rose-950 hover:bg-amber-100"
                     >
                       Open UPI App to Pay ₹{Number(confirmedBreakdown?.payableNow ?? confirmedOrder.total).toLocaleString('en-IN')}
                     </a>
@@ -898,7 +1021,7 @@ export default function CartDrawer({
                     <span>Saving securely…</span>
                   </>
                 ) : (
-                  <span>Confirm & Place Order</span>
+                  <span>{effectivePaymentMode === 'razorpay' ? `Confirm & Pay ₹${paymentBreakdown.payableNow.toLocaleString('en-IN')}` : 'Confirm & Place Order'}</span>
                 )}
               </button>
             </>
@@ -908,7 +1031,7 @@ export default function CartDrawer({
             <button 
               onClick={() => {
                 onClearCart();
-                setCheckoutStep('cart');
+                resetSuccessState();
                 onClose();
               }}
               className="w-full btn-primary justify-center py-3 text-xs"

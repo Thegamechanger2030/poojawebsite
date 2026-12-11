@@ -13,6 +13,7 @@ import {
 import { CONTACT_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
 import { getBasicKundaliPreview } from '../data/panchang';
 import { INSTANT_KUNDALI_FEE } from '../utils/bookingPayment';
+import { runRazorpayCheckout } from '../utils/razorpay';
 import { useAuth } from '../context/AuthContext';
 import { useSiteContent } from '../context/SiteContentContext';
 import { supabase } from '../lib/supabase';
@@ -142,14 +143,32 @@ function InstantKundaliPaymentBox({
           timeSlot: 'Instant Digital',
           language: 'Hindi (हिंदी)',
           pujaMode: 'online',
-          paymentMode: 'upi',
+          paymentMode: trimmedTxn ? 'upi' : 'razorpay',
           upiTxnRef: trimmedTxn
         }
       });
 
+      let paidViaGateway = false;
+      let paymentId = '';
+      if (!trimmedTxn) {
+        try {
+          const payRes = await runRazorpayCheckout({
+            orderCode: orderId,
+            description: `Instant Vedic Kundali (₹${INSTANT_KUNDALI_FEE})`
+          });
+          if (payRes.status === 'paid' || payRes.status === 'already_paid') {
+            paidViaGateway = true;
+            paymentId = payRes.paymentId || '';
+          }
+        } catch (payErr) {
+          setError(payErr.message || 'Online payment could not be completed. Use your Booking ID below to retry.');
+        }
+      }
+
       const savedReceipt = {
         orderId,
-        upiTxnRef: trimmedTxn,
+        upiTxnRef: paymentId || trimmedTxn,
+        paidOnline: paidViaGateway,
         name: requestDetails.name.trim(),
         dob: requestDetails.dob,
         tob: requestDetails.tob,
@@ -164,6 +183,32 @@ function InstantKundaliPaymentBox({
     }
   };
 
+  const handleRetryInstantPay = async () => {
+    if (!receipt || submitting) return;
+    setError('');
+    setSubmitting(true);
+    try {
+      const payRes = await runRazorpayCheckout({
+        orderCode: receipt.orderId,
+        description: `Instant Vedic Kundali (₹${INSTANT_KUNDALI_FEE})`
+      });
+      if (payRes.status === 'paid' || payRes.status === 'already_paid') {
+        setReceipt(current => current ? {
+          ...current,
+          paidOnline: true,
+          upiTxnRef: payRes.paymentId || current.upiTxnRef
+        } : current);
+        if (onBookingCreated) onBookingCreated();
+      } else if (payRes.status === 'not_configured') {
+        setError('Razorpay keys abhi Admin dwara configured nahi hain — kripya UPI QR / WhatsApp se bhugtan karein.');
+      }
+    } catch (err) {
+      setError(err.message || 'Payment retry failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const receiptWhatsAppText = receipt
     ? [
         'Namaste Pandit ji, maine Instant Kundali (₹101) ka booking request bheja hai.',
@@ -172,12 +217,31 @@ function InstantKundaliPaymentBox({
         `Janm Tithi: ${receipt.dob}`,
         `Janm Samay: ${receipt.tob}`,
         `Janm Sthan: ${receipt.pob}`,
-        ...(receipt.upiTxnRef ? [`UPI UTR Ref: ${receipt.upiTxnRef}`] : []),
+        ...(receipt.upiTxnRef ? [`Payment / UTR Ref: ${receipt.upiTxnRef}`] : []),
         'Kripya ₹101 payment verify karke meri Instant Kundali unlock karein.'
       ].join('\n')
     : '';
 
   if (receipt) {
+    if (receipt.paidOnline) {
+      const unlockedBooking = {
+        order_code: receipt.orderId,
+        customer: {
+          name: receipt.name,
+          dob: receipt.dob,
+          tob: receipt.tob,
+          pob: receipt.pob
+        }
+      };
+      return (
+        <div className="space-y-3">
+          <div className="rounded-xl border border-emerald-400/80 bg-emerald-100 px-3.5 py-2.5 text-xs font-bold text-emerald-950">
+            ₹{INSTANT_KUNDALI_FEE} Online Payment Verified! {receipt.upiTxnRef ? `(${receipt.upiTxnRef})` : ''}
+          </div>
+          <PaidKundaliCard booking={unlockedBooking} />
+        </div>
+      );
+    }
     return (
       <div className="rounded-xl border border-emerald-400/70 bg-emerald-50 p-4 text-xs text-emerald-950 space-y-3">
         <div className="flex items-start gap-2">
@@ -189,9 +253,24 @@ function InstantKundaliPaymentBox({
             </p>
           </div>
         </div>
+        {error && (
+          <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-[11px] font-semibold text-rose-800">
+            {error}
+          </p>
+        )}
         <p className="text-[11px] leading-relaxed text-emerald-900">
-          Admin द्वारा ₹{INSTANT_KUNDALI_FEE} भुगतान सत्यापित (`Paid`) करते ही आपकी प्राथमिक वैदिक झलक (चन्द्र राशि, सूर्य राशि, नक्षत्र व चरण, तिथि व योग) यहीं और My Bookings में अनलॉक हो जाएगी।
+          ऑनलाइन भुगतान पूरा होते ही (या Admin द्वारा ₹{INSTANT_KUNDALI_FEE} सत्यापित होते ही) आपकी प्राथमिक वैदिक झलक यहीं और My Bookings में अनलॉक हो जाएगी।
         </p>
+        {!receipt.upiTxnRef && (
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={handleRetryInstantPay}
+            className="btn-primary w-full justify-center py-2.5 text-xs disabled:opacity-60"
+          >
+            {submitting ? 'Opening Razorpay…' : `Pay ₹${INSTANT_KUNDALI_FEE} Online Now (Razorpay)`}
+          </button>
+        )}
         <a
           href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(receiptWhatsAppText)}`}
           target="_blank"
@@ -296,7 +375,7 @@ function InstantKundaliPaymentBox({
         className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#A83200] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#8C2700] disabled:opacity-60"
       >
         {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-        <span>{submitting ? 'सहेजा जा रहा है…' : `₹${INSTANT_KUNDALI_FEE} Instant Kundali अनुरोध सबमिट करें`}</span>
+        <span>{submitting ? 'सहेजा जा रहा है…' : `₹${INSTANT_KUNDALI_FEE} Pay Online & Unlock Kundali`}</span>
       </button>
     </div>
   );

@@ -95,7 +95,7 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
                 <div className="relative h-44 rounded-xl overflow-hidden mb-4 bg-amber-100">
                   {gallery.length ? (
                     <>
-                      <img key={gallery[galleryIndex]} src={gallery[galleryIndex]} alt={`${prod.name || 'Product'} photo ${galleryIndex + 1}`} loading="lazy" className="product-gallery-photo h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105" />
+                      <img key={gallery[galleryIndex]} src={gallery[galleryIndex]} alt={`${prod.name || 'Product'} photo ${galleryIndex + 1}`} loading="lazy" decoding="async" className="product-gallery-photo h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105" />
                       {gallery.length > 1 && (
                         <div className="absolute inset-x-2 bottom-2 flex items-center justify-between">
                           <button
@@ -252,7 +252,7 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
               <div className="space-y-4 p-5 text-xs">
                 <div className="relative h-56 overflow-hidden rounded-2xl border border-amber-200 bg-amber-100">
                   {gallery.length ? (
-                    <img src={gallery[galleryIndex]} alt={selectedProduct.name} className="h-full w-full object-contain p-3" />
+                    <img src={gallery[galleryIndex]} alt={selectedProduct.name} decoding="async" className="h-full w-full object-contain p-3" />
                   ) : (
                     <ProductImage productId={selectedProduct.id} label={selectedProduct.name} className="h-full w-full object-contain p-3" />
                   )}

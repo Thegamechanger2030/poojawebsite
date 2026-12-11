@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  AlertCircle, CalendarDays, CheckCircle2, Clock, LoaderCircle,
+  AlertCircle, CalendarDays, CheckCircle2, Clock, CreditCard, LoaderCircle,
   LogOut, MapPin, MessageCircle, RefreshCw, Save, ShieldCheck, Star, Sun, User, X, XCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase';
 import { WHATSAPP_NUMBER } from '../config/contact';
 import { getBasicKundaliPreview } from '../data/panchang';
 import { getBookingPaymentBreakdown } from '../utils/bookingPayment';
+import { runRazorpayCheckout } from '../utils/razorpay';
 
 const STATUS_BADGE = {
   new: { label: 'Pending Confirmation', cls: 'border-amber-300 bg-amber-100 text-amber-900' },
@@ -25,6 +26,7 @@ export default function MyBookingsPage({ onOpenAuth, onNavigatePooja }) {
   const [loadingBookings, setLoadingBookings] = useState(false);
   const [bookingsError, setBookingsError] = useState('');
   const [cancellingId, setCancellingId] = useState('');
+  const [payingId, setPayingId] = useState('');
   const [reviewBooking, setReviewBooking] = useState(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
@@ -48,7 +50,7 @@ export default function MyBookingsPage({ onOpenAuth, onNavigatePooja }) {
       const [bookingRes, reviewRes] = await Promise.all([
         supabase
           .from('bookings')
-          .select('id, order_code, items, total, customer, booking_date, status, payment_status, created_at')
+          .select('id, order_code, items, total, customer, booking_date, status, payment_status, razorpay_payment_id, paid_amount, created_at')
           .order('created_at', { ascending: false })
           .limit(100),
         supabase
@@ -119,6 +121,26 @@ export default function MyBookingsPage({ onOpenAuth, onNavigatePooja }) {
       setBookingsError(err.message || 'Could not cancel this booking. Please contact Pandit ji on WhatsApp.');
     } finally {
       setCancellingId('');
+    }
+  };
+
+  const handlePayBookingOnline = async (booking, payableNow) => {
+    setPayingId(booking.id);
+    setBookingsError('');
+    try {
+      const result = await runRazorpayCheckout({
+        orderCode: booking.order_code,
+        description: `Booking ${booking.order_code} (₹${Number(payableNow).toLocaleString('en-IN')})`
+      });
+      if (result.status === 'paid' || result.status === 'already_paid') {
+        setRefreshTick(v => v + 1);
+      } else if (result.status === 'not_configured') {
+        setBookingsError('Online payment gateway keys abhi Admin dwara configured nahi hain. Kripya WhatsApp par UPI QR prapt karein.');
+      }
+    } catch (err) {
+      setBookingsError(err.message || 'Online payment could not be completed.');
+    } finally {
+      setPayingId('');
     }
   };
 
@@ -296,7 +318,8 @@ export default function MyBookingsPage({ onOpenAuth, onNavigatePooja }) {
                           </p>
                         ))}
                         {customer.gotra && <p className="pt-1 text-stone-600">Gotra: <strong>{customer.gotra}</strong></p>}
-                        {customer.upiTxnRef && <p className="text-stone-600">UPI UTR Ref: <strong className="font-mono">{customer.upiTxnRef}</strong></p>}
+                        {customer.upiTxnRef && <p className="text-stone-600">Payment / UTR Ref: <strong className="font-mono">{customer.upiTxnRef}</strong></p>}
+                        {booking.razorpay_payment_id && <p className="text-emerald-800">Razorpay ID: <strong className="font-mono">{booking.razorpay_payment_id}</strong></p>}
                       </div>
                       <div className="space-y-1.5 text-xs text-stone-700">
                         {hasKundaliItem ? (
@@ -340,6 +363,17 @@ export default function MyBookingsPage({ onOpenAuth, onNavigatePooja }) {
                     )}
 
                     <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-amber-100 pt-3">
+                      {booking.payment_status !== 'paid' && booking.status !== 'cancelled' && (breakdown.hasPuja || breakdown.isKundaliOnly || customer.paymentMode !== 'cash') && (
+                        <button
+                          type="button"
+                          disabled={payingId === booking.id}
+                          onClick={() => handlePayBookingOnline(booking, breakdown.payableNow)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#A83200] px-4 py-2 text-xs font-bold text-white hover:bg-[#812800] disabled:opacity-50"
+                        >
+                          <CreditCard className="h-3.5 w-3.5" />
+                          {payingId === booking.id ? 'Opening…' : `Pay ₹${breakdown.payableNow.toLocaleString('en-IN')} Now`}
+                        </button>
+                      )}
                       <a
                         href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`}
                         target="_blank"

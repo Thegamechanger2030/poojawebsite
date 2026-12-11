@@ -199,8 +199,8 @@ export function OverviewPanel({ bookings, products, libraryEntries, services, on
       <section>
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#F57C00]">Maa Rajrajeshwari Pooja</p>
-            <h2 className="mt-1 text-xl font-extrabold text-[#3D1F2C] sm:text-2xl">आज का काम आसान रखें / Your daily overview</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#F57C00]">Maa Rajrajeshwari Pooja · Admin: Acharya Ankit Mishra</p>
+            <h2 className="mt-1 text-xl font-extrabold text-[#3D1F2C] sm:text-2xl">प्रणाम आचार्य अंकित मिश्रा जी / Daily Overview</h2>
           </div>
           <span className="hidden text-xs text-[#765D64] sm:inline">{todayLabel}</span>
         </div>
@@ -319,7 +319,7 @@ function BookingStatus({ status }) {
 
 function exportBookingsCsv(bookings) {
   const escape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-  const headers = ['Order Code', 'Status', 'Payment Status', 'UPI UTR Ref', 'Customer Name', 'Phone', 'Email', 'Gotra', 'Date', 'Time Slot', 'Mode', 'Items', 'Total (INR)', 'Payable Now / Advance (INR)', 'Balance on Pooja Day (INR)', 'Address/City'];
+  const headers = ['Order Code', 'Status', 'Payment Status', 'Paid Amount (INR)', 'Razorpay Payment ID', 'UPI UTR Ref', 'Customer Name', 'Phone', 'Email', 'Gotra', 'Date', 'Time Slot', 'Mode', 'Items', 'Total (INR)', 'Payable Now / Advance (INR)', 'Balance on Pooja Day (INR)', 'Address/City'];
   const rows = bookings.map(b => {
     const c = b.customer || {};
     const breakdown = getBookingPaymentBreakdown(b);
@@ -328,6 +328,8 @@ function exportBookingsCsv(bookings) {
       b.order_code,
       b.status,
       b.payment_status || 'unpaid',
+      b.paid_amount || 0,
+      b.razorpay_payment_id || '',
       c.upiTxnRef || '',
       c.name,
       c.phone,
@@ -364,6 +366,7 @@ export function BookingsPanel({
   onPaymentStatusChange,
   onAssignPartner,
   onSendRatingEmail,
+  onSendBillEmail,
   onReviewPartner,
   onOpenDocument
 }) {
@@ -490,6 +493,12 @@ export function BookingsPanel({
                                 <> · Advance: <strong className="text-[#166534]">{formatCurrency(breakdown.payableNow)}</strong> · Pooja Day: <strong className="text-[#7A1E2D]">{formatCurrency(breakdown.balanceOnPoojaDay)}</strong></>
                               )}
                               {' '}· Payment: {booking.payment_status || customer.paymentStatus || customer.paymentMode || 'Not recorded'}
+                              {Number(booking.paid_amount) > 0 && (
+                                <> · Paid: <strong className="text-[#166534]">{formatCurrency(booking.paid_amount)}</strong></>
+                              )}
+                              {booking.razorpay_payment_id && (
+                                <> · Razorpay: <strong className="font-mono text-[#3D1F2C]">{booking.razorpay_payment_id}</strong></>
+                              )}
                             </p>
                           </div>
                         </div>
@@ -599,6 +608,52 @@ export function BookingsPanel({
                                     className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[#166534]/30 bg-[#DCFCE7]/60 px-2 text-[10px] font-bold text-[#166534] hover:bg-[#DCFCE7]"
                                   >
                                     <MessageCircle className="h-3 w-3" /> WA link
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
+                        {booking.payment_status === 'paid' && (() => {
+                          const paidAmount = Number(booking.paid_amount) > 0 ? Number(booking.paid_amount) : breakdown.payableNow;
+                          const balanceDue = booking.balance_amount != null ? Number(booking.balance_amount) : breakdown.balanceOnPoojaDay;
+                          const billEmailHref = customer.email
+                            ? `mailto:${customer.email}?subject=${encodeURIComponent(`🙏 Payment Receipt / Bill — ${booking.order_code}`)}&body=${encodeURIComponent([
+                              '॥ श्री गणेशाय नमः ॥',
+                              'माँ राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र',
+                              '',
+                              `Order Code: ${booking.order_code}`,
+                              `Customer: ${customer.name || ''} (${customer.phone || ''})`,
+                              `Total Amount: ₹${Number(booking.total || 0).toLocaleString('en-IN')}`,
+                              `Amount Paid: ₹${paidAmount.toLocaleString('en-IN')}`,
+                              ...(balanceDue > 0 ? [`Balance Due on Pooja Day: ₹${balanceDue.toLocaleString('en-IN')}`] : []),
+                              ...(booking.razorpay_payment_id || booking.payment_ref || customer.upiTxnRef ? [`Transaction Ref: ${booking.razorpay_payment_id || booking.payment_ref || customer.upiTxnRef}`] : []),
+                              '',
+                              'धन्यवाद, आचार्य अंकित मिश्रा (+91 9410202087)'
+                            ].join('\n'))}`
+                            : '';
+                          return (
+                            <div className="space-y-1.5 rounded-xl border border-[#E4D4B8] bg-[#FFFCF5] p-2.5">
+                              <p className="text-[10px] font-bold text-[#166534]">
+                                Payment Bill · Mail only
+                              </p>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {onSendBillEmail && (
+                                  <button
+                                    type="button"
+                                    disabled={saving === 'Send bill email'}
+                                    onClick={() => onSendBillEmail(booking)}
+                                    className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg bg-[#166534] px-2 text-[10px] font-bold text-white hover:bg-[#15803D] disabled:opacity-50"
+                                  >
+                                    <Mail className="h-3 w-3" /> Email bill
+                                  </button>
+                                )}
+                                {billEmailHref && (
+                                  <a
+                                    href={billEmailHref}
+                                    className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[#E4D4B8] bg-white px-2 text-[10px] font-bold text-[#7A1E2D] hover:bg-[#F5E9D1]"
+                                  >
+                                    <Mail className="h-3 w-3" /> Mail app
                                   </a>
                                 )}
                               </div>
@@ -1232,7 +1287,7 @@ export function ProductsPanel({ records, search, saving, onSave, onDelete }) {
                       onClick={() => update('imageUrls', selected ? selectedImages.filter(image => image !== imageUrl) : [...selectedImages, imageUrl])}
                       className={`group overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 hover:shadow-md ${selected ? 'border-[#F57C00] ring-2 ring-[#F57C00]/30' : 'border-[#E4D4B8]'}`}
                     >
-                      <img src={imageUrl} alt={label} loading="lazy" className="h-24 w-full bg-white object-contain p-2 transition-transform duration-300 group-hover:scale-105" />
+                      <img src={imageUrl} alt={label} loading="lazy" decoding="async" className="h-24 w-full bg-white object-contain p-2 transition-transform duration-300 group-hover:scale-105" />
                       <span className="block truncate px-2 py-1.5 text-[9px] font-semibold capitalize text-[#765D64]">{label}</span>
                     </button>
                   );
@@ -1250,7 +1305,7 @@ export function ProductsPanel({ records, search, saving, onSave, onDelete }) {
                         className="group relative h-16 w-16 overflow-hidden rounded-lg border border-[#F57C00]/50 bg-white"
                         aria-label={`Remove photo ${imageUrl.split('/').pop()}`}
                       >
-                        <img src={imageUrl} alt="" className="h-full w-full object-contain p-1" />
+                        <img src={imageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain p-1" />
                         <span className="absolute inset-0 hidden items-center justify-center bg-[#3D1F2C]/65 text-white group-hover:flex"><X className="h-4 w-4" /></span>
                       </button>
                     ))}

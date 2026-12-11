@@ -320,8 +320,8 @@ export function SiteContentProvider({ children }) {
         if (String(customer.pob || '').trim().length < 2) {
           throw new Error('Please enter your place of birth.');
         }
-        if (customer.paymentMode !== 'upi') {
-          throw new Error('Instant Kundali fee of ₹101 requires UPI payment.');
+        if (!['razorpay', 'upi'].includes(customer.paymentMode)) {
+          throw new Error('Instant Kundali fee of ₹101 requires online payment.');
         }
       } else {
         if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(bookingDate)) {
@@ -334,11 +334,11 @@ export function SiteContentProvider({ children }) {
         if (!['Hindi (हिंदी)', 'Sanskrit (संस्कृत)', 'English'].includes(customer.language)) {
           throw new Error('Please select Hindi, Sanskrit, or English as the pandit language preference.');
         }
-        if (!['upi', 'cash'].includes(customer.paymentMode)) throw new Error('Please select a payment method.');
+        if (!['razorpay', 'upi', 'cash'].includes(customer.paymentMode)) throw new Error('Please select a payment method.');
 
         const hasPuja = breakdown.hasPuja;
-        if (hasPuja && customer.paymentMode !== 'upi') {
-          throw new Error('Pooja bookings require ₹1,100 advance online/UPI payment; remaining balance is payable on the pooja day.');
+        if (hasPuja && !['razorpay', 'upi'].includes(customer.paymentMode)) {
+          throw new Error('Pooja bookings require ₹1,100 advance online payment; remaining balance is payable on the pooja day.');
         }
         if (hasPuja && !['in-person', 'online'].includes(customer.pujaMode)) {
           throw new Error('Please select whether the puja is at your location or online.');
