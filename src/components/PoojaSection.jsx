@@ -80,7 +80,9 @@ export default function PoojaSection({
   onBookPuja,
   onNavigatePanchang,
   initialSearchQuery = '',
-  isEpooja = false
+  isEpooja = false,
+  previewLimit = null,
+  onViewAll
 }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
@@ -119,6 +121,11 @@ export default function PoojaSection({
     return matchesCategory && matchesSearch;
   });
   const currentMonthKey = getCurrentIndiaMonthKey();
+  const isFiltering = selectedCategory !== 'All' || searchQuery.trim().length > 0;
+  const displayedPujas = (previewLimit && !isFiltering)
+    ? filteredPujas.slice(0, previewLimit)
+    : filteredPujas;
+  const hasMorePreview = Boolean(previewLimit && !isFiltering && filteredPujas.length > previewLimit);
   const upcomingFestivals = festivals.filter(festival => {
     const festivalMonthKey = getFestivalEndMonthKey(festival.date);
     return !festivalMonthKey || festivalMonthKey >= currentMonthKey;
@@ -295,11 +302,11 @@ export default function PoojaSection({
               : `${selectedCategory} (${filteredPujas.length})`}
           </h2>
           <span className="text-xs text-stone-600 font-medium">
-            Showing {filteredPujas.length} {filteredPujas.length === 1 ? 'Ritual' : 'Rituals'}
+            Showing {displayedPujas.length} of {filteredPujas.length} {filteredPujas.length === 1 ? 'Ritual' : 'Rituals'}
           </span>
         </div>
 
-        {filteredPujas.length === 0 ? (
+        {displayedPujas.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center space-y-3 border border-amber-200">
             <span className="text-4xl">🪷</span>
             <h3 className="text-xl font-bold font-serif text-[#D94E1F]">No Poojas Found</h3>
@@ -314,8 +321,9 @@ export default function PoojaSection({
             </button>
           </div>
         ) : (
+          <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            {filteredPujas.map(puja => (
+            {displayedPujas.map(puja => (
               <div 
                 key={puja.id}
                 className="bg-white rounded-3xl overflow-hidden border border-amber-300/80 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
@@ -417,6 +425,18 @@ export default function PoojaSection({
               </div>
             ))}
           </div>
+          {hasMorePreview && onViewAll && (
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={onViewAll}
+                className="inline-flex items-center gap-2 rounded-full bg-[#D94E1F] px-7 py-3 text-xs font-bold text-white shadow-md transition hover:bg-[#A83200] sm:text-sm"
+              >
+                सभी {filteredPujas.length} वैदिक पूजाएँ देखें / View All Pujas →
+              </button>
+            </div>
+          )}
+          </>
         )}
       </section>
 

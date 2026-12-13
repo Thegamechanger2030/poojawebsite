@@ -7,7 +7,7 @@ const isGemstoneCategory = (category = '') => (
   /gem|ratna/i.test(category)
 );
 
-export default function Shop({ products, onAddToCart, searchQuery, showGemstones = false }) {
+export default function Shop({ products, onAddToCart, searchQuery, showGemstones = false, previewLimit = null, onViewAll }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [galleryIndexes, setGalleryIndexes] = useState({});
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -28,6 +28,12 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
       (prod.desc || '').toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
+
+  const isFiltering = selectedCategory !== 'All' || String(searchQuery || '').trim().length > 0;
+  const displayedProducts = (previewLimit && !isFiltering)
+    ? filteredProducts.slice(0, previewLimit)
+    : filteredProducts;
+  const hasMorePreview = Boolean(previewLimit && !isFiltering && filteredProducts.length > previewLimit);
 
   return (
     <section id={showGemstones ? 'gemstones-section' : 'shop-section'} className="py-16 bg-gradient-to-b from-amber-50 to-white">
@@ -73,7 +79,7 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
 
         {/* Product Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {filteredProducts.map((prod, index) => {
+          {displayedProducts.map((prod, index) => {
             const outOfStock = prod.inStock === false
               || (prod.stockQuantity !== null
                 && prod.stockQuantity !== undefined
@@ -219,6 +225,17 @@ export default function Shop({ products, onAddToCart, searchQuery, showGemstones
             );
           })}
         </div>
+        {hasMorePreview && onViewAll && (
+          <div className="pt-2 text-center">
+            <button
+              type="button"
+              onClick={onViewAll}
+              className="inline-flex items-center gap-2 rounded-full border-2 border-[#D94E1F] bg-white px-7 py-3 text-xs font-bold text-[#741b1b] shadow-sm transition hover:bg-amber-100 sm:text-sm"
+            >
+              पूरा स्टोर देखें ({filteredProducts.length}) / View All Products →
+            </button>
+          </div>
+        )}
       </div>
 
       {selectedProduct && (() => {

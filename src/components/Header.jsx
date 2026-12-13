@@ -10,7 +10,6 @@ import {
   ShoppingBag,
   Sun,
   User,
-  UsersRound,
   Video
 } from 'lucide-react';
 import HomeAnnouncementTicker from './HomeAnnouncementTicker';
@@ -45,12 +44,11 @@ export default function Header({
   onNavigateToSection,
   cartCount,
   onOpenCart,
-  onOpenPartnerModal,
   onOpenAuth,
   activeTab,
   tickerText
 }) {
-  const { user, partnerRecord, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef(null);
   const [selectedNavigation, setSelectedNavigation] = useState(() => (
@@ -106,8 +104,7 @@ export default function Header({
     gemstones: 'Gemstones',
     panchang: 'Panchang',
     shop: 'Shop',
-    'my-bookings': 'My Bookings',
-    partner: 'Partner Portal'
+    'my-bookings': 'My Bookings'
   }[activeTab] || (['Home', 'Gallery', 'Kundali', 'Contact'].includes(selectedNavigation) ? selectedNavigation : 'Home');
   const isActive = (label) => activeNavigation === label;
   const desktopLinkClass = (label) => `relative inline-flex items-center rounded-full px-2.5 py-1.5 text-xs font-semibold transition-all duration-300 hover:-translate-y-0.5 hover:text-[#a83200] hover:shadow-sm ${
@@ -171,6 +168,19 @@ export default function Header({
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={(event) => handleNavClick(event, 'my-bookings', null, 'My Bookings')}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-bold transition ${
+              activeTab === 'my-bookings'
+                ? 'border-[#b83305] bg-[#b83305] text-white'
+                : 'border-amber-300 bg-[#fff9ed] text-[#741b1b] hover:bg-amber-100'
+            }`}
+            title="Track your booking & reminders"
+          >
+            <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Track</span>
+          </button>
           <div ref={accountMenuRef} className="relative">
             {user ? (
               <button
@@ -203,13 +213,6 @@ export default function Header({
                   className="block w-full px-4 py-2 text-left font-semibold text-[#482923] hover:bg-amber-100"
                 >
                   My Bookings & Profile
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setAccountMenuOpen(false); setActiveTab('partner'); }}
-                  className="block w-full px-4 py-2 text-left font-semibold text-[#482923] hover:bg-amber-100"
-                >
-                  {partnerRecord?.status === 'approved' ? 'Partner Dashboard' : 'Partner Portal'}
                 </button>
                 <button
                   type="button"
@@ -283,14 +286,6 @@ export default function Header({
             {label}
           </button>
         ))}
-        <button
-          type="button"
-          onClick={onOpenPartnerModal}
-          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[#c7ad7f] bg-[#fff9ed] px-3.5 py-2 text-xs font-bold text-[#54251f] transition-colors hover:bg-[#f7ead5]"
-        >
-          <UsersRound className="h-4 w-4" aria-hidden="true" />
-          Pandit / Astrologer Partner
-        </button>
       </nav>
     </header>
   );

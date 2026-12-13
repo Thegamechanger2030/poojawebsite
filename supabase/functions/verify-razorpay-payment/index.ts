@@ -91,14 +91,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const customer = (booking.customer || {}) as Record<string, unknown>;
-    const items = Array.isArray(booking.items) ? booking.items : [];
-    const isKundaliOnly = items.length > 0 && items.every((i: { type?: string }) => i?.type === "kundali");
     const paidAmount = Number(customer.payableNow ?? booking.total ?? 0);
-    const nextStatus = isKundaliOnly
-      ? "completed"
-      : booking.status === "new"
-        ? "confirmed"
-        : booking.status;
+    const nextStatus = booking.status === "new" ? "confirmed" : booking.status;
 
     const { error: updateError } = await adminClient
       .from("bookings")

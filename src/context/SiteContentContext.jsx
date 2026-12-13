@@ -321,7 +321,7 @@ export function SiteContentProvider({ children }) {
           throw new Error('Please enter your place of birth.');
         }
         if (!['razorpay', 'upi'].includes(customer.paymentMode)) {
-          throw new Error('Instant Kundali fee of ₹101 requires online payment.');
+          throw new Error('Kundali booking requires online payment.');
         }
       } else {
         if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(bookingDate)) {
@@ -382,7 +382,7 @@ export function SiteContentProvider({ children }) {
         p_booking_date: `${bookingDate}T12:00:00+05:30`
       });
       if (error) throw new Error(error.message || 'The booking could not be saved. Please try again.');
-      if (!data || data !== order.orderId) {
+      if (!data || typeof data !== 'string') {
         throw new Error('Booking submission returned an unexpected result. Please contact support.');
       }
       return data;

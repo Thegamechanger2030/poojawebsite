@@ -22,8 +22,6 @@ const NAV_ITEMS = [
   { id: 'updates', label: 'Site updates', hindi: 'सूचनाएँ व पंचांग', icon: Settings2 }
 ];
 
-const PARTNER_COLUMNS = 'id, role, full_name, phone, email, city, experience, specialization, address, document_path, document_name, document_size, status, review_notes, reviewed_at, created_at';
-
 function serviceRecordFromContent(puja, index) {
   return {
     id: String(puja.id),
@@ -422,7 +420,6 @@ export default function AdminDashboard() {
   const [confirmation, setConfirmation] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [hasMoreBookings, setHasMoreBookings] = useState(false);
-  const [partners, setPartners] = useState([]);
   const [databaseServices, setDatabaseServices] = useState([]);
   const [databaseProducts, setDatabaseProducts] = useState([]);
   const [libraryEntries, setLibraryEntries] = useState([]);
@@ -524,7 +521,6 @@ export default function AdminDashboard() {
       setDataLoading(true);
       const queries = [
         ['bookings', supabase.from('bookings').select('*').order('created_at', { ascending: false }).limit(1000)],
-        ['partners', supabase.from('partner_applications').select(PARTNER_COLUMNS).order('created_at', { ascending: false }).limit(500)],
         ['pooja services', supabase.from('pooja_services').select('*').order('sort_order', { ascending: true })],
         ['products', supabase.from('products').select('*').order('sort_order', { ascending: true })],
         ['digital library', supabase.from('library_contents').select('*').order('created_at', { ascending: false }).limit(500)],
@@ -547,20 +543,18 @@ export default function AdminDashboard() {
       };
 
       const bookingRows = read(0, 'Bookings');
-      const partnerRows = read(1, 'Partner applications');
-      const serviceRows = read(2, 'Pooja services');
-      const productRows = read(3, 'Products');
-      const libraryRows = read(4, 'Digital library');
-      const settingRows = read(5, 'Site settings');
-      const instructionRows = read(6, 'Important instructions');
-      const reviewRows = read(7, 'Reviews');
-      const connectionRows = read(8, 'Supabase connection');
+      const serviceRows = read(1, 'Pooja services');
+      const productRows = read(2, 'Products');
+      const libraryRows = read(3, 'Digital library');
+      const settingRows = read(4, 'Site settings');
+      const instructionRows = read(5, 'Important instructions');
+      const reviewRows = read(6, 'Reviews');
+      const connectionRows = read(7, 'Supabase connection');
 
       if (bookingRows) {
         setBookings(bookingRows);
         setHasMoreBookings(bookingRows.length === 1000);
       }
-      if (partnerRows) setPartners(partnerRows);
       if (serviceRows) setDatabaseServices(serviceRows);
       if (productRows) setDatabaseProducts(productRows);
       if (libraryRows) setLibraryEntries(libraryRows);
@@ -892,16 +886,6 @@ export default function AdminDashboard() {
     }
   };
 
-  const assignPartnerToBooking = async (booking, partnerId) => executeAction('Assign partner', async () => {
-    const nextPartnerId = partnerId || null;
-    const { error } = await supabase
-      .from('bookings')
-      .update({ assigned_partner_id: nextPartnerId })
-      .eq('id', booking.id);
-    if (error) throw error;
-    setBookings(current => current.map(item => item.id === booking.id ? { ...item, assigned_partner_id: nextPartnerId } : item));
-  }, 'Partner assignment updated');
-
   const deleteService = (record) => requestConfirmation({
     title: 'पूजा सेवा हटाएँ? / Delete Pooja service?',
     message: `“${record.name}” को डेटाबेस से स्थायी रूप से हटाया जाएगा।`,
@@ -1088,41 +1072,6 @@ export default function AdminDashboard() {
     await refreshSiteUpdates();
   }, 'सूचना अपडेट हुई / Notice updated');
 
-  const reviewPartner = async (partner, status) => requestConfirmation({
-    title: status === 'approved' ? 'आवेदन स्वीकार करें? / Approve application?' : 'आवेदन अस्वीकार करें? / Reject application?',
-    message: `${partner.full_name} (${partner.role}) का आवेदन ${status === 'approved' ? 'स्वीकार' : 'अस्वीकार'} किया जाएगा।`,
-    danger: status === 'rejected',
-    confirmLabel: status === 'approved' ? 'स्वीकार / Approve' : 'अस्वीकार / Reject',
-    actionLabel: 'Review partner application',
-    action: async () => {
-      const { data, error } = await supabase.rpc('review_partner_application', {
-        p_partner_id: partner.id,
-        p_status: status,
-        p_review_notes: status === 'approved'
-          ? 'Approved after manual credential review.'
-          : 'Rejected after manual credential review.'
-      });
-      if (error) throw error;
-      if (!data) throw new Error('Review was not confirmed by the server.');
-      setPartners(current => current.map(item => item.id === partner.id
-        ? { ...item, status, reviewed_at: new Date().toISOString() }
-        : item));
-    }
-  });
-
-  const openPartnerDocument = async (path) => {
-    const { data, error } = await supabase.storage.from('partner-documents').createSignedUrl(path, 300);
-    if (error) {
-      showError('Could not open partner document', error);
-      return;
-    }
-    if (!data?.signedUrl) {
-      showError('Could not open partner document', new Error('Supabase did not return a signed link.'));
-      return;
-    }
-    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-  };
-
   const searchResults = useMemo(() => {
     const query = globalSearch.trim().toLowerCase();
     if (query.length < 2) return [];
@@ -1180,7 +1129,7 @@ export default function AdminDashboard() {
   const ActiveIcon = activeSection.icon;
   const visiblePanel = {
     overview: <OverviewPanel bookings={bookings} products={productRecords} libraryEntries={libraryEntries} services={serviceRecords} onNavigate={setActiveView} onConfirmBooking={booking => updateBookingStatus(booking, 'confirmed')} onRestock={restockProduct} />,
-    bookings: <BookingsPanel bookings={bookings} partners={partners} hasMoreBookings={hasMoreBookings} onLoadMoreBookings={loadMoreBookings} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onPaymentStatusChange={updateBookingPaymentStatus} onAssignPartner={assignPartnerToBooking} onSendRatingEmail={booking => executeAction('Send rating email', () => sendRatingInviteEmail(booking), 'Rating link processed')} onSendBillEmail={handleManualSendBillEmail} onReviewPartner={reviewPartner} onOpenDocument={openPartnerDocument} />,
+    bookings: <BookingsPanel bookings={bookings} hasMoreBookings={hasMoreBookings} onLoadMoreBookings={loadMoreBookings} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onPaymentStatusChange={updateBookingPaymentStatus} onSendRatingEmail={booking => executeAction('Send rating email', () => sendRatingInviteEmail(booking), 'Rating link processed')} onSendBillEmail={handleManualSendBillEmail} />,
     poojas: <PoojaServicesPanel records={serviceRecords} search={globalSearch} saving={savingAction.includes('Save Pooja') || savingAction.includes('Delete Pooja')} onSave={saveService} onDelete={deleteService} />,
     services: <ServiceCatalogPanel records={content.services || []} search={globalSearch} saving={savingAction.includes('Save service') || savingAction.includes('Delete service')} onSave={saveServiceCatalog} onDelete={deleteServiceCatalogItem} />,
     library: <LibraryPanel entries={libraryEntries} search={globalSearch} saving={savingAction.includes('library') || savingAction.includes('Shlok') || savingAction.includes('popularity')} onSave={saveLibraryEntry} onDelete={deleteLibraryEntry} onTogglePopular={togglePopular} onSetDailyShlok={setDailyShlok} />,

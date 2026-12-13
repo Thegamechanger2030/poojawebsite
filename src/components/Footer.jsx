@@ -1,47 +1,18 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Phone, Mail, MapPin, Heart, MessageCircle } from 'lucide-react';
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, WHATSAPP_NUMBER } from '../config/contact';
 
 const currentYear = new Date().getFullYear();
 
-export default function Footer({ onNavigate, onNavigateToSection }) {
-  const [activePolicyModal, setActivePolicyModal] = useState(null);
+const POPULAR_PUJA_LINKS = [
+  { id: 'griha-pravesh', label: 'Griha Pravesh & Vastu Shanti' },
+  { id: 'rudrabhishek', label: 'Maha Rudrabhishek' },
+  { id: 'maha-mrityunjaya', label: 'Maha Mrityunjaya Jaap' },
+  { id: 'navgraha-shanti', label: 'Navgraha Shanti Pujan' },
+  { id: 'satyanarayan-katha', label: 'Shree Satyanarayan Vrat Katha' }
+];
 
-  const policyContent = {
-    refund: {
-      title: 'Refund & Cancellation Policy (रिफंड एवं रद्दीकरण नीति)',
-      points: [
-        'Pending ("new") puja booking requests can be cancelled directly from My Bookings at no charge.',
-        'Confirmed puja cancellations made at least 24 hours before the scheduled muhurat slot are eligible for a 100% refund of any advance dakshina paid.',
-        'Cancellations within 24 hours of the ritual may deduct samagri preparation or travel expenses already incurred.',
-        'Sealed Samagri items can be returned or replaced within 7 days of delivery if unopened and undamaged (custom-energized gemstones are verified prior to dispatch).'
-      ]
-    },
-    shipping: {
-      title: 'Shipping & Delivery Policy (शिपिंग एवं डिलीवरी नीति)',
-      points: [
-        'Samagri kits and lab-certified gemstones are dispatched from Bareilly (U.P.) after order confirmation.',
-        'Estimated dispatch timeline (typically 1–3 business days) and courier tracking details are shared via WhatsApp/Email upon confirmation.',
-        'Delivery across India generally takes 3–7 business days depending on PIN code serviceability.'
-      ]
-    },
-    astrology: {
-      title: 'Astrology Disclaimer (ज्योतिष परामर्श डिस्क्लेमर)',
-      points: [
-        'Instant basic Kundali previews and Panchang timings are computed using astronomical planetary positions (Lahiri Ayanamsa) and traditional Vedic formulas.',
-        'Astrological guidance, remedies, and gemstone suggestions are based on traditional Shastra principles and personal belief.',
-        'Outcomes vary by individual karma and effort; we do not make fear-inducing claims or guarantee specific medical, legal, or financial results.'
-      ]
-    },
-    terms: {
-      title: 'Terms of Service & Privacy Policy (सेवा शर्तें एवं गोपनीयता)',
-      points: [
-        'Birth details (date, time, place), Gotra, phone number, email, and address are used solely to prepare your Kundali, assign a qualified Pandit ji, or deliver your Samagri order.',
-        'Your personal details are stored securely with row-level access controls and are never sold or shared with third-party advertisers.',
-        'Final ritual dakshina, travel charges (if outside Bareilly), and gemstone availability are confirmed transparently before payment.'
-      ]
-    }
-  };
+export default function Footer({ onNavigate, onNavigateToSection, onSelectPujaById }) {
 
   return (
     <footer id="contact-section" className="scroll-mt-32 bg-[#8A3B08] text-amber-50 pt-16 pb-8 border-t-4 border-amber-400 font-sans relative">
@@ -89,7 +60,14 @@ export default function Footer({ onNavigate, onNavigateToSection }) {
               </div>
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                <span>                माँ राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र, बरेली (उ.प्र.)</span>
+                <a
+                  href="https://maps.google.com/?q=Bareilly,Uttar+Pradesh,India"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:underline"
+                >
+                  माँ राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र, बरेली (उ.प्र.)
+                </a>
               </div>
             </div>
           </div>
@@ -125,10 +103,10 @@ export default function Footer({ onNavigate, onNavigateToSection }) {
                 </button>
               </li>
               <li>
-                <button onClick={() => onNavigate('my-bookings')} className="hover:text-amber-300 transition">My Bookings & Tracking</button>
+                <button type="button" onClick={() => onNavigate('my-bookings')} className="hover:text-amber-300 transition">My Bookings &amp; Tracking</button>
               </li>
               <li>
-                <button onClick={() => onNavigate('partner')} className="hover:text-amber-300 transition">Pandit / Partner Portal</button>
+                <button type="button" onClick={() => onNavigate('library')} className="hover:text-amber-300 transition">Digital Sanatan Library</button>
               </li>
             </ul>
           </div>
@@ -137,11 +115,17 @@ export default function Footer({ onNavigate, onNavigateToSection }) {
           <div className="space-y-3 text-xs">
             <h4 className="text-amber-300 font-serif font-bold text-sm">Popular Pujas</h4>
             <ul className="space-y-2 text-amber-50/90">
-              <li>Griha Pravesh & Vastu Shanti</li>
-              <li>Maha Rudrabhishek</li>
-              <li>Maa Baglamukhi Vishesh Sadhna</li>
-              <li>Kaal Sarp Dosh Nivaran</li>
-              <li>Shree Satyanarayan Vrat Katha</li>
+              {POPULAR_PUJA_LINKS.map(item => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => (onSelectPujaById ? onSelectPujaById(item.id) : onNavigate('pooja'))}
+                    className="text-left hover:text-amber-300 transition"
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -150,16 +134,19 @@ export default function Footer({ onNavigate, onNavigateToSection }) {
             <h4 className="text-amber-300 font-serif font-bold text-sm">Trust & Policies</h4>
             <ul className="space-y-2">
               <li>
-                <button onClick={() => setActivePolicyModal('refund')} className="hover:text-amber-300 transition">Refund & Cancellation</button>
+                <button type="button" onClick={() => onNavigate('refund-policy')} className="hover:text-amber-300 transition">Refund &amp; Cancellation</button>
               </li>
               <li>
-                <button onClick={() => setActivePolicyModal('shipping')} className="hover:text-amber-300 transition">Shipping Policy</button>
+                <button type="button" onClick={() => onNavigate('shipping-policy')} className="hover:text-amber-300 transition">Shipping Policy</button>
               </li>
               <li>
-                <button onClick={() => setActivePolicyModal('astrology')} className="hover:text-amber-300 transition">Astrology Disclaimer</button>
+                <button type="button" onClick={() => onNavigate('astrology-disclaimer')} className="hover:text-amber-300 transition">Astrology Disclaimer</button>
               </li>
               <li>
-                <button onClick={() => setActivePolicyModal('terms')} className="hover:text-amber-300 transition">Terms & Privacy Policy</button>
+                <button type="button" onClick={() => onNavigate('privacy-policy')} className="hover:text-amber-300 transition">Privacy Policy</button>
+              </li>
+              <li>
+                <button type="button" onClick={() => onNavigate('terms')} className="hover:text-amber-300 transition">Terms &amp; Conditions</button>
               </li>
             </ul>
 
@@ -188,28 +175,6 @@ export default function Footer({ onNavigate, onNavigateToSection }) {
         </div>
 
       </div>
-
-      {/* Policy View Modal */}
-      {activePolicyModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-amber-50 text-stone-900 border-2 border-amber-400 p-6 rounded-3xl max-w-md w-full space-y-4 animate-fade-in shadow-2xl">
-            <h3 className="text-lg font-bold font-serif text-[#8A3B08]">
-              {policyContent[activePolicyModal].title}
-            </h3>
-            <ul className="list-disc space-y-2 pl-4 text-xs leading-relaxed text-stone-700">
-              {policyContent[activePolicyModal].points.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-            <button 
-              onClick={() => setActivePolicyModal(null)}
-              className="btn-primary w-full justify-center py-2 text-xs"
-            >
-              Understand & Close
-            </button>
-          </div>
-        </div>
-      )}
     </footer>
   );
 }

@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole, Mail, MessageCircle, Minus, Plus, CalendarCheck2, CreditCard, ShieldCheck } from 'lucide-react';
+import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole, Mail, MessageCircle, Minus, Plus, CalendarCheck2, CreditCard, ShieldCheck, BellPlus } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, WHATSAPP_NUMBER } from '../config/contact';
 import { useAuth } from '../context/AuthContext';
 import { calculateOrderPaymentBreakdown } from '../utils/bookingPayment';
+import { buildCustomerPaymentReceiptWhatsAppUrl, downloadCalendarReminderIcs } from '../utils/bookingReminder';
 import { runRazorpayCheckout } from '../utils/razorpay';
 import ProductImage from './ProductImage';
 
@@ -782,7 +783,7 @@ export default function CartDrawer({
                 {confirmedOrder.items.some(item => item.type === 'puja') ? 'Booking Request Saved!' : 'Order Request Saved!'}
               </h4>
               <p className="text-xs">Order ID: <strong className="font-mono">{confirmedOrder.orderId}</strong></p>
-              {user && onNavigateBookings ? (
+              {onNavigateBookings && (
                 <button
                   type="button"
                   onClick={() => {
@@ -794,37 +795,77 @@ export default function CartDrawer({
                   className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800"
                 >
                   <CalendarCheck2 className="h-3.5 w-3.5" />
-                  Track in My Bookings
+                  {user ? 'Track in My Bookings & Reminder' : 'Track Booking & Save Reminder'}
                 </button>
-              ) : onOpenAuth ? (
+              )}
+              {!user && onOpenAuth && (
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-700 bg-white px-3 py-1.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-50"
+                  className="mt-2 ml-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-700 bg-white px-3 py-1.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-50"
                 >
-                  Sign in to track bookings anytime
+                  Sign in to auto-sync
                 </button>
-              ) : null}
+              )}
             </div>
 
-            {(gatewayState?.status === 'paid' || gatewayState?.status === 'already_paid') ? (
-              <div className="rounded-2xl border border-emerald-400 bg-emerald-50 p-4 text-emerald-950 space-y-1.5">
-                <p className="flex items-center gap-2 font-bold text-sm">
-                  <ShieldCheck className="h-4 w-4 text-emerald-700" />
-                  Online Payment Verified! (₹{Number(gatewayState.paidAmount || confirmedBreakdown?.payableNow || confirmedOrder.total).toLocaleString('en-IN')})
-                </p>
-                {gatewayState.paymentId && (
-                  <p className="text-[11px]">
-                    Razorpay Payment ID: <strong className="font-mono">{gatewayState.paymentId}</strong>
+            {(gatewayState?.status === 'paid' || gatewayState?.status === 'already_paid') ? (() => {
+              const paidAmt = Number(gatewayState.paidAmount || confirmedBreakdown?.payableNow || confirmedOrder.total);
+              const confirmedWaHref = buildCustomerPaymentReceiptWhatsAppUrl({
+                order_code: confirmedOrder.orderId,
+                items: confirmedOrder.items,
+                total: confirmedOrder.total,
+                paid_amount: paidAmt,
+                razorpay_payment_id: gatewayState.paymentId || '',
+                customer: confirmedOrder.customer
+              });
+              const calendarBookingObj = {
+                order_code: confirmedOrder.orderId,
+                items: confirmedOrder.items,
+                customer: confirmedOrder.customer
+              };
+              return (
+                <div className="rounded-2xl border border-emerald-400 bg-emerald-50 p-4 text-emerald-950 space-y-2.5">
+                  <p className="flex items-center gap-2 font-bold text-sm">
+                    <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                    ✅ Your Payment is Confirmed! (₹{paidAmt.toLocaleString('en-IN')})
                   </p>
-                )}
-                {confirmedBreakdown?.balanceOnPoojaDay > 0 && (
-                  <p className="text-[11px] font-semibold text-emerald-900">
-                    शेष ₹{confirmedBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')} पूजा वाले दिन देय होगा।
+                  {gatewayState.paymentId && (
+                    <p className="text-[11px]">
+                      Razorpay Payment ID: <strong className="font-mono">{gatewayState.paymentId}</strong>
+                      {gatewayState.billNumber ? <> · Bill No: <strong className="font-mono">{gatewayState.billNumber}</strong></> : null}
+                    </p>
+                  )}
+                  {confirmedBreakdown?.balanceOnPoojaDay > 0 && (
+                    <p className="text-[11px] font-semibold text-emerald-900">
+                      शेष ₹{confirmedBreakdown.balanceOnPoojaDay.toLocaleString('en-IN')} पूजा वाले दिन देय होगा।
+                    </p>
+                  )}
+                  <p className="text-[11px] text-emerald-900">
+                    रसीद आपकी ईमेल पर भेज दी गई है। नीचे WhatsApp व कैलेंडर रिमाइंडर भी सेव कर सकते हैं:
                   </p>
-                )}
-              </div>
-            ) : (confirmedOrder.customer.paymentMode === 'razorpay' || confirmedOrder.customer.paymentMode === 'upi') && (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <a
+                      href={confirmedWaHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#287447] px-3 py-2 text-[11px] font-bold text-white hover:bg-[#1d6038]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      WhatsApp Payment Receipt
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => downloadCalendarReminderIcs(calendarBookingObj)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-700 bg-white px-3 py-2 text-[11px] font-bold text-emerald-950 hover:bg-emerald-100"
+                    >
+                      <BellPlus className="h-3.5 w-3.5" />
+                      Save Reminder (.ics)
+                    </button>
+                  </div>
+                </div>
+              );
+            })() : (confirmedOrder.customer.paymentMode === 'razorpay' || confirmedOrder.customer.paymentMode === 'upi') && (
               <div className="rounded-2xl border border-amber-400 bg-white p-4 text-stone-900 space-y-2.5">
                 {gatewayState?.status === 'error' && (
                   <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-2.5 text-[11px] font-semibold text-rose-900">

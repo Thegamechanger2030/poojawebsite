@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { Home, MessageCircle } from 'lucide-react';
 import Header from './components/Header';
 import HomepageNotices from './components/HomepageNotices';
 import HomeHeroCarousel from './components/HomeHeroCarousel';
@@ -9,7 +9,6 @@ import SampleHero from './components/SampleHero';
 import ServicesGrid from './components/ServicesGrid';
 import PoojaSection from './components/PoojaSection';
 import Shop from './components/Shop';
-import PartnerModal from './components/PartnerModal';
 import Footer from './components/Footer';
 import { WHATSAPP_NUMBER } from './config/contact';
 
@@ -21,8 +20,50 @@ const LibraryPage = lazy(() => import('./components/library/LibraryPage'));
 const LibraryReader = lazy(() => import('./components/library/LibraryReader'));
 const AccountModal = lazy(() => import('./components/AccountModal'));
 const MyBookingsPage = lazy(() => import('./components/MyBookingsPage'));
-const PartnerPortal = lazy(() => import('./components/PartnerPortal'));
+const PolicyPage = lazy(() => import('./components/PolicyPage'));
 const Reviews = lazy(() => import('./components/Reviews'));
+
+const ROUTE_TO_TAB = {
+  '/': 'home',
+  '/pooja': 'pooja',
+  '/pujas': 'pooja',
+  '/epooja': 'epooja',
+  '/gemstones': 'gemstones',
+  '/panchang': 'panchang',
+  '/shop': 'shop',
+  '/admin': 'admin',
+  '/my-bookings': 'my-bookings',
+  '/privacy-policy': 'privacy-policy',
+  '/terms': 'terms',
+  '/refund-policy': 'refund-policy',
+  '/shipping-policy': 'shipping-policy',
+  '/astrology-disclaimer': 'astrology-disclaimer'
+};
+
+const TAB_TO_PATH = {
+  home: '/',
+  pooja: '/pooja',
+  pujas: '/pooja',
+  epooja: '/epooja',
+  gemstones: '/gemstones',
+  panchang: '/panchang',
+  shop: '/shop',
+  admin: '/admin',
+  'my-bookings': '/my-bookings',
+  'privacy-policy': '/privacy-policy',
+  terms: '/terms',
+  'refund-policy': '/refund-policy',
+  'shipping-policy': '/shipping-policy',
+  'astrology-disclaimer': '/astrology-disclaimer'
+};
+
+const POLICY_TABS = new Set([
+  'privacy-policy',
+  'terms',
+  'refund-policy',
+  'shipping-policy',
+  'astrology-disclaimer'
+]);
 
 import { DEFAULT_LOCATION } from './data/panchang';
 import { useSiteContent } from './context/SiteContentContext';
@@ -46,11 +87,12 @@ function getLibrarySlug() {
 }
 
 function getInitialTab() {
-  if (window.location.pathname === '/admin') return 'admin';
   if (window.location.hash === '#admin') return 'admin';
-  if (window.location.pathname === '/my-bookings') return 'my-bookings';
-  if (window.location.pathname === '/partner') return 'partner';
-  return /^\/library(?:\/|$)/.test(window.location.pathname) ? 'library' : 'home';
+  const normalizedPath = window.location.pathname.length > 1
+    ? window.location.pathname.replace(/\/+$/, '')
+    : window.location.pathname;
+  if (/^\/library(?:\/|$)/.test(normalizedPath)) return 'library';
+  return ROUTE_TO_TAB[normalizedPath] || 'not-found';
 }
 
 export default function App() {
@@ -71,19 +113,11 @@ export default function App() {
       return;
     }
 
-    if (tab === 'admin' && window.location.pathname !== '/admin') {
-      window.history.pushState(null, '', '/admin');
+    const targetPath = TAB_TO_PATH[tab] || '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
       setLibrarySlug(null);
-    } else if (tab === 'my-bookings' && window.location.pathname !== '/my-bookings') {
-      window.history.pushState(null, '', '/my-bookings');
-      setLibrarySlug(null);
-    } else if (tab === 'partner' && window.location.pathname !== '/partner') {
-      window.history.pushState(null, '', '/partner');
-      setLibrarySlug(null);
-    } else if (!['admin', 'my-bookings', 'partner'].includes(tab) && ['/admin', '/my-bookings', '/partner'].includes(window.location.pathname)) {
-      window.history.pushState(null, '', '/');
-      setLibrarySlug(null);
-    } else if (tab !== 'admin' && /^\/library(?:\/|$)/.test(window.location.pathname)) {
+    } else if (/^\/library(?:\/|$)/.test(window.location.pathname)) {
       window.history.pushState(null, '', '/');
       setLibrarySlug(null);
     }
@@ -106,7 +140,6 @@ export default function App() {
 
   // Modals
   const [selectedPujaDetail, setSelectedPujaDetail] = useState(null);
-  const [partnerModalOpen, setPartnerModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   // Toast message
@@ -292,7 +325,6 @@ export default function App() {
         onNavigateToSection={navigateToSection}
         cartCount={cartItems.reduce((sum, item) => sum + (item.quantity || 1), 0)}
         onOpenCart={() => setCartDrawerOpen(true)}
-        onOpenPartnerModal={() => setPartnerModalOpen(true)}
         onOpenAuth={() => setAuthModalOpen(true)}
         tickerText={siteSettings.announcement_ticker}
         selectedCity={selectedCity}
@@ -342,11 +374,15 @@ export default function App() {
               onBookPuja={(puja) => setSelectedPujaDetail(puja)}
               onNavigatePanchang={() => setActiveTab('panchang')}
               initialSearchQuery={searchQuery}
+              previewLimit={6}
+              onViewAll={() => setActiveTab('pooja')}
             />
             <Shop 
               products={content.products}
               onAddToCart={handleAddToCartProduct} 
               searchQuery={searchQuery}
+              previewLimit={8}
+              onViewAll={() => setActiveTab('shop')}
             />
             <Suspense fallback={<div className="min-h-[200px]" aria-label="Loading reviews" />}>
               <Reviews />
@@ -461,19 +497,44 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'partner' && (
-          <Suspense fallback={<div className="min-h-[60vh] bg-[#F5EBDD]" aria-label="Loading partner portal" />}>
-            <PartnerPortal
-              onOpenAuth={() => setAuthModalOpen(true)}
-              onOpenPartnerRegistration={() => setPartnerModalOpen(true)}
+        {POLICY_TABS.has(activeTab) && (
+          <Suspense fallback={<div className="min-h-[60vh] bg-[#F5EBDD]" aria-label="Loading policy" />}>
+            <PolicyPage
+              activePolicyKey={activeTab}
+              onNavigatePolicy={(nextPolicyTab) => setActiveTab(nextPolicyTab)}
+              onBackHome={() => setActiveTab('home')}
             />
           </Suspense>
+        )}
+
+        {activeTab === 'not-found' && (
+          <section className="mx-auto max-w-xl px-4 py-16 text-center">
+            <div className="rounded-3xl border-2 border-amber-300 bg-[#FFFDF9] p-8 shadow-lg">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-950 font-serif text-2xl font-black text-amber-300">
+                श्री
+              </span>
+              <h1 className="mt-4 font-serif text-2xl font-bold text-[#741b1b]">
+                यह पृष्ठ उपलब्ध नहीं है (404)
+              </h1>
+              <p className="mt-2 text-sm text-stone-600">
+                आप जिस लिंक को खोलना चाहते हैं वह मौजूद नहीं है। कृपया मुख्य पृष्ठ पर वापस जाएँ।
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('home')}
+                className="btn-primary mt-6 px-6 py-2.5 text-xs"
+              >
+                <Home className="h-4 w-4" aria-hidden="true" />
+                होम पेज पर जाएँ / Return Home
+              </button>
+            </div>
+          </section>
         )}
 
       </main>
 
       {/* Footer */}
-      <Footer onNavigate={setActiveTab} onNavigateToSection={navigateToSection} />
+      <Footer onNavigate={setActiveTab} onNavigateToSection={navigateToSection} onSelectPujaById={handleBookPujaById} />
 
       {/* Rich Pooja Details Modal & Cart Drawer */}
       {selectedPujaDetail && (
@@ -508,17 +569,11 @@ export default function App() {
         </Suspense>
       )}
 
-      <PartnerModal 
-        isOpen={partnerModalOpen}
-        onClose={() => setPartnerModalOpen(false)}
-        onOpenPartnerPortal={() => setActiveTab('partner')}
-      />
-
       <Suspense fallback={null}>
         <AccountModal
           isOpen={authModalOpen}
           onClose={() => setAuthModalOpen(false)}
-          redirectPath={activeTab === 'partner' ? '/partner' : '/my-bookings'}
+          redirectPath="/my-bookings"
         />
       </Suspense>
 

@@ -71,8 +71,6 @@ Deno.serve(async (req: Request) => {
     if (eventType === "payment.captured" || eventType === "order.paid") {
       if (booking.payment_status !== "paid") {
         const customer = (booking.customer || {}) as Record<string, unknown>;
-        const items = Array.isArray(booking.items) ? booking.items : [];
-        const isKundaliOnly = items.length > 0 && items.every((i: { type?: string }) => i?.type === "kundali");
         const paidAmount = paymentEntity?.amount
           ? Number(paymentEntity.amount) / 100
           : Number(customer.payableNow ?? booking.total ?? 0);
@@ -84,7 +82,7 @@ Deno.serve(async (req: Request) => {
             razorpay_payment_id: rzpPaymentId || undefined,
             paid_amount: paidAmount,
             paid_at: new Date().toISOString(),
-            status: isKundaliOnly ? "completed" : booking.status === "new" ? "confirmed" : booking.status,
+            status: booking.status === "new" ? "confirmed" : booking.status,
             customer: {
               ...customer,
               paymentMode: "razorpay",

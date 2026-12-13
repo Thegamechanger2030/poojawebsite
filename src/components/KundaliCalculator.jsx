@@ -1,22 +1,76 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  BellPlus,
   CheckCircle2,
+  Clock,
   Copy,
   LoaderCircle,
   LockKeyhole,
   Mail,
   MessageCircle,
+  ShieldCheck,
   Sun,
   User
 } from 'lucide-react';
 import { CONTACT_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
 import { getBasicKundaliPreview } from '../data/panchang';
 import { INSTANT_KUNDALI_FEE } from '../utils/bookingPayment';
+import { buildCustomerPaymentReceiptWhatsAppUrl, downloadCalendarReminderIcs } from '../utils/bookingReminder';
 import { runRazorpayCheckout } from '../utils/razorpay';
 import { useAuth } from '../context/AuthContext';
 import { useSiteContent } from '../context/SiteContentContext';
 import { supabase } from '../lib/supabase';
+
+const KUNDALI_OPTIONS = [
+  {
+    id: 'instant-kundali',
+    price: INSTANT_KUNDALI_FEE,
+    title: 'Instant Kundali + Pandit WhatsApp (Within 6 Hrs)',
+    badge: '₹101 · 6 घंटे में WA + Preview',
+    desc: 'स्क्रीन पर तुरंत झलक + आचार्य जी द्वारा समीक्षा की हुई समग्र कुंडली (गैर-AI) 6 घंटे में WhatsApp पर।'
+  },
+  {
+    id: 'pandit-whatsapp-basic',
+    price: 2100,
+    title: 'Basic Sampoorna Kundali (WhatsApp · Min 7 Days)',
+    badge: '₹2,100 · Not AI · 7+ दिन',
+    desc: 'AI से अलग — आचार्य अंकित मिश्रा जी द्वारा हस्त-विश्लेषित संपूर्ण जन्म कुंडली कम से कम 7 दिनों में WhatsApp पर।'
+  },
+  {
+    id: 'pandit-whatsapp-detailed',
+    price: 4100,
+    title: 'Detailed Life + Remedies Kundali (WhatsApp · Min 7 Days)',
+    badge: '₹4,100 · विस्तृत · 7+ दिन',
+    desc: 'गहन जीवन, करियर, विवाह, दोष-निवारण एवं संपूर्ण उपाय रिपोर्ट कम से कम 7 दिनों में WhatsApp पर।'
+  }
+];
+
+function getInitialKundaliOptionId(packageName = '') {
+  if (/detailed|4,100|4100/i.test(packageName)) return 'pandit-whatsapp-detailed';
+  if (/basic|2,100|2100/i.test(packageName)) return 'pandit-whatsapp-basic';
+  return 'instant-kundali';
+}
+
+function getKundaliDedupKey(details, optionId) {
+  return [
+    optionId,
+    String(details?.dob || '').trim(),
+    String(details?.tob || '').trim().toLowerCase(),
+    String(details?.pob || '').trim().toLowerCase()
+  ].join('|');
+}
+
+function saveRecentKundaliLookup(dedupKey, orderId) {
+  try {
+    const storageKey = 'maa-rajrajeshwari-recent-kundali';
+    const recentMap = JSON.parse(window.localStorage.getItem(storageKey) || '{}') || {};
+    recentMap[dedupKey] = { orderId, savedAt: new Date().toISOString() };
+    window.localStorage.setItem(storageKey, JSON.stringify(recentMap));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function createKundaliOrderCode() {
   const randomPart = Math.floor(100000 + Math.random() * 900000);
@@ -72,23 +126,38 @@ function PaidKundaliCard({ booking }) {
 
 function InstantKundaliPaymentBox({
   requestDetails,
+  selectedPackage = '',
   upiPayment,
   onBookingCreated
 }) {
   const { user, profile } = useAuth();
   const { createBooking } = useSiteContent();
+  const [selectedOptionId, setSelectedOptionId] = useState(() => (
+    getInitialKundaliOptionId(selectedPackage || requestDetails.packageName)
+  ));
+  const [lastPkgProp, setLastPkgProp] = useState(selectedPackage);
   const [phone, setPhone] = useState(requestDetails.phone || profile?.phone || '');
   const [email, setEmail] = useState(requestDetails.email || profile?.email || user?.email || '');
   const [upiTxnRef, setUpiTxnRef] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState(null);
+  if (selectedPackage !== lastPkgProp) {
+    setLastPkgProp(selectedPackage);
+    if (selectedPackage && !receipt) {
+      setSelectedOptionId(getInitialKundaliOptionId(selectedPackage));
+    }
+  }
   const [copiedUpi, setCopiedUpi] = useState(false);
+
+  const selectedOption = KUNDALI_OPTIONS.find(opt => opt.id === selectedOptionId) || KUNDALI_OPTIONS[0];
+  const isPanditWhatsapp = selectedOption.id !== 'instant-kundali';
+  const feeAmount = selectedOption.price;
 
   const upiId = upiPayment?.upiId || '';
   const payeeName = upiPayment?.payeeName || 'Maa Rajrajeshwari Puja';
   const upiHref = upiId
-    ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${INSTANT_KUNDALI_FEE}&cu=INR&tn=${encodeURIComponent(`Instant Kundali - ${requestDetails.name}`)}`
+    ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${feeAmount}&cu=INR&tn=${encodeURIComponent(`${selectedOption.title} - ${requestDetails.name}`)}`
     : '';
 
   const handleCopyUpi = () => {
@@ -109,7 +178,7 @@ function InstantKundaliPaymentBox({
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
-      setError('कृपया मान्य ईमेल पता दर्ज करें (बुकिंग ट्रैकिंग के लिए आवश्यक)।');
+      setError('कृपया मान्य ईमेल पता दर्ज करें (बुकिंग ट्रैकिंग व रसीद के लिए आवश्यक)।');
       return;
     }
     if (trimmedTxn && trimmedTxn.length < 6) {
@@ -119,42 +188,57 @@ function InstantKundaliPaymentBox({
 
     setSubmitting(true);
     try {
-      const orderId = createKundaliOrderCode();
+      const dedupKey = getKundaliDedupKey(requestDetails, selectedOption.id);
+      const storageKey = 'maa-rajrajeshwari-recent-kundali';
+      let recentMap = {};
+      try {
+        recentMap = JSON.parse(window.localStorage.getItem(storageKey) || '{}') || {};
+      } catch {
+        recentMap = {};
+      }
+      const existingLocal = recentMap[dedupKey];
+      const generatedOrderId = existingLocal?.orderId || createKundaliOrderCode();
       const todayInIndia = getTodayInIndia();
-      await createBooking({
-        orderId,
-        items: [{
-          id: 'instant-kundali',
-          name: 'Instant Vedic Kundali (Basic Preview)',
-          price: INSTANT_KUNDALI_FEE,
-          type: 'kundali',
-          quantity: 1
-        }],
-        total: INSTANT_KUNDALI_FEE,
-        customer: {
-          name: requestDetails.name.trim(),
-          phone: normalizedPhone,
-          email: trimmedEmail,
-          dob: requestDetails.dob,
-          tob: requestDetails.tob,
-          pob: requestDetails.pob.trim(),
-          gender: requestDetails.gender || '',
-          date: todayInIndia,
-          timeSlot: 'Instant Digital',
-          language: 'Hindi (हिंदी)',
-          pujaMode: 'online',
-          paymentMode: trimmedTxn ? 'upi' : 'razorpay',
-          upiTxnRef: trimmedTxn
-        }
+      const bookingCustomer = {
+        name: requestDetails.name.trim(),
+        phone: normalizedPhone,
+        email: trimmedEmail,
+        dob: requestDetails.dob,
+        tob: requestDetails.tob,
+        pob: requestDetails.pob.trim(),
+        gender: requestDetails.gender || '',
+        kundaliDeliveryMode: isPanditWhatsapp ? 'whatsapp_pandit_7days' : 'whatsapp_instant_6hr',
+        date: todayInIndia,
+        timeSlot: isPanditWhatsapp ? 'WhatsApp Delivery (Min 7 Days)' : 'Instant Preview + WA (Within 6 Hrs)',
+        language: 'Hindi (हिंदी)',
+        pujaMode: 'online',
+        paymentMode: trimmedTxn ? 'upi' : 'razorpay',
+        upiTxnRef: trimmedTxn
+      };
+      const bookingItems = [{
+        id: selectedOption.id,
+        name: selectedOption.title,
+        price: feeAmount,
+        type: 'kundali',
+        quantity: 1
+      }];
+
+      const authoritativeOrderId = await createBooking({
+        orderId: generatedOrderId,
+        items: bookingItems,
+        total: feeAmount,
+        customer: bookingCustomer
       });
+
+      saveRecentKundaliLookup(dedupKey, authoritativeOrderId);
 
       let paidViaGateway = false;
       let paymentId = '';
       if (!trimmedTxn) {
         try {
           const payRes = await runRazorpayCheckout({
-            orderCode: orderId,
-            description: `Instant Vedic Kundali (₹${INSTANT_KUNDALI_FEE})`
+            orderCode: authoritativeOrderId,
+            description: `${selectedOption.title} (₹${feeAmount.toLocaleString('en-IN')})`
           });
           if (payRes.status === 'paid' || payRes.status === 'already_paid') {
             paidViaGateway = true;
@@ -166,18 +250,24 @@ function InstantKundaliPaymentBox({
       }
 
       const savedReceipt = {
-        orderId,
+        orderId: authoritativeOrderId,
+        optionId: selectedOption.id,
+        optionTitle: selectedOption.title,
+        feeAmount,
+        isPanditWhatsapp,
         upiTxnRef: paymentId || trimmedTxn,
         paidOnline: paidViaGateway,
         name: requestDetails.name.trim(),
+        phone: normalizedPhone,
         dob: requestDetails.dob,
         tob: requestDetails.tob,
-        pob: requestDetails.pob.trim()
+        pob: requestDetails.pob.trim(),
+        items: bookingItems
       };
       setReceipt(savedReceipt);
       if (onBookingCreated) onBookingCreated();
     } catch (err) {
-      setError(err.message || 'Instant Kundali अनुरोध सहेजा नहीं जा सका। कृपया पुनः प्रयास करें।');
+      setError(err.message || 'कुंडली अनुरोध सहेजा नहीं जा सका। कृपया पुनः प्रयास करें।');
     } finally {
       setSubmitting(false);
     }
@@ -190,12 +280,13 @@ function InstantKundaliPaymentBox({
     try {
       const payRes = await runRazorpayCheckout({
         orderCode: receipt.orderId,
-        description: `Instant Vedic Kundali (₹${INSTANT_KUNDALI_FEE})`
+        description: `${receipt.optionTitle} (₹${receipt.feeAmount.toLocaleString('en-IN')})`
       });
       if (payRes.status === 'paid' || payRes.status === 'already_paid') {
         setReceipt(current => current ? {
           ...current,
           paidOnline: true,
+          paidAt: new Date().toISOString(),
           upiTxnRef: payRes.paymentId || current.upiTxnRef
         } : current);
         if (onBookingCreated) onBookingCreated();
@@ -211,34 +302,82 @@ function InstantKundaliPaymentBox({
 
   const receiptWhatsAppText = receipt
     ? [
-        'Namaste Pandit ji, maine Instant Kundali (₹101) ka booking request bheja hai.',
+        `Namaste Pandit ji, maine ${receipt.optionTitle} (₹${receipt.feeAmount.toLocaleString('en-IN')}) ke liye booking bheji hai.`,
         `Booking Code: ${receipt.orderId}`,
         `Naam: ${receipt.name}`,
         `Janm Tithi: ${receipt.dob}`,
         `Janm Samay: ${receipt.tob}`,
         `Janm Sthan: ${receipt.pob}`,
         ...(receipt.upiTxnRef ? [`Payment / UTR Ref: ${receipt.upiTxnRef}`] : []),
-        'Kripya ₹101 payment verify karke meri Instant Kundali unlock karein.'
+        receipt.isPanditWhatsapp
+          ? 'Kripya payment verify karke kam se kam 7 din mein meri Detailed Sampoorna (Non-AI) Kundali WhatsApp par bhejein.'
+          : 'Kripya ₹101 payment verify karke meri Instant Kundali unlock karein aur 6 ghante ke bhitar WhatsApp par bhejein.'
       ].join('\n')
     : '';
 
   if (receipt) {
+    const receiptBookingObj = {
+      order_code: receipt.orderId,
+      items: receipt.items,
+      total: receipt.feeAmount,
+      paid_amount: receipt.feeAmount,
+      paid_at: receipt.paidAt,
+      razorpay_payment_id: receipt.upiTxnRef,
+      customer: {
+        name: receipt.name,
+        phone: receipt.phone,
+        dob: receipt.dob,
+        tob: receipt.tob,
+        pob: receipt.pob,
+        kundaliDeliveryMode: receipt.isPanditWhatsapp ? 'whatsapp_pandit_7days' : 'whatsapp_instant_6hr'
+      }
+    };
+    const confirmedWaHref = buildCustomerPaymentReceiptWhatsAppUrl(receiptBookingObj);
+
     if (receipt.paidOnline) {
-      const unlockedBooking = {
-        order_code: receipt.orderId,
-        customer: {
-          name: receipt.name,
-          dob: receipt.dob,
-          tob: receipt.tob,
-          pob: receipt.pob
-        }
-      };
       return (
         <div className="space-y-3">
-          <div className="rounded-xl border border-emerald-400/80 bg-emerald-100 px-3.5 py-2.5 text-xs font-bold text-emerald-950">
-            ₹{INSTANT_KUNDALI_FEE} Online Payment Verified! {receipt.upiTxnRef ? `(${receipt.upiTxnRef})` : ''}
+          <div className="rounded-xl border border-emerald-400 bg-emerald-100 p-3.5 text-xs text-emerald-950 space-y-2">
+            <p className="flex items-center gap-1.5 font-bold text-sm">
+              <ShieldCheck className="h-4 w-4 text-emerald-700" />
+              ✅ Your Payment is Confirmed! (₹{receipt.feeAmount.toLocaleString('en-IN')})
+            </p>
+            <p className="text-[11px]">
+              Booking ID: <strong className="font-mono">{receipt.orderId}</strong>
+              {receipt.upiTxnRef ? <> · Payment ID: <strong className="font-mono">{receipt.upiTxnRef}</strong></> : null}
+            </p>
+            {receipt.isPanditWhatsapp ? (
+              <p className="flex items-start gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[11px] font-semibold text-amber-950">
+                <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                <span>आचार्य अंकित मिश्रा जी आपकी विस्तृत (गैर-AI, हस्त-विश्लेषित) कुंडली तैयार कर रहे हैं — यह <strong>कम से कम 7 दिनों</strong> में आपके WhatsApp पर भेजी जाएगी। रसीद ईमेल पर भी भेज दी गई है।</span>
+              </p>
+            ) : (
+              <p className="flex items-start gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[11px] font-semibold text-amber-950">
+                <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                <span>आपकी प्राथमिक झलक नीचे अनलॉक हो गई है, और पंडित जी द्वारा तैयार Instant कुंडली अगले <strong>6 घंटे</strong> के भीतर WhatsApp पर भेजी जाएगी।</span>
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 pt-1">
+              <a
+                href={confirmedWaHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#287447] px-3 py-2 text-[11px] font-bold text-white hover:bg-[#1d6038]"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                {receipt.isPanditWhatsapp ? 'WhatsApp Receipt (7+ Days)' : 'WhatsApp Receipt (6h Delivery)'}
+              </a>
+              <button
+                type="button"
+                onClick={() => downloadCalendarReminderIcs(receiptBookingObj)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-700 bg-white px-3 py-2 text-[11px] font-bold text-emerald-950 hover:bg-emerald-50"
+              >
+                <BellPlus className="h-3.5 w-3.5" />
+                {receipt.isPanditWhatsapp ? 'Save 7-Day Reminder (.ics)' : 'Save 6-Hr Reminder (.ics)'}
+              </button>
+            </div>
           </div>
-          <PaidKundaliCard booking={unlockedBooking} />
+          {!receipt.isPanditWhatsapp && <PaidKundaliCard booking={receiptBookingObj} />}
         </div>
       );
     }
@@ -247,7 +386,7 @@ function InstantKundaliPaymentBox({
         <div className="flex items-start gap-2">
           <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
           <div>
-            <p className="font-bold text-sm">Instant Kundali (₹{INSTANT_KUNDALI_FEE}) अनुरोध दर्ज हो गया!</p>
+            <p className="font-bold text-sm">{receipt.optionTitle} (₹{receipt.feeAmount.toLocaleString('en-IN')}) अनुरोध दर्ज हो गया!</p>
             <p className="mt-0.5 text-[11px]">
               Booking ID: <strong className="font-mono">{receipt.orderId}</strong>
             </p>
@@ -259,7 +398,9 @@ function InstantKundaliPaymentBox({
           </p>
         )}
         <p className="text-[11px] leading-relaxed text-emerald-900">
-          ऑनलाइन भुगतान पूरा होते ही (या Admin द्वारा ₹{INSTANT_KUNDALI_FEE} सत्यापित होते ही) आपकी प्राथमिक वैदिक झलक यहीं और My Bookings में अनलॉक हो जाएगी।
+          {receipt.isPanditWhatsapp
+            ? 'ऑनलाइन भुगतान पूरा होते ही आपकी "Payment Confirmed" रसीद जारी होगी और पंडित जी कम से कम 7 दिनों के भीतर WhatsApp पर विस्तृत कुंडली भेजेंगे।'
+            : `ऑनलाइन भुगतान पूरा होते ही आपकी प्राथमिक झलक अनलॉक हो जाएगी और 6 घंटे के भीतर WhatsApp पर Instant कुंडली भेजी जाएगी।`}
         </p>
         {!receipt.upiTxnRef && (
           <button
@@ -268,7 +409,7 @@ function InstantKundaliPaymentBox({
             onClick={handleRetryInstantPay}
             className="btn-primary w-full justify-center py-2.5 text-xs disabled:opacity-60"
           >
-            {submitting ? 'Opening Razorpay…' : `Pay ₹${INSTANT_KUNDALI_FEE} Online Now (Razorpay)`}
+            {submitting ? 'Opening Razorpay…' : `Pay ₹${receipt.feeAmount.toLocaleString('en-IN')} Online Now (Razorpay)`}
           </button>
         )}
         <a
@@ -278,7 +419,7 @@ function InstantKundaliPaymentBox({
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#287447] px-3 py-2.5 text-xs font-bold text-white hover:bg-[#1d6038]"
         >
           <MessageCircle className="h-4 w-4" />
-          WhatsApp पर ₹{INSTANT_KUNDALI_FEE} रसीद / UTR भेजें
+          WhatsApp पर ₹{receipt.feeAmount.toLocaleString('en-IN')} रसीद / UTR भेजें
         </a>
       </div>
     );
@@ -289,16 +430,44 @@ function InstantKundaliPaymentBox({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-bold text-[#7c261c]">
           <LockKeyhole className="h-4 w-4 text-[#d97706]" />
-          <span>प्राथमिक वैदिक झलक (Instant Basic Preview · ₹{INSTANT_KUNDALI_FEE})</span>
+          <span>कुंडली सेवा विकल्प चुनें (Repeat Booking से सुरक्षित)</span>
         </div>
         <span className="rounded-full bg-[#A83200] px-2.5 py-0.5 text-[10px] font-bold text-white">
-          ₹{INSTANT_KUNDALI_FEE} Fee
+          ₹{feeAmount.toLocaleString('en-IN')}
         </span>
       </div>
 
-      <p className="text-[11px] leading-relaxed text-stone-700">
-        इसमें <strong>चन्द्र राशि, सूर्य राशि, जन्म नक्षत्र व चरण (Pada), पक्ष, तिथि व योग</strong> की त्वरित गणना मिलती है। अनलॉक करने के लिए ₹{INSTANT_KUNDALI_FEE} UPI से भुगतान करके विवरण सबमिट करें:
-      </p>
+      <div className="space-y-2" role="radiogroup" aria-label="Kundali delivery option">
+        {KUNDALI_OPTIONS.map(opt => {
+          const active = opt.id === selectedOption.id;
+          return (
+            <label
+              key={opt.id}
+              className={`block cursor-pointer rounded-xl border p-2.5 transition ${
+                active
+                  ? 'border-[#A83200] bg-amber-100/80 ring-1 ring-[#A83200]'
+                  : 'border-amber-300 bg-white hover:bg-amber-50'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-bold text-[#741b1b]">
+                  <input
+                    type="radio"
+                    name={`kundali-option-${requestDetails.dob}-${requestDetails.tob}`}
+                    checked={active}
+                    onChange={() => setSelectedOptionId(opt.id)}
+                  />
+                  <span>{opt.title}</span>
+                </span>
+                <span className="shrink-0 rounded-full bg-rose-950 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                  {opt.badge}
+                </span>
+              </div>
+              <p className="mt-1 pl-5 text-[11px] leading-snug text-stone-700">{opt.desc}</p>
+            </label>
+          );
+        })}
+      </div>
 
       {upiId ? (
         <div className="space-y-2 rounded-lg border border-amber-300 bg-white p-2.5">
@@ -316,12 +485,14 @@ function InstantKundaliPaymentBox({
             href={upiHref}
             className="btn-primary w-full justify-center py-2 text-[11px]"
           >
-            UPI App से ₹{INSTANT_KUNDALI_FEE} भुगतान करें
+            UPI App से ₹{feeAmount.toLocaleString('en-IN')} भुगतान करें
           </a>
         </div>
       ) : (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-950">
-          ₹{INSTANT_KUNDALI_FEE} UPI QR प्राप्त करने के लिए नीचे विवरण सबमिट करें और WhatsApp पर स्क्रीनशॉट साझा करें।
+          {isPanditWhatsapp
+            ? 'ऑनलाइन भुगतान पूरा होते ही "Your Payment is Confirmed" रसीद ईमेल/WhatsApp पर आएगी और आचार्य जी कम से कम 7 दिनों में विस्तृत कुंडली भेजेंगे।'
+            : `₹${feeAmount.toLocaleString('en-IN')} भुगतान करते ही स्क्रीन झलक तुरंत अनलॉक होगी व 6 घंटे में WhatsApp पर कुंडली भेजी जाएगी।`}
         </p>
       )}
 
@@ -357,11 +528,11 @@ function InstantKundaliPaymentBox({
       </div>
 
       <label className="block text-[11px] font-semibold text-stone-700">
-        UPI UTR / Transaction Reference (₹{INSTANT_KUNDALI_FEE} भुगतान के बाद)
+        UPI UTR / Transaction Reference (सीधे UPI से किया हो तो — वैकल्पिक)
         <input
           type="text"
           maxLength={40}
-          placeholder="e.g., 432198765432 (वैकल्पिक — यदि अभी भुगतान किया है)"
+          placeholder="e.g., 432198765432 (Razorpay से देने पर खाली छोड़ें)"
           value={upiTxnRef}
           onChange={e => setUpiTxnRef(e.target.value)}
           className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-xs text-stone-900"
@@ -375,7 +546,13 @@ function InstantKundaliPaymentBox({
         className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#A83200] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#8C2700] disabled:opacity-60"
       >
         {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-        <span>{submitting ? 'सहेजा जा रहा है…' : `₹${INSTANT_KUNDALI_FEE} Pay Online & Unlock Kundali`}</span>
+        <span>
+          {submitting
+            ? 'सहेजा जा रहा है…'
+            : isPanditWhatsapp
+              ? `₹${feeAmount.toLocaleString('en-IN')} Pay & Get Detailed Kundali (7+ Days WA)`
+              : `₹${feeAmount.toLocaleString('en-IN')} Pay · Unlock + 6h WhatsApp Kundali`}
+        </span>
       </button>
     </div>
   );
@@ -421,7 +598,18 @@ export default function KundaliCalculator({
     return () => { active = false; };
   }, [user, refreshTick]);
 
-  const visiblePaidKundalis = user ? paidKundalis : [];
+  const visiblePaidKundalis = (() => {
+    if (!user) return [];
+    const seenKeys = new Set();
+    return paidKundalis.filter(row => {
+      const c = row.customer || {};
+      const itemId = Array.isArray(row.items) && row.items[0]?.id ? row.items[0].id : 'kundali';
+      const key = `${itemId}|${c.dob || ''}|${String(c.tob || '').trim().toLowerCase()}|${String(c.pob || '').trim().toLowerCase()}`;
+      if (seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      return true;
+    });
+  })();
 
   const handleRequest = (e) => {
     e.preventDefault();
@@ -571,6 +759,7 @@ export default function KundaliCalculator({
               <InstantKundaliPaymentBox
                 key={`${requestDetails.name}-${requestDetails.dob}-${requestDetails.tob}-${requestDetails.pob}`}
                 requestDetails={requestDetails}
+                selectedPackage={selectedPackage}
                 upiPayment={siteSettings.upi_payment}
                 onBookingCreated={() => setRefreshTick(v => v + 1)}
               />
@@ -742,6 +931,7 @@ export default function KundaliCalculator({
                   <InstantKundaliPaymentBox
                     key={`${requestDetails.name}-${requestDetails.dob}-${requestDetails.tob}-${requestDetails.pob}`}
                     requestDetails={requestDetails}
+                    selectedPackage={selectedPackage}
                     upiPayment={siteSettings.upi_payment}
                     onBookingCreated={() => setRefreshTick(v => v + 1)}
                   />

@@ -3,11 +3,12 @@ import {
   AlertCircle, ArrowDownRight, ArrowUpRight, BookOpen, CalendarDays, Check, Compass,
   ChevronDown, CircleDollarSign, Copy, Download, Eye, EyeOff, FilePlus2, Gem,
   LibraryBig, Mail, MessageCircle, Package, Pencil, Plus, Save,
-  Flame, Megaphone, ShoppingBag, Star, Trash2, TrendingUp, Users, X
+  Flame, Megaphone, ShoppingBag, Star, Trash2, TrendingUp, X
 } from 'lucide-react';
 import { PRODUCT_IMAGE_OPTIONS } from '../../data/productImageOptions';
 import { getBasicKundaliPreview } from '../../data/panchang';
 import { getBookingPaymentBreakdown } from '../../utils/bookingPayment';
+import { buildCustomerPaymentReceiptWhatsAppUrl, getBookingTrackerInfo } from '../../utils/bookingReminder';
 
 const INPUT_CLASS = 'mt-2 min-h-11 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-2.5 text-sm text-[#3D1F2C] outline-none placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/20';
 const TEXTAREA_CLASS = `${INPUT_CLASS} min-h-28 resize-y leading-6`;
@@ -357,23 +358,17 @@ function exportBookingsCsv(bookings) {
 
 export function BookingsPanel({
   bookings,
-  partners,
   hasMoreBookings = false,
   onLoadMoreBookings,
   search,
   saving,
   onStatusChange,
   onPaymentStatusChange,
-  onAssignPartner,
   onSendRatingEmail,
-  onSendBillEmail,
-  onReviewPartner,
-  onOpenDocument
+  onSendBillEmail
 }) {
-  const [mode, setMode] = useState('bookings');
   const [statusFilter, setStatusFilter] = useState('all');
   const query = search.trim().toLowerCase();
-  const approvedPartners = partners.filter(partner => partner.status === 'approved');
   const visibleBookings = bookings.filter(booking => {
     const matchesStatus = statusFilter === 'all'
       || (statusFilter === 'new' ? ['new', 'pending'].includes(booking.status) : booking.status === statusFilter);
@@ -383,39 +378,51 @@ export function BookingsPanel({
     ].some(value => String(value || '').toLowerCase().includes(query));
     return matchesStatus && matchesQuery;
   });
-  const visiblePartners = partners.filter(partner => !query || [
-    partner.full_name, partner.phone, partner.email, partner.city, partner.role
-  ].some(value => String(value || '').toLowerCase().includes(query)));
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-[#E4D4B8] bg-[#FFFCF5] p-2">
-        {[['bookings', 'Pooja bookings / पूजा बुकिंग'], ['partners', 'Partner applications / पंडित आवेदन']].map(([value, label]) => (
-          <button type="button" key={value} onClick={() => setMode(value)} className={`min-h-10 rounded-xl px-4 text-xs font-bold transition ${mode === value ? 'bg-[#F57C00] text-[#3D1F2C]' : 'text-[#6D5960] hover:bg-[#F5E9D1]'}`}>{label}</button>
-        ))}
-      </div>
-
-      {mode === 'bookings' ? (
-        <Panel
-          title="Pooja bookings / पूजा बुकिंग"
-          subtitle="Search by devotee, mobile number or booking code. Status changes save directly to Supabase."
-          icon={CalendarDays}
-          action={(
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-1.5 text-[10px] font-bold text-[#7A1E2D]">{visibleBookings.length} records</span>
-              {visibleBookings.length > 0 && (
-                <button type="button" onClick={() => exportBookingsCsv(visibleBookings)} className={SECONDARY_BUTTON}>
-                  <Download className="h-3.5 w-3.5" /> Export CSV
-                </button>
-              )}
-            </div>
-          )}
-        >
+      <Panel
+        title="Pooja bookings / पूजा बुकिंग"
+        subtitle="Search by devotee, mobile number or booking code. Status changes save directly to Supabase."
+        icon={CalendarDays}
+        action={(
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-1.5 text-[10px] font-bold text-[#7A1E2D]">{visibleBookings.length} records</span>
+            {visibleBookings.length > 0 && (
+              <button type="button" onClick={() => exportBookingsCsv(visibleBookings)} className={SECONDARY_BUTTON}>
+                <Download className="h-3.5 w-3.5" /> Export CSV
+              </button>
+            )}
+          </div>
+        )}
+      >
           <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
             {[['all', 'All'], ['new', 'Pending'], ['confirmed', 'Confirmed'], ['completed', 'Completed'], ['cancelled', 'Cancelled']].map(([value, label]) => (
               <button type="button" key={value} onClick={() => setStatusFilter(value)} className={`min-h-9 shrink-0 rounded-full border px-3 text-[10px] font-bold transition ${statusFilter === value ? 'border-[#F57C00] bg-[#F57C00]/15 text-[#7A1E2D]' : 'border-[#E4D4B8] text-[#765D64] hover:bg-[#F5E9D1]'}`}>{label}</button>
             ))}
           </div>
+          {(() => {
+            const reminderBookings = visibleBookings.filter(item => {
+              const info = getBookingTrackerInfo(item);
+              return item.status !== 'cancelled' && item.status !== 'completed' && ((info.hasKundali && info.isPaid) || ['rose', 'amber'].includes(info.reminderTone));
+            });
+            if (!reminderBookings.length) return null;
+            return (
+              <div className="mb-4 rounded-2xl border border-[#F57C00]/45 bg-[#FFF3D6] p-3 text-xs text-[#7A1E2D]">
+                <p className="font-bold">🔔 Active Reminders · 6-Hr Instant &amp; 7-Day Detailed Kundali ({reminderBookings.length})</p>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {reminderBookings.slice(0, 6).map(item => {
+                    const info = getBookingTrackerInfo(item);
+                    return (
+                      <span key={item.id} className="rounded-full border border-[#E4D4B8] bg-white px-2.5 py-1 text-[10px] font-semibold">
+                        <strong className="font-mono">{item.order_code}</strong> · {item.customer?.name || 'Devotee'} · {info.reminderText}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
           {!visibleBookings.length ? (
             <EmptyState icon={CalendarDays} title={query ? 'कोई मिलान नहीं / No matching booking' : 'अभी कोई बुकिंग नहीं / No bookings yet'} description={query ? 'Try another name, phone number or booking code.' : 'New devotee booking requests will appear here.'} />
           ) : (
@@ -534,33 +541,27 @@ export function BookingsPanel({
                             </select>
                           </label>
                         )}
-                        {onAssignPartner && approvedPartners.length > 0 && (
-                          <label className="text-[10px] font-bold text-[#765D64]">
-                            Assign Pandit / Partner
-                            <select
-                              value={booking.assigned_partner_id || ''}
-                              disabled={saving === 'Assign partner'}
-                              onChange={event => onAssignPartner(booking, event.target.value)}
-                              className={`${INPUT_CLASS} mt-1 min-h-10 py-2`}
-                            >
-                              <option value="">Unassigned</option>
-                              {approvedPartners.map(partner => (
-                                <option key={partner.id} value={partner.id}>
-                                  {partner.full_name} ({partner.role} · {partner.city})
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
                         {waPhone ? (
-                          <a
-                            href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#166534] px-3 text-xs font-bold text-[#DCFCE7] hover:bg-[#15803D]"
-                          >
-                            <MessageCircle className="h-4 w-4" /> WhatsApp update
-                          </a>
+                          <div className="space-y-1.5">
+                            <a
+                              href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#166534] px-3 text-xs font-bold text-[#DCFCE7] hover:bg-[#15803D]"
+                            >
+                              <MessageCircle className="h-4 w-4" /> WhatsApp update
+                            </a>
+                            {booking.payment_status === 'paid' && (
+                              <a
+                                href={buildCustomerPaymentReceiptWhatsAppUrl(booking, { toPhoneDigits: waPhone })}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[#166534]/40 bg-[#DCFCE7] px-3 text-[11px] font-bold text-[#166534] hover:bg-[#BBF7D0]"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" /> WA: Payment Confirmed
+                              </a>
+                            )}
+                          </div>
                         ) : (
                           <span className="rounded-xl border border-[#E4D4B8] px-3 py-2 text-center text-[10px] text-[#90777D]">Phone number missing</span>
                         )}
@@ -674,43 +675,7 @@ export function BookingsPanel({
               )}
             </div>
           )}
-        </Panel>
-      ) : (
-        <Panel title="Partner applications / पंडित आवेदन" subtitle="Review credentials before approving an applicant." icon={Users} action={<span className="rounded-full border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-1.5 text-[10px] font-bold text-[#7A1E2D]">{visiblePartners.length} applications</span>}>
-          {!visiblePartners.length ? (
-            <EmptyState icon={Users} title={query ? 'कोई मिलान नहीं / No matching application' : 'अभी आवेदन नहीं / No applications yet'} description="New Pandit, astrologer and supplier applications will appear here." />
-          ) : (
-            <div className="space-y-3">
-              {visiblePartners.map(partner => (
-                <article key={partner.id} className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4">
-                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-[#F57C00]">{partner.role}</p>
-                      <h3 className="mt-1 text-base font-bold text-[#3D1F2C]">{partner.full_name}</h3>
-                      <p className="mt-1 text-xs text-[#6D5960]">{partner.phone} · {partner.email}</p>
-                      <p className="mt-1 text-[10px] text-[#765D64]">{partner.city} · {partner.experience} experience · {partner.specialization}</p>
-                    </div>
-                    <BookingStatus status={partner.status === 'pending' ? 'new' : partner.status} />
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {partner.document_path && (
-                      <button type="button" onClick={() => onOpenDocument(partner.document_path)} className={SECONDARY_BUTTON}>
-                        <Eye className="h-4 w-4" /> दस्तावेज़ देखें / View document
-                      </button>
-                    )}
-                    {partner.status === 'pending' && (
-                      <>
-                        <button type="button" disabled={saving.includes('Review')} onClick={() => onReviewPartner(partner, 'approved')} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#166534] px-3 text-xs font-bold text-[#DCFCE7] hover:bg-[#15803D] disabled:opacity-50"><Check className="h-4 w-4" /> Approve</button>
-                        <button type="button" disabled={saving.includes('Review')} onClick={() => onReviewPartner(partner, 'rejected')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#EF4444]/30 px-3 text-xs font-bold text-[#B42318] hover:bg-[#EF4444]/10 disabled:opacity-50"><X className="h-4 w-4" /> Reject</button>
-                      </>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </Panel>
-      )}
+      </Panel>
     </div>
   );
 }

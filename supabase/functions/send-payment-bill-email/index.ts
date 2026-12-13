@@ -107,18 +107,26 @@ Deno.serve(async (req: Request) => {
       timeZone: "Asia/Kolkata",
     }).format(new Date(bill.updated_at || bill.created_at || Date.now()));
 
-    const subject = `🙏 Payment Receipt / Bill (${bill.bill_number}) — ${bill.order_code}`;
+    const isKundaliOrder = items.some((item: { type?: string }) => item?.type === "kundali");
+    const isPanditWhatsappKundali = items.some((item: { id?: string }) => String(item?.id || "").startsWith("pandit-whatsapp-"));
+    const subject = `✅ Your Payment is Confirmed — Receipt ${bill.bill_number} (${bill.order_code})`;
     const itemLines = items.map((item: { name?: string; packageName?: string; quantity?: number; price?: number }) => {
       const qty = Math.max(1, Number(item?.quantity) || 1);
       const lineTotal = Number(item?.price || 0) * qty;
       return `• ${item?.name || "Service"}${item?.packageName ? ` (${item.packageName})` : ""} × ${qty} — ${formatInr(lineTotal)}`;
     });
 
+    const kundaliDeliveryNote = isPanditWhatsappKundali
+      ? "⏳ आचार्य अंकित मिश्रा जी आपकी संपूर्ण हस्तलिखित/वैदिक कुंडली (गैर-AI, गहन विश्लेषण) तैयार कर रहे हैं — यह कम से कम 7 दिनों के भीतर आपके WhatsApp नंबर पर भेजी जाएगी।"
+      : isKundaliOrder
+        ? "✨ आपकी प्राथमिक वैदिक कुंडली वेबसाइट पर अनलॉक हो चुकी है, तथा आचार्य अंकित मिश्रा जी द्वारा तैयार हस्त-समीक्षित संपूर्ण कुंडली अगले 6 घंटे के भीतर आपके WhatsApp नंबर पर भेजी जाएगी।"
+        : "";
+
     const textBody = [
       `॥ श्री गणेशाय नमः ॥`,
+      `✅ Your Payment is Confirmed — Official Receipt / Bill`,
       `माँ राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र (आचार्य अंकित मिश्रा, बरेली)`,
       ``,
-      `Payment Receipt / Bill`,
       `Bill No.: ${bill.bill_number}`,
       `Order Code: ${bill.order_code}`,
       `Date (IST): ${istDate}`,
@@ -132,7 +140,9 @@ Deno.serve(async (req: Request) => {
       ...(Number(bill.balance_amount) > 0 ? [`Balance Due on Pooja Day: ${formatInr(bill.balance_amount)}`] : []),
       `Payment Mode: ${String(bill.payment_mode || "online").toUpperCase()}`,
       ...(bill.payment_ref ? [`Transaction / Ref ID: ${bill.payment_ref}`] : []),
+      ...(kundaliDeliveryNote ? [``, kundaliDeliveryNote] : []),
       ``,
+      `Track Booking / Reminder: https://maarajrajeshwaripooja.com/my-bookings`,
       `संपर्क: +91 9410202087 · shremrr26@gmail.com`,
     ].join("\n");
 
@@ -186,7 +196,8 @@ Deno.serve(async (req: Request) => {
         <div style="max-width:600px; margin:0 auto; background:#FFFFFF; border:2px solid #D6A13C; border-radius:16px; padding:24px;">
           <div style="border-bottom:1px solid #E4D4B8; padding-bottom:14px; margin-bottom:16px;">
             <p style="margin:0; font-size:12px; font-weight:bold; color:#A83200; letter-spacing:1px;">॥ श्री गणेशाय नमः ॥</p>
-            <h2 style="margin:6px 0 4px; color:#8E1238;">Payment Receipt / Bill</h2>
+            <div style="margin-top:8px; display:inline-block; background:#DCFCE7; color:#166534; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:bold;">✅ Your Payment is Confirmed</div>
+            <h2 style="margin:8px 0 4px; color:#8E1238;">Official Payment Receipt / Bill</h2>
             <p style="margin:0; font-size:13px; color:#6D5960;">माँ राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र · आचार्य अंकित मिश्रा, बरेली</p>
           </div>
           <table style="width:100%; font-size:13px; margin-bottom:16px; border-collapse:collapse;">
@@ -210,7 +221,9 @@ Deno.serve(async (req: Request) => {
             <div style="display:flex; justify-content:space-between; color:#166534; font-size:15px;"><span><strong>Amount Paid:</strong></span><strong>${formatInr(bill.paid_amount)}</strong></div>
             ${Number(bill.balance_amount) > 0 ? `<div style="display:flex; justify-content:space-between; color:#A83200; margin-top:6px;"><span>Balance Due on Pooja Day:</span><strong>${formatInr(bill.balance_amount)}</strong></div>` : ""}
           </div>
-          <p style="margin-top:18px; font-size:12px; color:#6D5960;">किसी भी सहायता के लिए संपर्क करें: +91 9410202087 · shremrr26@gmail.com</p>
+          ${kundaliDeliveryNote ? `<div style="margin-top:14px; background:#FEF3C7; border:1px solid #F59E0B; border-radius:10px; padding:12px; font-size:12px; color:#78350F;"><strong>WhatsApp Kundali Update:</strong> ${escapeHtml(kundaliDeliveryNote)}</div>` : ""}
+          <p style="margin-top:14px; font-size:12px;">Track your booking &amp; reminder anytime: <a href="https://maarajrajeshwaripooja.com/my-bookings" style="color:#8E1238; font-weight:bold;">My Bookings &amp; Tracker</a></p>
+          <p style="margin-top:12px; font-size:12px; color:#6D5960;">किसी भी सहायता के लिए संपर्क करें: +91 9410202087 · shremrr26@gmail.com</p>
         </div>
       </div>
     `;
