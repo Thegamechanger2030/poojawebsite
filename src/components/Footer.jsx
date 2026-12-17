@@ -134,6 +134,15 @@ export default function Footer({ onNavigate, onNavigateToSection, onSelectPujaBy
             <h4 className="text-amber-300 font-serif font-bold text-sm">Trust & Policies</h4>
             <ul className="space-y-2">
               <li>
+                <button type="button" onClick={() => onNavigate('contact-us')} className="hover:text-amber-300 transition">Contact Us</button>
+              </li>
+              <li>
+                <button type="button" onClick={() => onNavigate('privacy-policy')} className="hover:text-amber-300 transition">Privacy Policy</button>
+              </li>
+              <li>
+                <button type="button" onClick={() => onNavigate('terms')} className="hover:text-amber-300 transition">Terms &amp; Conditions</button>
+              </li>
+              <li>
                 <button type="button" onClick={() => onNavigate('refund-policy')} className="hover:text-amber-300 transition">Refund &amp; Cancellation</button>
               </li>
               <li>
@@ -141,12 +150,6 @@ export default function Footer({ onNavigate, onNavigateToSection, onSelectPujaBy
               </li>
               <li>
                 <button type="button" onClick={() => onNavigate('astrology-disclaimer')} className="hover:text-amber-300 transition">Astrology Disclaimer</button>
-              </li>
-              <li>
-                <button type="button" onClick={() => onNavigate('privacy-policy')} className="hover:text-amber-300 transition">Privacy Policy</button>
-              </li>
-              <li>
-                <button type="button" onClick={() => onNavigate('terms')} className="hover:text-amber-300 transition">Terms &amp; Conditions</button>
               </li>
             </ul>
 

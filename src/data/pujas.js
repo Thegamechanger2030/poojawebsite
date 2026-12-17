@@ -747,8 +747,8 @@ export const PUJAS = [
     details: {
       introduction: 'Chandi Path is the supreme reverence of Goddess Durga destroying Mahishasura, Chanda-Munda, and Shumbha-Nishumbha. Reciting all 13 chapters of Durga Saptashati weaves an untouchable protective shield over the household.',
       benefits: [
-        'Shields family from severe enemy trouble, envy, and evil eyes.',
-        'Bestows courage, victory in legal matters, and material prosperity.',
+        'Shields family from negativity, envy, and ill-will.',
+        'Bestows courage, inner peace, and material prosperity.',
         'Neutralizes severe negative planetary dashas.'
       ],
       occasions: 'Navratri, Tuesdays, Fridays, or court case struggles.',
@@ -849,11 +849,11 @@ export const PUJAS = [
     id: 'kali-pooja',
     slug: 'kali-pooja',
     name: 'Maa Kali Vishesh Sadhna & Raksha Pujan',
-    nameHindi: 'माँ काली विशेष साधना एवं शत्रु बाधा निवारण पूजन',
+    nameHindi: 'माँ काली विशेष साधना एवं रक्षात्मक शांति पूजन',
     category: 'Devi Pooja',
     tag: 'Ultimate Protection',
     isFeatured: false,
-    shortDesc: 'Tantrik Vedic Mahakali ritual with Sarson lamp offering and Rahu-Ketu neutralization for extreme fearlessness.',
+    shortDesc: 'Sattvic Vedic Mahakali pujan with Sarson lamp offering and Rahu-Ketu shanti for extreme fearlessness.',
     duration: '3 Hours',
     panditCount: 2,
     startingPrice: 4100,
@@ -861,8 +861,8 @@ export const PUJAS = [
       { name: 'Mahakali Raksha Vidhi', price: 4100, pandits: 2, desc: 'Kali Yantra Sthapana, 108 Hibiscus Flower offering & Sarson Hawan.' }
     ],
     details: {
-      introduction: 'Maa Kali is the fierce form of Divine Mother who destroys ignorance, ego, and dark forces.',
-      benefits: ['Neutralizes enemy conspiracies and black magic.', 'Instills invincible courage.'],
+      introduction: 'Maa Kali is the fierce form of Divine Mother who destroys ignorance, ego, and negative energies.',
+      benefits: ['Protects devotees from negativity, fear, and emotional distress.', 'Instills invincible courage and peace of mind.'],
       occasions: 'Amavasya night, Kaalratri during Navratri, or Deepawali night.',
       procedure: ['Kali Yantra Pujan', 'Red Hibiscus Offering', '108 Kali Namavali', 'Mustard Oil Lamp Vidhi', 'Hawan'],
       samagriByPandit: ['Red Hibiscus Flowers', 'Kali Yantra', 'Mustard Oil', 'Black Sesame'],

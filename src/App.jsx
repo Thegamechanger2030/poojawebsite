@@ -37,7 +37,8 @@ const ROUTE_TO_TAB = {
   '/terms': 'terms',
   '/refund-policy': 'refund-policy',
   '/shipping-policy': 'shipping-policy',
-  '/astrology-disclaimer': 'astrology-disclaimer'
+  '/astrology-disclaimer': 'astrology-disclaimer',
+  '/contact-us': 'contact-us'
 };
 
 const TAB_TO_PATH = {
@@ -54,7 +55,8 @@ const TAB_TO_PATH = {
   terms: '/terms',
   'refund-policy': '/refund-policy',
   'shipping-policy': '/shipping-policy',
-  'astrology-disclaimer': '/astrology-disclaimer'
+  'astrology-disclaimer': '/astrology-disclaimer',
+  'contact-us': '/contact-us'
 };
 
 const POLICY_TABS = new Set([
@@ -62,7 +64,8 @@ const POLICY_TABS = new Set([
   'terms',
   'refund-policy',
   'shipping-policy',
-  'astrology-disclaimer'
+  'astrology-disclaimer',
+  'contact-us'
 ]);
 
 import { DEFAULT_LOCATION } from './data/panchang';

@@ -10,11 +10,14 @@ const POLICY_PAGES = {
     title: 'Privacy Policy (गोपनीयता नीति)',
     updated: 'Last Updated: December 2026',
     points: [
-      'Maa Rajrajeshwari Jyotish & Rashi Ratna Kendra (led by Acharya Ankit Mishra, Bareilly, Uttar Pradesh) respects your privacy and collects only essential information required to fulfill your puja booking, Instant Kundali generation, or Samagri delivery.',
-      'Information collected during checkout (name, mobile number, email address, gotra, birth date/time/place, and home address) is stored securely with row-level access controls in Supabase and is used strictly for ritual arrangements, order receipts, and customer support.',
-      'Online payments are processed securely through Razorpay. We never store your UPI PIN, card number, CVV, or net-banking credentials on our servers.',
-      'We do not sell, rent, or trade devotee personal details to third-party advertisers or marketing agencies.',
-      `For privacy or data deletion requests, contact us at ${CONTACT_EMAIL} or ${CONTACT_PHONE_DISPLAY}.`
+      'Entity & Scope: This website is operated by Maa Rajrajeshwari Jyotish & Rashi Ratna Kendra (Founder: Acharya Ankit Mishra, Bareilly, Uttar Pradesh, India). By accessing or booking services on this website, you consent to the practices described in this Privacy Policy in accordance with the Information Technology Act, 2000 and applicable Indian data protection rules.',
+      'Information We Collect: During booking, checkout, account creation, or Kundali requests, we collect your full name, 10-digit mobile/WhatsApp number, email address, gotra (optional), birth details (date, time, and place of birth), and residential/delivery address (street, locality, city, state, and PIN code).',
+      'How We Use Your Information: Your details are used strictly to schedule and conduct Vedic pujas, prepare personalized Kundalis, dispatch Samagri kits/gemstones, issue official payment receipts/bills, send booking status or completion review links, and provide customer support.',
+      'Payment Security (Razorpay PCI-DSS): Online payments are processed securely through Razorpay. We never collect, view, or store your debit/credit card numbers, CVV, net-banking passwords, or UPI PINs on our website or database. Transaction reference IDs are retained solely for verification and billing.',
+      'Third-Party Services & Confidentiality: We never sell, rent, or trade your personal information to third-party advertisers or marketing brokers. Data is shared only with essential service infrastructure (Razorpay for payments, Supabase for encrypted storage/authentication, and transactional email/courier partners strictly for order fulfillment).',
+      'Cookies & Local Storage: We use browser local storage and essential session tokens only to preserve your shopping cart items, prevent duplicate Kundali submissions, and keep your authenticated "My Bookings" session active.',
+      'Data Retention, Correction & Deletion: You may update your saved profile inside My Bookings or request correction/deletion of personal records (subject to statutory billing/tax retention requirements) by writing to our Grievance Officer below.',
+      `Grievance & Privacy Contact: Acharya Ankit Mishra · Email: ${CONTACT_EMAIL} · Phone/WhatsApp: ${CONTACT_PHONE_DISPLAY} (Responses within 24–48 business hours).`
     ]
   },
   terms: {
@@ -24,10 +27,12 @@ const POLICY_PAGES = {
     title: 'Terms & Conditions (सेवा की शर्तें)',
     updated: 'Last Updated: December 2026',
     points: [
-      'Pooja bookings follow a transparent advance structure: ₹1,100 advance dakshina at the time of booking, with the remaining balance payable on the pooja day (or post confirmation for special rituals).',
-      'Instant Basic Kundali Preview carries a one-time ₹101 digital fee and unlocks immediately upon verified online payment.',
-      'Store products (Puja Samagri kits and Rashi Ratna) are dispatched after order confirmation; travel charges outside Bareilly (if applicable) are communicated clearly beforehand.',
-      'All ritual schedules are coordinated around authentic Vedic Panchang muhurat and mutual availability with Acharya Ankit Mishra.'
+      'Acceptance & Eligibility: By placing an order or booking a ritual through Maa Rajrajeshwari Jyotish & Rashi Ratna Kendra, you confirm that you are at least 18 years old (or using the service under parental/guardian supervision) and provide accurate contact and address information.',
+      'Transparent Pricing (INR ₹): All prices for Pooja services, Kundali consultations, and Store items are listed in Indian Rupees (₹). Pooja bookings require ₹1,100 advance dakshina online at checkout, with the remaining dakshina payable on the pooja day. Travel/outstation expenses outside Bareilly (if applicable) are confirmed transparently before finalizing.',
+      'Digital & Custom Consultation Terms: Instant Basic Kundali + 6-Hour Pandit WhatsApp review carries a ₹101 fee; Basic Sampoorna Kundali (₹2,100) and Detailed Life + Remedies Kundali (₹4,100) are personally hand-analyzed (non-AI) by Acharya Ankit Mishra and delivered via WhatsApp in a minimum of 7 days.',
+      'Intellectual Property & Permissible Use: All Digital Sanatan Library texts, Panchang calculations, and website content are for personal spiritual use only; automated scraping, unauthorized commercial redistribution, or abusive bookings/reviews are prohibited.',
+      'Limitation of Liability: Our services represent traditional Vedic rituals, spiritual counseling, and astrological guidance based on Shastra principles. We shall not be liable for indirect or consequential damages beyond the fee paid for the specific service.',
+      'Governing Law & Jurisdiction: These Terms are governed by the laws of India, and any disputes shall be subject to the exclusive jurisdiction of courts in Bareilly, Uttar Pradesh, India.'
     ]
   },
   'refund-policy': {
@@ -37,11 +42,11 @@ const POLICY_PAGES = {
     title: 'Refund & Cancellation Policy (रिफंड एवं रद्दीकरण नीति)',
     updated: 'Last Updated: December 2026',
     points: [
-      'Pending ("new") puja booking requests can be cancelled directly from My Bookings at no extra charge.',
-      'Confirmed puja cancellations made at least 24 hours before the scheduled muhurat slot are eligible for a 100% refund of advance dakshina paid.',
-      'Cancellations within 24 hours of the ritual may deduct samagri preparation or travel expenses already incurred.',
-      'Sealed Samagri items can be returned or replaced within 7 days of delivery if unopened and undamaged (custom-energized gemstones are verified prior to dispatch).',
-      'Verified refunds are initiated to the original payment method within 5–7 business days.'
+      'Pending Booking Cancellations: Pending ("new") puja booking requests can be cancelled directly from My Bookings at zero cancellation fee.',
+      'Confirmed Pooja Cancellations: Cancellations requested at least 24 hours prior to the scheduled muhurat slot qualify for a 100% refund of advance dakshina paid. Cancellations within 24 hours of the ritual may deduct samagri preparation or travel expenses already incurred.',
+      'Instant & Detailed Kundali Policy: The ₹101 Instant Kundali preview unlocks digitally immediately upon payment and is non-refundable once unlocked. Custom Basic (₹2,100) or Detailed (₹4,100) Kundali bookings (min. 7-day preparation) are eligible for a full refund if cancelled before preparation begins; once analysis has commenced, refunds are evaluated pro-rata.',
+      'Physical Samagri & Gemstones: Unopened, sealed Samagri items damaged in transit or delivered incorrectly can be returned or replaced within 7 days of delivery (unboxing video/photo requested). Custom-energized gemstones are verified via lab certification details prior to dispatch.',
+      'Refund Processing Timeline: Approved refunds are credited back to your original payment method (UPI/Card/NetBanking via Razorpay) within 5–7 business days.'
     ]
   },
   'shipping-policy': {
@@ -51,10 +56,10 @@ const POLICY_PAGES = {
     title: 'Shipping & Delivery Policy (शिपिंग एवं डिलीवरी नीति)',
     updated: 'Last Updated: December 2026',
     points: [
-      'Samagri kits and lab-certified gemstones are dispatched from Bareilly (Uttar Pradesh) after order confirmation.',
-      'Estimated dispatch timeline is 1–3 business days; courier tracking details are shared via WhatsApp and Email once shipped.',
-      'Pan-India delivery typically completes within 3–7 business days depending on PIN code serviceability.',
-      'Instant Kundali Preview is delivered digitally right on the website and in My Bookings with zero shipping delay.'
+      'Shipping Charges: Standard shipping on Pooja Samagri store products across India is Free (unless an express courier surcharge is explicitly agreed upon prior to dispatch).',
+      'Order Dispatch Timeline: Confirmed physical Samagri kits and certified gemstones are packed and dispatched from Bareilly, Uttar Pradesh within 1–3 business days.',
+      'Delivery Timeline: Pan-India courier delivery typically completes within 3–7 business days from dispatch depending on PIN code serviceability. Tracking details are shared via WhatsApp and Email.',
+      'Digital & Consultation Delivery: Instant Kundali (₹101) unlocks on screen immediately upon verified payment with Pandit WhatsApp review within 6 hours. Basic/Detailed Sampoorna Kundalis (₹2,100 / ₹4,100) are delivered via WhatsApp/Email within a minimum of 7 days.'
     ]
   },
   'astrology-disclaimer': {
@@ -65,8 +70,23 @@ const POLICY_PAGES = {
     updated: 'Last Updated: December 2026',
     points: [
       'Instant basic Kundali previews and Panchang timings are computed using astronomical planetary positions (Lahiri Ayanamsa) and traditional Vedic formulas.',
-      'Astrological guidance, remedies, and gemstone suggestions are rooted in traditional Shastra principles and spiritual faith.',
-      'Results depend on individual karma, effort, and faith; we never promote superstition, fear-mongering claims, or guaranteed medical, legal, or financial outcomes.'
+      'Astrological guidance, remedies, rituals, and gemstone suggestions are rooted in traditional Shastra principles and personal spiritual faith.',
+      'Spiritual outcomes depend on individual karma, effort, and devotion; we never promote superstition, fear-mongering claims, or guaranteed medical, legal, or financial results.'
+    ]
+  },
+  'contact-us': {
+    tab: 'contact-us',
+    path: '/contact-us',
+    shortTitle: 'Contact Us',
+    title: 'Contact Us & Merchant Details (संपर्क विवरण)',
+    updated: 'Active Support · Bareilly, Uttar Pradesh',
+    points: [
+      'Trade / Operating Name: Maa Rajrajeshwari Jyotish & Rashi Ratna Kendra',
+      'Founder & Authorized Signatory: Acharya Ankit Mishra',
+      'Operating Location: Bareilly, Uttar Pradesh, India (Pujas across Bareilly & nearby cities + Worldwide E-Pooja)',
+      `Official Phone & WhatsApp Support: ${CONTACT_PHONE_DISPLAY}`,
+      `Official Support Email: ${CONTACT_EMAIL}`,
+      'Support Working Hours: Daily (Monday – Sunday), 7:00 AM to 9:00 PM IST (Response within 24 hours)'
     ]
   }
 };
@@ -125,7 +145,7 @@ export default function PolicyPage({ activePolicyKey = 'privacy-policy', onNavig
         </ul>
 
         <div className="mt-8 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-stone-700">
-          <p className="font-bold text-[#741b1b]">Contact for Policy &amp; Support Queries (संपर्क)</p>
+          <p className="font-bold text-[#741b1b]">Contact &amp; Grievance Desk (संपर्क एवं शिकायत निवारण)</p>
           <p className="mt-1">
             Acharya Ankit Mishra · Maa Rajrajeshwari Jyotish &amp; Rashi Ratna Kendra, Bareilly, Uttar Pradesh
           </p>
