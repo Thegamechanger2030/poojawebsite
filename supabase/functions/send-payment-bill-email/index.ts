@@ -142,7 +142,7 @@ Deno.serve(async (req: Request) => {
       ...(bill.payment_ref ? [`Transaction / Ref ID: ${bill.payment_ref}`] : []),
       ...(kundaliDeliveryNote ? [``, kundaliDeliveryNote] : []),
       ``,
-      `Track Booking / Reminder: https://maarajrajeshwaripooja.com/my-bookings`,
+      `Track Booking / Reminder: https://maarajrajeshwaripooja.in/my-bookings`,
       `संपर्क: +91 9410202087 · shremrr26@gmail.com`,
     ].join("\n");
 
@@ -222,7 +222,7 @@ Deno.serve(async (req: Request) => {
             ${Number(bill.balance_amount) > 0 ? `<div style="display:flex; justify-content:space-between; color:#A83200; margin-top:6px;"><span>Balance Due on Pooja Day:</span><strong>${formatInr(bill.balance_amount)}</strong></div>` : ""}
           </div>
           ${kundaliDeliveryNote ? `<div style="margin-top:14px; background:#FEF3C7; border:1px solid #F59E0B; border-radius:10px; padding:12px; font-size:12px; color:#78350F;"><strong>WhatsApp Kundali Update:</strong> ${escapeHtml(kundaliDeliveryNote)}</div>` : ""}
-          <p style="margin-top:14px; font-size:12px;">Track your booking &amp; reminder anytime: <a href="https://maarajrajeshwaripooja.com/my-bookings" style="color:#8E1238; font-weight:bold;">My Bookings &amp; Tracker</a></p>
+          <p style="margin-top:14px; font-size:12px;">Track your booking &amp; reminder anytime: <a href="https://maarajrajeshwaripooja.in/my-bookings" style="color:#8E1238; font-weight:bold;">My Bookings &amp; Tracker</a></p>
           <p style="margin-top:12px; font-size:12px; color:#6D5960;">किसी भी सहायता के लिए संपर्क करें: +91 9410202087 · shremrr26@gmail.com</p>
         </div>
       </div>

@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /my-bookings
 
-Sitemap: https://maarajrajeshwaripooja.com/sitemap.xml
+Sitemap: https://maarajrajeshwaripooja.in/sitemap.xml

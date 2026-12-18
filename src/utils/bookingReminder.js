@@ -225,7 +225,7 @@ export function downloadCalendarReminderIcs(booking) {
     'VERSION:2.0',
     'PRODID:-//Maa Rajrajeshwari Puja//Booking Reminder//EN',
     'BEGIN:VEVENT',
-    `UID:${booking.order_code || Date.now()}@maarajrajeshwaripooja.com`,
+    `UID:${booking.order_code || Date.now()}@maarajrajeshwaripooja.in`,
     `DTSTAMP:${toIcsUtcStamp(new Date())}`,
     `DTSTART:${toIcsUtcStamp(startDate)}`,
     `DTEND:${toIcsUtcStamp(endDate)}`,
