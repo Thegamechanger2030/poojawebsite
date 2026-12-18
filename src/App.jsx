@@ -11,6 +11,7 @@ import PoojaSection from './components/PoojaSection';
 import Shop from './components/Shop';
 import Footer from './components/Footer';
 import { WHATSAPP_NUMBER } from './config/contact';
+import { applyPageSeo } from './utils/seo';
 
 const PoojaDetailView = lazy(() => import('./components/PoojaDetailView'));
 const CartDrawer = lazy(() => import('./components/CartDrawer'));
@@ -160,6 +161,10 @@ export default function App() {
       window.removeEventListener('popstate', syncLocation);
     };
   }, []);
+
+  React.useEffect(() => {
+    applyPageSeo(activeTab, librarySlug);
+  }, [activeTab, librarySlug]);
 
   React.useEffect(() => {
     try {
