@@ -349,7 +349,7 @@ export default function CartDrawer({
               <div className="h-full flex flex-col items-center justify-center text-center space-y-3 text-stone-500">
                 <span className="text-4xl">🛒</span>
                 <p className="font-semibold text-sm">Your cart is currently empty</p>
-                <p className="text-xs max-w-xs">Add a Vedic Puja booking or Samagri kit from the store to proceed.</p>
+                <p className="text-xs max-w-xs">Add a Vedic Puja booking or Kundali consultation to proceed.</p>
               </div>
             ) : (
               cartItems.map((item, idx) => (

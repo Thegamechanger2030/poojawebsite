@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useSiteContent } from '../context/SiteContentContext';
+import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
 import {
   BookingsPanel, LibraryPanel, OverviewPanel, ProductsPanel,
   PoojaServicesPanel, ReviewsPanel, ServiceCatalogPanel, SiteUpdatesPanel
@@ -1133,7 +1134,16 @@ export default function AdminDashboard() {
     poojas: <PoojaServicesPanel records={serviceRecords} search={globalSearch} saving={savingAction.includes('Save Pooja') || savingAction.includes('Delete Pooja')} onSave={saveService} onDelete={deleteService} />,
     services: <ServiceCatalogPanel records={content.services || []} search={globalSearch} saving={savingAction.includes('Save service') || savingAction.includes('Delete service')} onSave={saveServiceCatalog} onDelete={deleteServiceCatalogItem} />,
     library: <LibraryPanel entries={libraryEntries} search={globalSearch} saving={savingAction.includes('library') || savingAction.includes('Shlok') || savingAction.includes('popularity')} onSave={saveLibraryEntry} onDelete={deleteLibraryEntry} onTogglePopular={togglePopular} onSetDailyShlok={setDailyShlok} />,
-    store: <ProductsPanel records={productRecords} search={globalSearch} saving={savingAction.includes('product')} onSave={saveProduct} onDelete={deleteProduct} />,
+    store: (
+      <div className="space-y-4">
+        {!STORE_AND_GEMSTONES_ENABLED && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+            <strong>Live Site Notice:</strong> Store &amp; Gemstones public website par abhi temporary hidden hain (payment gateway verification ke liye). Sabhi {productRecords.length} products Supabase me safe hain — future me wapas ON karne ke liye <code className="font-mono font-bold">src/config/features.js</code> me <code className="font-mono font-bold">STORE_AND_GEMSTONES_ENABLED = true</code> karein.
+          </div>
+        )}
+        <ProductsPanel records={productRecords} search={globalSearch} saving={savingAction.includes('product')} onSave={saveProduct} onDelete={deleteProduct} />
+      </div>
+    ),
     reviews: <ReviewsPanel reviews={reviews} search={globalSearch} saving={savingAction.includes('review')} onToggleApprove={toggleReviewApproval} onDelete={deleteReview} />,
     updates: <SiteUpdatesPanel settings={settings} instructions={instructions} saving={savingAction.includes('setting') || savingAction.includes('notice')} onSaveSetting={saveSetting} onSaveInstruction={saveInstruction} onDeleteInstruction={deleteInstruction} onUpdateInstruction={updateInstruction} />
   }[activeView];

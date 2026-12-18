@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Compass, Flower2, Gem, MapPin, Sunrise } from 'lucide-react';
 import { DEFAULT_LOCATION, getPanchangForDate } from '../data/panchang';
+import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
 
 const HINDI_DATE_FORMAT = new Intl.DateTimeFormat('hi-IN', {
   weekday: 'long',
@@ -19,7 +20,7 @@ const QUICK_LINKS = [
   { title: 'विशेष पूजा', subtitle: 'Pooja & Anushthan', icon: Flower2, tab: 'pooja' },
   { title: 'दैनिक पञ्चाङ्ग', subtitle: 'Daily Panchang', icon: CalendarDays, tab: 'panchang' },
   { title: 'वैदिक कुण्डली', subtitle: 'Kundali Consultation', icon: Compass, tab: 'kundali' },
-  { title: 'रत्न संग्रह', subtitle: 'Gemstone Guidance', icon: Gem, tab: 'gemstones' }
+  ...(STORE_AND_GEMSTONES_ENABLED ? [{ title: 'रत्न संग्रह', subtitle: 'Gemstone Guidance', icon: Gem, tab: 'gemstones' }] : [])
 ];
 
 function getTodayInIndia() {
@@ -81,7 +82,7 @@ export default function HomeQuickAccess({
         aria-label="Quick access to services"
         className="bg-[#FAF3E6] px-4 py-5 sm:px-6 sm:py-7"
       >
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className={`mx-auto grid max-w-7xl grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 ${STORE_AND_GEMSTONES_ENABLED ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
           {QUICK_LINKS.map(({ title, subtitle, icon: Icon, tab }) => (
             <button
               key={tab}

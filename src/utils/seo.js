@@ -1,10 +1,13 @@
+import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
+
 const SITE_ORIGIN = 'https://maarajrajeshwaripooja.in';
 
 const DEFAULT_SEO = {
   path: '/',
   title: 'Maa Rajrajeshwari Puja & Astrology Services | आचार्य अंकित मिश्रा, बरेली',
-  description:
-    'Official website of Maa Rajrajeshwari Jyotish & Rashi Ratna Kendra. Book Vedic Pujas, E-Pooja, Pure Samagri, Certified Gemstones & Kundali Consultation by Acharya Ankit Mishra, Bareilly.',
+  description: STORE_AND_GEMSTONES_ENABLED
+    ? 'Official website of Maa Rajrajeshwari Jyotish & Rashi Ratna Kendra. Book Vedic Pujas, E-Pooja, Pure Samagri, Certified Gemstones & Kundali Consultation by Acharya Ankit Mishra, Bareilly.'
+    : 'Official website of Maa Rajrajeshwari Puja & Jyotish Kendra. Book authentic Vedic Pujas, E-Pooja, Panchang & Kundali Consultation by Acharya Ankit Mishra, Bareilly.',
   robots: 'index, follow, max-image-preview:large',
 };
 
@@ -60,15 +63,19 @@ const PAGE_SEO = {
   },
   'refund-policy': {
     path: '/refund-policy',
-    title: 'Cancellation & Refund Policy | Maa Rajrajeshwari Jyotish & Rashi Ratna Kendra',
-    description:
-      'Cancellation, rescheduling, and refund policy for Puja advance bookings, Kundali consultations, and Samagri or Gemstone orders.',
+    title: 'Cancellation & Refund Policy | Maa Rajrajeshwari Puja & Astrology Services',
+    description: STORE_AND_GEMSTONES_ENABLED
+      ? 'Cancellation, rescheduling, and refund policy for Puja advance bookings, Kundali consultations, and Samagri or Gemstone orders.'
+      : 'Cancellation, rescheduling, and refund policy for Puja advance bookings and Kundali consultations.',
   },
   'shipping-policy': {
     path: '/shipping-policy',
-    title: 'Shipping & Delivery Policy | Maa Rajrajeshwari Jyotish & Rashi Ratna Kendra',
-    description:
-      'Delivery timelines for Puja Samagri, Certified Gemstones, Instant Kundali WhatsApp review (within 6 hours), and Hand-Analyzed Kundali (minimum 7 days).',
+    title: STORE_AND_GEMSTONES_ENABLED
+      ? 'Shipping & Delivery Policy | Maa Rajrajeshwari Jyotish & Rashi Ratna Kendra'
+      : 'Service & Consultation Delivery Policy | Maa Rajrajeshwari Puja Services',
+    description: STORE_AND_GEMSTONES_ENABLED
+      ? 'Delivery timelines for Puja Samagri, Certified Gemstones, Instant Kundali WhatsApp review (within 6 hours), and Hand-Analyzed Kundali (minimum 7 days).'
+      : 'Service and delivery timelines for Vedic Puja, Live E-Pooja, Instant Kundali WhatsApp review (within 6 hours), and Hand-Analyzed Kundali (minimum 7 days).',
   },
   'astrology-disclaimer': {
     path: '/astrology-disclaimer',

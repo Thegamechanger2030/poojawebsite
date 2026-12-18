@@ -14,16 +14,17 @@ import {
 } from 'lucide-react';
 import HomeAnnouncementTicker from './HomeAnnouncementTicker';
 import { useAuth } from '../context/AuthContext';
+import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
 
 const NAV_ITEMS = [
   { label: 'Home', tab: 'home', icon: Home },
   { label: 'Pooja', tab: 'pooja', target: 'pooja-section-root', icon: Flower2 },
   { label: 'E-Pooja', tab: 'epooja', icon: Video },
-  { label: 'Gemstones', tab: 'gemstones', icon: Gem },
+  ...(STORE_AND_GEMSTONES_ENABLED ? [{ label: 'Gemstones', tab: 'gemstones', icon: Gem }] : []),
   { label: 'Library', tab: 'library', icon: BookOpen },
   { label: 'Panchang', tab: 'panchang', target: 'panchang-section', icon: CalendarDays },
   { label: 'Gallery', tab: 'home', target: 'gallery-section', icon: Image },
-  { label: 'Shop', tab: 'shop', target: 'shop-section', icon: ShoppingBag },
+  ...(STORE_AND_GEMSTONES_ENABLED ? [{ label: 'Shop', tab: 'shop', target: 'shop-section', icon: ShoppingBag }] : []),
   { label: 'Kundali', tab: 'home', target: 'kundali-section', icon: Sun },
   { label: 'Contact', tab: 'home', target: 'contact-section', icon: Phone }
 ];

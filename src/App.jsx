@@ -11,6 +11,7 @@ import PoojaSection from './components/PoojaSection';
 import Shop from './components/Shop';
 import Footer from './components/Footer';
 import { WHATSAPP_NUMBER } from './config/contact';
+import { STORE_AND_GEMSTONES_ENABLED, STORE_RELATED_SERVICE_IDS } from './config/features';
 import { applyPageSeo } from './utils/seo';
 
 const PoojaDetailView = lazy(() => import('./components/PoojaDetailView'));
@@ -29,9 +30,8 @@ const ROUTE_TO_TAB = {
   '/pooja': 'pooja',
   '/pujas': 'pooja',
   '/epooja': 'epooja',
-  '/gemstones': 'gemstones',
+  ...(STORE_AND_GEMSTONES_ENABLED ? { '/gemstones': 'gemstones', '/shop': 'shop' } : {}),
   '/panchang': 'panchang',
-  '/shop': 'shop',
   '/admin': 'admin',
   '/my-bookings': 'my-bookings',
   '/privacy-policy': 'privacy-policy',
@@ -79,7 +79,10 @@ function readStoredCart() {
     const raw = window.localStorage.getItem(CART_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return STORE_AND_GEMSTONES_ENABLED
+      ? parsed
+      : parsed.filter(item => item?.type !== 'product');
   } catch {
     return [];
   }
@@ -287,21 +290,25 @@ export default function App() {
     window.requestAnimationFrame(scrollToTarget);
   };
 
+  const visibleServices = STORE_AND_GEMSTONES_ENABLED
+    ? content.services
+    : content.services.filter(service => !STORE_RELATED_SERVICE_IDS.has(service.id));
+
   const handleSelectService = (serviceId) => {
-    const service = content.services.find(item => item.id === serviceId);
+    const service = visibleServices.find(item => item.id === serviceId);
     const defaultDestination = serviceId === 'kundali-analysis'
       ? 'kundali'
-      : serviceId === 'ratna-analysis'
+      : (STORE_AND_GEMSTONES_ENABLED && serviceId === 'ratna-analysis')
         ? 'gemstones'
-        : ['herbal-kumkum', 'yagyopaveet'].includes(serviceId)
+        : (STORE_AND_GEMSTONES_ENABLED && ['herbal-kumkum', 'yagyopaveet'].includes(serviceId))
           ? 'shop'
           : 'pooja';
     const destination = service?.target || defaultDestination;
     if (destination === 'kundali') {
       navigateToSection('home', 'kundali-section');
-    } else if (destination === 'gemstones') {
+    } else if (STORE_AND_GEMSTONES_ENABLED && destination === 'gemstones') {
       navigateToSection('gemstones', 'gemstones-section');
-    } else if (destination === 'shop') {
+    } else if (STORE_AND_GEMSTONES_ENABLED && destination === 'shop') {
       navigateToSection('shop', 'shop-section');
     } else {
       navigateToSection('pooja', 'pooja-section-root');
@@ -373,7 +380,7 @@ export default function App() {
               onNavigate={setActiveTab} 
               onOpenBookingModal={() => setActiveTab('pooja')} 
             />
-            <ServicesGrid services={content.services} onSelectService={handleSelectService} />
+            <ServicesGrid services={visibleServices} onSelectService={handleSelectService} />
             <PoojaSection 
               pujas={content.pujas}
               categories={content.pujaCategories}
@@ -385,13 +392,15 @@ export default function App() {
               previewLimit={6}
               onViewAll={() => setActiveTab('pooja')}
             />
-            <Shop 
-              products={content.products}
-              onAddToCart={handleAddToCartProduct} 
-              searchQuery={searchQuery}
-              previewLimit={8}
-              onViewAll={() => setActiveTab('shop')}
-            />
+            {STORE_AND_GEMSTONES_ENABLED && (
+              <Shop 
+                products={content.products}
+                onAddToCart={handleAddToCartProduct} 
+                searchQuery={searchQuery}
+                previewLimit={8}
+                onViewAll={() => setActiveTab('shop')}
+              />
+            )}
             <Suspense fallback={<div className="min-h-[200px]" aria-label="Loading reviews" />}>
               <Reviews />
             </Suspense>
@@ -436,7 +445,7 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'gemstones' && (
+        {STORE_AND_GEMSTONES_ENABLED && activeTab === 'gemstones' && (
           <div className="py-8">
             <Shop
               key="gemstones"
@@ -463,7 +472,7 @@ export default function App() {
         )}
 
         {/* SHOP TAB */}
-        {activeTab === 'shop' && (
+        {STORE_AND_GEMSTONES_ENABLED && activeTab === 'shop' && (
           <div className="py-8">
             <Shop 
               key="shop"

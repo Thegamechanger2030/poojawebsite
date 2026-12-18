@@ -1,6 +1,7 @@
 import React from 'react';
 import { Phone, Mail, MapPin, Heart, MessageCircle } from 'lucide-react';
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, WHATSAPP_NUMBER } from '../config/contact';
+import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
 
 const currentYear = new Date().getFullYear();
 
@@ -40,7 +41,9 @@ export default function Footer({ onNavigate, onNavigateToSection, onSelectPujaBy
             </div>
 
             <p className="text-xs text-amber-50/90 leading-relaxed max-w-sm">
-              बरेली (उत्तर प्रदेश) में स्थित शास्त्र सम्मत वैदिक अनुष्ठान संस्थान। आचार्य अंकित मिश्रा जी के नेतृत्व में गृह प्रवेश, रुद्राभिषेक, बगलामुखी अनुष्ठान एवं लैब प्रमाणित राशि रत्न सेवा।
+              {STORE_AND_GEMSTONES_ENABLED
+                ? 'बरेली (उत्तर प्रदेश) में स्थित शास्त्र सम्मत वैदिक अनुष्ठान संस्थान। आचार्य अंकित मिश्रा जी के नेतृत्व में गृह प्रवेश, रुद्राभिषेक, बगलामुखी अनुष्ठान एवं लैब प्रमाणित राशि रत्न सेवा।'
+                : 'बरेली (उत्तर प्रदेश) में स्थित शास्त्र सम्मत वैदिक अनुष्ठान संस्थान। आचार्य अंकित मिश्रा जी के नेतृत्व में गृह प्रवेश, रुद्राभिषेक, बगलामुखी अनुष्ठान एवं वैदिक कुंडली परामर्श सेवा।'}
             </p>
 
             <div className="p-3 bg-black/40 border border-amber-400/30 rounded-2xl space-y-1.5 text-xs text-amber-200">
@@ -82,9 +85,11 @@ export default function Footer({ onNavigate, onNavigateToSection, onSelectPujaBy
               <li>
                 <button onClick={() => onNavigate('pujas')} className="hover:text-amber-300 transition">Book a Vedic Pandit</button>
               </li>
-              <li>
-                <button onClick={() => onNavigate('shop')} className="hover:text-amber-300 transition">Samagri & Ratna Store</button>
-              </li>
+              {STORE_AND_GEMSTONES_ENABLED && (
+                <li>
+                  <button onClick={() => onNavigate('shop')} className="hover:text-amber-300 transition">Samagri &amp; Ratna Store</button>
+                </li>
+              )}
               <li>
                 <button
                   onClick={() => {
@@ -146,7 +151,9 @@ export default function Footer({ onNavigate, onNavigateToSection, onSelectPujaBy
                 <button type="button" onClick={() => onNavigate('refund-policy')} className="hover:text-amber-300 transition">Refund &amp; Cancellation</button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate('shipping-policy')} className="hover:text-amber-300 transition">Shipping Policy</button>
+                <button type="button" onClick={() => onNavigate('shipping-policy')} className="hover:text-amber-300 transition">
+                  {STORE_AND_GEMSTONES_ENABLED ? 'Shipping Policy' : 'Service Delivery Policy'}
+                </button>
               </li>
               <li>
                 <button type="button" onClick={() => onNavigate('astrology-disclaimer')} className="hover:text-amber-300 transition">Astrology Disclaimer</button>

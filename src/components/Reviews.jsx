@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, LoaderCircle, MessageSquarePlus, Quote, Shie
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useSiteContent } from '../context/SiteContentContext';
+import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
 
 function formatReviewDate(isoDate) {
   if (!isoDate) return '';
@@ -142,7 +143,7 @@ export default function Reviews() {
   const serviceOptions = [
     ...(content?.pujas || []).map(p => p.name),
     'Vedic Kundali Consultation',
-    'Rashi Ratna & Samagri Store'
+    ...(STORE_AND_GEMSTONES_ENABLED ? ['Rashi Ratna & Samagri Store'] : [])
   ];
 
   return (

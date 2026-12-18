@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CalendarDays, Compass, Flower2, Gem } from 'lucide-react';
+import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
 
-const SLIDES = [
+const ALL_SLIDES = [
   {
     id: 'puja',
     badge: 'विशेष अनुष्ठान एवं ई-पूजा',
@@ -51,6 +52,10 @@ const SLIDES = [
     secondary: { label: 'पूजा सामग्री देखें', action: 'shop' }
   }
 ];
+
+const SLIDES = STORE_AND_GEMSTONES_ENABLED
+  ? ALL_SLIDES
+  : ALL_SLIDES.filter(slide => slide.id !== 'gemstones');
 
 function TempleMandala() {
   return (

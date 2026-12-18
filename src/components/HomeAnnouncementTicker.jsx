@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY } from '../config/contact';
+import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
 
 const DEFAULT_ANNOUNCEMENTS = [
   '卐 ॥ जय गौ माता • जय गोपाल • जय महामायी ॥ 卐',
   '📿 दैनिक पञ्चाङ्ग व शुभ मुहूर्त की जानकारी • बरेली',
   '🔥 विशेष वैदिक पूजा एवं अनुष्ठान के लिए बुकिंग',
   '🔮 वैदिक कुण्डली परामर्श के लिए अनुरोध भेजें',
-  '💎 राशि रत्न मार्गदर्शन • उपलब्धता व प्रमाणन विवरण पूछें',
+  ...(STORE_AND_GEMSTONES_ENABLED ? ['💎 राशि रत्न मार्गदर्शन • उपलब्धता व प्रमाणन विवरण पूछें'] : []),
   `📞 सहायता व पूजा बुकिंग: ${CONTACT_PHONE_DISPLAY} | ${CONTACT_EMAIL}`
 ];
 

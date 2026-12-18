@@ -1,9 +1,12 @@
 import React from 'react';
-import { Gem, UsersRound, Video } from 'lucide-react';
+import { Flower2, Gem, UsersRound, Video } from 'lucide-react';
+import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
 
 export default function TrustStrip() {
   const stats = [
-    { icon: Gem, label: 'Gemstone Guidance Available' },
+    STORE_AND_GEMSTONES_ENABLED
+      ? { icon: Gem, label: 'Gemstone Guidance Available' }
+      : { icon: Flower2, label: 'Authentic Vedic Vidhi & Sankalp' },
     { icon: UsersRound, label: 'Experienced Vedic Pandits' },
     { icon: Video, label: 'Live E-Pooja & Video Sankalp' }
   ];
