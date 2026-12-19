@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CalendarDays, Compass, Flower2, Gem } from 'lucide-react';
 import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
+import { useSiteContent } from '../context/SiteContentContext';
+import { normalizeKundaliPricing } from '../utils/kundaliPricing';
 
 const ALL_SLIDES = [
   {
@@ -82,10 +84,18 @@ export default function HomeHeroCarousel({
   onNavigateToKundali,
   onNavigateToKundaliPackages
 }) {
+  const { siteSettings } = useSiteContent();
+  const kundaliPricing = normalizeKundaliPricing(siteSettings?.kundali_pricing);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef(null);
-  const slide = SLIDES[activeIndex];
+  const rawSlide = SLIDES[activeIndex];
+  const slide = rawSlide.id === 'kundali'
+    ? {
+        ...rawSlide,
+        highlights: ['व्यक्तिगत परामर्श अनुरोध', `कुण्डली पैकेज ₹${kundaliPricing.basicPrice.toLocaleString('en-IN')} से`]
+      }
+    : rawSlide;
   const SlideIcon = slide.icon;
 
   useEffect(() => {

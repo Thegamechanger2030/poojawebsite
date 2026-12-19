@@ -4,9 +4,14 @@ import KundaliCalculator from './KundaliCalculator';
 import TrustStrip from './TrustStrip';
 import kalashArtwork from '../assets/kalash.jpg';
 import { CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK } from '../config/contact';
+import { useSiteContent } from '../context/SiteContentContext';
+import { getKundaliOptions } from '../utils/kundaliPricing';
 
 export default function SampleHero({ onNavigate }) {
+  const { siteSettings } = useSiteContent();
   const [selectedPackage, setSelectedPackage] = useState('');
+  const kundaliOptions = getKundaliOptions(siteSettings?.kundali_pricing);
+  const [instantOpt, basicOpt, detailedOpt] = kundaliOptions;
 
   const choosePackage = (packageName) => {
     setSelectedPackage(packageName);
@@ -26,12 +31,12 @@ export default function SampleHero({ onNavigate }) {
               जन्म विवरण के आधार पर कुण्डली अनुरोध भेजें
             </h2>
             <p className="max-w-xl text-sm leading-7 text-[#654f42] sm:text-base">
-              Instant बेसिक वैदिक झलक (₹101) या Basic / Detailed Kundali पैकेज चुनें। भुगतान सत्यापन और अनुरोध के बाद कुंडली तैयार की जाएगी।
+              Instant बेसिक वैदिक झलक (₹{instantOpt.price.toLocaleString('en-IN')}) या Basic / Detailed Kundali पैकेज चुनें। भुगतान सत्यापन और अनुरोध के बाद कुंडली तैयार की जाएगी।
             </p>
             <div className="flex flex-wrap gap-2 text-xs font-semibold text-[#54251f]">
-              <span className="rounded-full border border-[#EADBC8] bg-[#FFFDF9] px-3 py-1.5">Instant + 6h WA • ₹101</span>
-              <span className="rounded-full border border-[#EADBC8] bg-[#FFFDF9] px-3 py-1.5">Basic (7+ Days) • ₹2,100</span>
-              <span className="rounded-full border border-[#EADBC8] bg-[#FFFDF9] px-3 py-1.5">Detailed (7+ Days) • ₹4,100</span>
+              <span className="rounded-full border border-[#EADBC8] bg-[#FFFDF9] px-3 py-1.5">Instant + 6h WA • ₹{instantOpt.price.toLocaleString('en-IN')}</span>
+              <span className="rounded-full border border-[#EADBC8] bg-[#FFFDF9] px-3 py-1.5">Basic (7+ Days) • ₹{basicOpt.price.toLocaleString('en-IN')}</span>
+              <span className="rounded-full border border-[#EADBC8] bg-[#FFFDF9] px-3 py-1.5">Detailed (7+ Days) • ₹{detailedOpt.price.toLocaleString('en-IN')}</span>
             </div>
             <TrustStrip />
           </div>
@@ -57,7 +62,7 @@ export default function SampleHero({ onNavigate }) {
               <BookOpen aria-hidden="true" className="h-5 w-5" />
             </span>
             <h3 className="font-serif text-xl font-bold text-[#741b1b]">Basic Kundali</h3>
-            <span className="ml-auto font-serif text-xl font-bold text-[#a52b1c]">₹ 2,100</span>
+            <span className="ml-auto font-serif text-xl font-bold text-[#a52b1c]">₹ {basicOpt.price.toLocaleString('en-IN')}</span>
           </div>
           <ul className="mt-3 space-y-1.5 pl-1 text-sm text-[#4d382f]">
             {['जन्म कुंडली चार्ट', 'ग्रह एवं भाव स्थिति', 'दशा विवरण', 'सामान्य फलित एवं मार्गदर्शन', 'न्यूनतम 7 दिनों में WhatsApp/Email डिलीवरी'].map(item => (
@@ -69,7 +74,7 @@ export default function SampleHero({ onNavigate }) {
           </ul>
           <button
             type="button"
-            onClick={() => choosePackage('Basic Kundali (₹2,100)')}
+            onClick={() => choosePackage(`Basic Kundali (₹${basicOpt.price.toLocaleString('en-IN')})`)}
             className="kundali-package-button mt-4"
           >
             Basic Kundali बनवाएं <ArrowRight aria-hidden="true" className="h-4 w-4" />
@@ -82,7 +87,7 @@ export default function SampleHero({ onNavigate }) {
               <Crown aria-hidden="true" className="h-5 w-5" />
             </span>
             <h3 className="font-serif text-xl font-bold text-[#741b1b]">Detailed Kundali</h3>
-            <span className="ml-auto font-serif text-xl font-bold text-[#a52b1c]">₹ 4,100</span>
+            <span className="ml-auto font-serif text-xl font-bold text-[#a52b1c]">₹ {detailedOpt.price.toLocaleString('en-IN')}</span>
           </div>
           <ul className="mt-3 space-y-1.5 pl-1 text-sm text-[#4d382f]">
             {['Basic Kundali की सभी सुविधाएं', 'विस्तृत जन्म कुंडली विश्लेषण', 'करियर, विवाह, वित्त एवं स्वास्थ्य विवरण', 'विशेष योग/दोष एवं उपाय', 'कम से कम 7 दिनों में हस्त-विश्लेषित WhatsApp डिलीवरी'].map(item => (
@@ -94,7 +99,7 @@ export default function SampleHero({ onNavigate }) {
           </ul>
           <button
             type="button"
-            onClick={() => choosePackage('Detailed Kundali (₹4,100)')}
+            onClick={() => choosePackage(`Detailed Kundali (₹${detailedOpt.price.toLocaleString('en-IN')})`)}
             className="kundali-package-button mt-4"
           >
             Detailed Kundali बनवाएं <ArrowRight aria-hidden="true" className="h-4 w-4" />

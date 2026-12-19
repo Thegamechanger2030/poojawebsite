@@ -6,6 +6,7 @@ import { SERVICES } from '../data/services';
 import { REVIEWS } from '../data/reviews';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { calculateOrderPaymentBreakdown } from '../utils/bookingPayment';
+import { DEFAULT_KUNDALI_PRICING } from '../utils/kundaliPricing';
 
 const DEFAULT_CONTENT = {
   pujas: PUJAS,
@@ -19,7 +20,8 @@ const DEFAULT_CONTENT = {
 const DEFAULT_SITE_SETTINGS = {
   announcement_ticker: '॥ जय गौ माता • जय गोपाल • जय महामायी ॥',
   daily_panchang: null,
-  upi_payment: null
+  upi_payment: null,
+  kundali_pricing: DEFAULT_KUNDALI_PRICING
 };
 
 const REMOVED_PUJA_IDS = new Set(['annaprashan', 'mundan', 'pitru-tarpan']);

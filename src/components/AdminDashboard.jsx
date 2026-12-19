@@ -18,9 +18,14 @@ const NAV_ITEMS = [
   { id: 'poojas', label: 'Pooja services', hindi: 'पूजा सेवाएँ', icon: Flame },
   { id: 'services', label: 'Main services', hindi: 'मुख्य सेवाएँ', icon: Compass },
   { id: 'library', label: 'Digital library', hindi: 'डिजिटल लाइब्रेरी', icon: BookOpen },
-  { id: 'store', label: 'Store & stock', hindi: 'सामग्री व रत्न', icon: Package },
+  { id: 'updates', label: 'Site & Kundali', hindi: 'कुंडली शुल्क व पंचांग', icon: Settings2 },
   { id: 'reviews', label: 'Reviews', hindi: 'यजमान समीक्षा', icon: Star },
-  { id: 'updates', label: 'Site updates', hindi: 'सूचनाएँ व पंचांग', icon: Settings2 }
+  {
+    id: 'store',
+    label: STORE_AND_GEMSTONES_ENABLED ? 'Store & stock' : 'Store (Hidden)',
+    hindi: STORE_AND_GEMSTONES_ENABLED ? 'सामग्री व रत्न' : 'सामग्री व रत्न (छुपा है)',
+    icon: Package
+  }
 ];
 
 function serviceRecordFromContent(puja, index) {

@@ -15,36 +15,12 @@ import {
 } from 'lucide-react';
 import { BOOKINGS_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
 import { getBasicKundaliPreview } from '../data/panchang';
-import { INSTANT_KUNDALI_FEE } from '../utils/bookingPayment';
+import { getKundaliOptions } from '../utils/kundaliPricing';
 import { buildCustomerPaymentReceiptWhatsAppUrl, downloadCalendarReminderIcs } from '../utils/bookingReminder';
 import { runRazorpayCheckout } from '../utils/razorpay';
 import { useAuth } from '../context/AuthContext';
 import { useSiteContent } from '../context/SiteContentContext';
 import { supabase } from '../lib/supabase';
-
-const KUNDALI_OPTIONS = [
-  {
-    id: 'instant-kundali',
-    price: INSTANT_KUNDALI_FEE,
-    title: 'Instant Kundali + Pandit WhatsApp (Within 6 Hrs)',
-    badge: '₹101 · 6 घंटे में WA + Preview',
-    desc: 'स्क्रीन पर तुरंत झलक + आचार्य जी द्वारा समीक्षा की हुई समग्र कुंडली (गैर-AI) 6 घंटे में WhatsApp पर।'
-  },
-  {
-    id: 'pandit-whatsapp-basic',
-    price: 2100,
-    title: 'Basic Sampoorna Kundali (WhatsApp · Min 7 Days)',
-    badge: '₹2,100 · Not AI · 7+ दिन',
-    desc: 'AI से अलग — आचार्य अंकित मिश्रा जी द्वारा हस्त-विश्लेषित संपूर्ण जन्म कुंडली कम से कम 7 दिनों में WhatsApp पर।'
-  },
-  {
-    id: 'pandit-whatsapp-detailed',
-    price: 4100,
-    title: 'Detailed Life + Remedies Kundali (WhatsApp · Min 7 Days)',
-    badge: '₹4,100 · विस्तृत · 7+ दिन',
-    desc: 'गहन जीवन, करियर, विवाह, दोष-निवारण एवं संपूर्ण उपाय रिपोर्ट कम से कम 7 दिनों में WhatsApp पर।'
-  }
-];
 
 function getInitialKundaliOptionId(packageName = '') {
   if (/detailed|4,100|4100/i.test(packageName)) return 'pandit-whatsapp-detailed';
@@ -95,17 +71,18 @@ function normalizePhone(phone) {
   return digits;
 }
 
-function PaidKundaliCard({ booking }) {
+function PaidKundaliCard({ booking, defaultFee = 101 }) {
   const c = booking?.customer || {};
   const preview = getBasicKundaliPreview(c.dob, c.tob);
   if (!preview) return null;
+  const paidFee = Number(booking?.paid_amount || booking?.total || defaultFee);
 
   return (
     <div className="rounded-xl border border-emerald-400/70 bg-emerald-50 p-3.5 text-xs text-stone-900 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-bold text-emerald-950">
           <Sun className="h-4 w-4 text-amber-600" />
-          <span>प्राथमिक वैदिक झलक (Instant Kundali · Verified ₹{INSTANT_KUNDALI_FEE})</span>
+          <span>प्राथमिक वैदिक झलक (Instant Kundali · Verified ₹{paidFee.toLocaleString('en-IN')})</span>
         </div>
         <span className="rounded-full bg-emerald-700 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
           {booking.order_code}
@@ -128,6 +105,7 @@ function InstantKundaliPaymentBox({
   requestDetails,
   selectedPackage = '',
   upiPayment,
+  kundaliOptions,
   onBookingCreated
 }) {
   const { user, profile } = useAuth();
@@ -150,7 +128,7 @@ function InstantKundaliPaymentBox({
   }
   const [copiedUpi, setCopiedUpi] = useState(false);
 
-  const selectedOption = KUNDALI_OPTIONS.find(opt => opt.id === selectedOptionId) || KUNDALI_OPTIONS[0];
+  const selectedOption = kundaliOptions.find(opt => opt.id === selectedOptionId) || kundaliOptions[0];
   const isPanditWhatsapp = selectedOption.id !== 'instant-kundali';
   const feeAmount = selectedOption.price;
 
@@ -311,7 +289,7 @@ function InstantKundaliPaymentBox({
         ...(receipt.upiTxnRef ? [`Payment / UTR Ref: ${receipt.upiTxnRef}`] : []),
         receipt.isPanditWhatsapp
           ? 'Kripya payment verify karke kam se kam 7 din mein meri Detailed Sampoorna (Non-AI) Kundali WhatsApp par bhejein.'
-          : 'Kripya ₹101 payment verify karke meri Instant Kundali unlock karein aur 6 ghante ke bhitar WhatsApp par bhejein.'
+          : `Kripya ₹${receipt.feeAmount.toLocaleString('en-IN')} payment verify karke meri Instant Kundali unlock karein aur 6 ghante ke bhitar WhatsApp par bhejein.`
       ].join('\n')
     : '';
 
@@ -377,7 +355,7 @@ function InstantKundaliPaymentBox({
               </button>
             </div>
           </div>
-          {!receipt.isPanditWhatsapp && <PaidKundaliCard booking={receiptBookingObj} />}
+          {!receipt.isPanditWhatsapp && <PaidKundaliCard booking={receiptBookingObj} defaultFee={kundaliOptions[0].price} />}
         </div>
       );
     }
@@ -438,7 +416,7 @@ function InstantKundaliPaymentBox({
       </div>
 
       <div className="space-y-2" role="radiogroup" aria-label="Kundali delivery option">
-        {KUNDALI_OPTIONS.map(opt => {
+        {kundaliOptions.map(opt => {
           const active = opt.id === selectedOption.id;
           return (
             <label
@@ -565,6 +543,12 @@ export default function KundaliCalculator({
 }) {
   const { user, profile } = useAuth();
   const { siteSettings } = useSiteContent();
+  const kundaliOptions = getKundaliOptions(siteSettings?.kundali_pricing);
+  const [instantOpt, basicOpt, detailedOpt] = kundaliOptions;
+  const instantFee = instantOpt.price;
+  const instantFeeText = instantFee.toLocaleString('en-IN');
+  const basicFeeText = basicOpt.price.toLocaleString('en-IN');
+  const detailedFeeText = detailedOpt.price.toLocaleString('en-IN');
   const [formData, setFormData] = useState({
     name: '',
     dob: '',
@@ -651,11 +635,11 @@ export default function KundaliCalculator({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif text-2xl font-bold leading-tight text-[#fff4df] sm:text-[1.7rem]">Vedic Kundali</h2>
                 <span className="rounded-full border border-amber-300/60 bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-bold text-[#ffe5a3]">
-                  Instant · ₹{INSTANT_KUNDALI_FEE}
+                  Instant · ₹{instantFeeText}
                 </span>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-[#f3d9bd] sm:text-sm">
-                जन्म विवरण भरें — Instant Kundali (₹{INSTANT_KUNDALI_FEE}) या Full Kundali अनुरोध भेजें।
+                जन्म विवरण भरें — Instant Kundali (₹{instantFeeText}) या Full Kundali अनुरोध भेजें।
               </p>
             </div>
           </div>
@@ -741,7 +725,7 @@ export default function KundaliCalculator({
               className="kundali-home-submit mt-1 inline-flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
             >
               <Sun className="h-4 w-4" />
-              Instant Kundali (₹{INSTANT_KUNDALI_FEE}) / अनुरोध देखें
+              Instant Kundali (₹{instantFeeText}) / अनुरोध देखें
             </button>
             {selectedPackage && onSelectPackage && (
               <button
@@ -761,6 +745,7 @@ export default function KundaliCalculator({
                 requestDetails={requestDetails}
                 selectedPackage={selectedPackage}
                 upiPayment={siteSettings.upi_payment}
+                kundaliOptions={kundaliOptions}
                 onBookingCreated={() => setRefreshTick(v => v + 1)}
               />
               <div className="grid grid-cols-2 gap-2">
@@ -787,13 +772,13 @@ export default function KundaliCalculator({
           {visiblePaidKundalis.length > 0 && (
             <div className="mt-4 space-y-2.5">
               {visiblePaidKundalis.map(booking => (
-                <PaidKundaliCard key={booking.id} booking={booking} />
+                <PaidKundaliCard key={booking.id} booking={booking} defaultFee={instantFee} />
               ))}
             </div>
           )}
 
           <p className="mt-3 text-center text-[11px] leading-relaxed text-[#e8cbb1]">
-            Instant प्राथमिक वैदिक झलक का शुल्क ₹{INSTANT_KUNDALI_FEE} है। विस्तृत Basic (₹2,100) / Detailed (₹4,100) कुंडली के लिए WhatsApp या ईमेल से संपर्क करें।
+            Instant प्राथमिक वैदिक झलक का शुल्क ₹{instantFeeText} है। विस्तृत Basic (₹{basicFeeText}) / Detailed (₹{detailedFeeText}) कुंडली के लिए WhatsApp या ईमेल से संपर्क करें।
           </p>
         </div>
       </section>
@@ -820,7 +805,7 @@ export default function KundaliCalculator({
                 <span>अपनी विवरणी दर्ज करें</span>
               </h3>
               <span className="text-[10px] font-bold bg-[#FFF0C2] text-[#713B16] px-2.5 py-1 rounded border border-[#D6A13C]/50">
-                Instant · ₹{INSTANT_KUNDALI_FEE}
+                Instant · ₹{instantFeeText}
               </span>
             </div>
 
@@ -906,7 +891,7 @@ export default function KundaliCalculator({
                 type="submit"
                 className="w-full justify-center py-3 text-sm mt-4 rounded-xl bg-[#A83200] text-white font-bold shadow-sm transition-colors hover:bg-[#8C2700] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D6A13C]"
               >
-                Instant Kundali (₹{INSTANT_KUNDALI_FEE}) / अनुरोध देखें
+                Instant Kundali (₹{instantFeeText}) / अनुरोध देखें
               </button>
             </form>
           </div>
@@ -918,12 +903,12 @@ export default function KundaliCalculator({
               </div>
               <div className="space-y-2">
                 <h4 className="text-xl font-bold font-serif text-[#7C2D12]">
-                  {requestDetails ? 'Instant Kundali (₹101) व परामर्श विकल्प' : 'पंडित जी से अपनी कुंडली मँगाएँ'}
+                  {requestDetails ? `Instant Kundali (₹${instantFeeText}) व परामर्श विकल्प` : 'पंडित जी से अपनी कुंडली मँगाएँ'}
                 </h4>
                 <p className="text-sm text-[#51351F] max-w-lg">
                   {requestDetails
-                    ? `जन्म जानकारी ${requestDetails.name} के नाम से तैयार है। Instant Preview के लिए ₹${INSTANT_KUNDALI_FEE} UPI भुगतान सबमिट करें या फुल कुंडली हेतु संपर्क करें।`
-                    : `जन्म विवरण भरकर ₹${INSTANT_KUNDALI_FEE} में Instant Kundali प्राप्त करें या विस्तृत कुंडली का अनुरोध भेजें।`}
+                    ? `जन्म जानकारी ${requestDetails.name} के नाम से तैयार है। Instant Preview के लिए ₹${instantFeeText} UPI भुगतान सबमिट करें या फुल कुंडली हेतु संपर्क करें।`
+                    : `जन्म विवरण भरकर ₹${instantFeeText} में Instant Kundali प्राप्त करें या विस्तृत कुंडली का अनुरोध भेजें।`}
                 </p>
               </div>
               {requestDetails && (
@@ -933,6 +918,7 @@ export default function KundaliCalculator({
                     requestDetails={requestDetails}
                     selectedPackage={selectedPackage}
                     upiPayment={siteSettings.upi_payment}
+                    kundaliOptions={kundaliOptions}
                     onBookingCreated={() => setRefreshTick(v => v + 1)}
                   />
                 </div>
@@ -940,12 +926,12 @@ export default function KundaliCalculator({
               {visiblePaidKundalis.length > 0 && (
                 <div className="w-full max-w-lg text-left space-y-2.5">
                   {visiblePaidKundalis.map(booking => (
-                    <PaidKundaliCard key={booking.id} booking={booking} />
+                    <PaidKundaliCard key={booking.id} booking={booking} defaultFee={instantFee} />
                   ))}
                 </div>
               )}
               <div className="rounded-2xl border border-[#D6A13C]/50 bg-[#FFF3D4] px-5 py-4 text-sm">
-                <p className="font-semibold text-[#713B16]">Instant Basic Preview: ₹{INSTANT_KUNDALI_FEE} · Basic: ₹2,100 · Detailed: ₹4,100</p>
+                <p className="font-semibold text-[#713B16]">Instant Basic Preview: ₹{instantFeeText} · Basic: ₹{basicFeeText} · Detailed: ₹{detailedFeeText}</p>
                 <p className="mt-1 text-xs text-[#51351F]">
                   विस्तृत कुंडली व उपाय परामर्श के लिए पंडित जी से संपर्क करें।
                 </p>

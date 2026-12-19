@@ -7,8 +7,10 @@ import {
 } from 'lucide-react';
 import { PRODUCT_IMAGE_OPTIONS } from '../../data/productImageOptions';
 import { getBasicKundaliPreview } from '../../data/panchang';
+import { STORE_AND_GEMSTONES_ENABLED } from '../../config/features';
 import { getBookingPaymentBreakdown } from '../../utils/bookingPayment';
 import { buildCustomerPaymentReceiptWhatsAppUrl, getBookingTrackerInfo } from '../../utils/bookingReminder';
+import { DEFAULT_KUNDALI_PRICING, normalizeKundaliPricing } from '../../utils/kundaliPricing';
 
 const INPUT_CLASS = 'mt-2 min-h-11 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-2.5 text-sm text-[#3D1F2C] outline-none placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/20';
 const TEXTAREA_CLASS = `${INPUT_CLASS} min-h-28 resize-y leading-6`;
@@ -27,8 +29,7 @@ const LIBRARY_CATEGORIES = [
 const SERVICE_ICON_OPTIONS = ['Compass', 'Gem', 'Flame', 'ShieldAlert', 'Feather', 'Flower2', 'HeartHandshake', 'Crown'];
 const SERVICE_TARGET_OPTIONS = [
   ['pooja', 'Pooja services'],
-  ['gemstones', 'Gemstones'],
-  ['shop', 'Pooja store'],
+  ...(STORE_AND_GEMSTONES_ENABLED ? [['gemstones', 'Gemstones'], ['shop', 'Pooja store']] : []),
   ['kundali', 'Kundali section']
 ];
 const LANGUAGES = [
@@ -175,7 +176,18 @@ export function OverviewPanel({ bookings, products, libraryEntries, services, on
   const revenue = bookings
     .filter(item => ['confirmed', 'completed'].includes(item.status))
     .reduce((sum, item) => sum + Number(item.total || 0), 0);
-  const lowStock = products.filter(product => product.is_active && product.stock_quantity !== null && product.stock_quantity <= 3);
+  const pendingKundaliBookings = bookings.filter(item => (
+    !['cancelled', 'completed'].includes(item.status)
+    && (item.items || []).some(cartItem => cartItem.type === 'kundali')
+  ));
+  const priorPendingKundaliBookings = bookings.filter(item => (
+    !['cancelled', 'completed'].includes(item.status)
+    && dateKeyInIndia(item.created_at || item.booking_date) < today
+    && (item.items || []).some(cartItem => cartItem.type === 'kundali')
+  ));
+  const lowStock = STORE_AND_GEMSTONES_ENABLED
+    ? products.filter(product => product.is_active && product.stock_quantity !== null && product.stock_quantity <= 3)
+    : [];
   const publishedTexts = libraryEntries.filter(item => item.is_published);
   const activeServices = services.filter(item => item.is_active);
 
@@ -210,7 +222,9 @@ export function OverviewPanel({ bookings, products, libraryEntries, services, on
             { title: '+ नयी पूजा जोड़ें', subtitle: 'Add a Pooja service', view: 'poojas', icon: Flame, accent: 'maroon' },
             { title: '+ नया स्तोत्र / आरती', subtitle: 'Add Stotra or Aarti', view: 'library', icon: BookOpen, accent: 'gold' },
             { title: '+ ज़रूरी निर्देश', subtitle: 'Post an important notice', view: 'updates', icon: AlertCircle, accent: 'red' },
-            { title: '+ सामग्री / रत्न', subtitle: 'Add Samagri or Gemstone', view: 'store', icon: Gem, accent: 'green' }
+            STORE_AND_GEMSTONES_ENABLED
+              ? { title: '+ सामग्री / रत्न', subtitle: 'Add Samagri or Gemstone', view: 'store', icon: Gem, accent: 'green' }
+              : { title: 'कुंडली शुल्क बदलें', subtitle: 'Edit Kundali fees & packages', view: 'updates', icon: Compass, accent: 'green' }
           ].map(action => (
             <button type="button" key={action.view} onClick={() => onNavigate(action.view)} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-[#E4D4B8] bg-[#FFFCF5] p-4 text-left transition hover:-translate-y-0.5 hover:border-[#F57C00]/60 hover:bg-[#F5E9D1]">
               <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${action.accent === 'red' ? 'bg-[#EF4444]/10 text-[#B42318]' : action.accent === 'green' ? 'bg-[#22C55E]/10 text-[#166534]' : action.accent === 'maroon' ? 'bg-[#7A1E2D]/10 text-[#7A1E2D]' : 'bg-[#F57C00]/10 text-[#7A1E2D]'}`}>
@@ -228,7 +242,11 @@ export function OverviewPanel({ bookings, products, libraryEntries, services, on
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="आज की पूजा बुकिंग / Today's bookings" value={todayBookings.length} note={`${yesterdayBookings.length} yesterday`} trend={getTrend(todayBookings.length, yesterdayBookings.length)} icon={CalendarDays} />
-        <MetricCard label="Pending Samagri orders" value={pendingProductBookings.length} note={`${lowStock.length} products need restock`} trend={getTrend(pendingProductBookings.length, priorPendingProductBookings.length)} icon={Package} accent={lowStock.length ? 'red' : 'green'} />
+        {STORE_AND_GEMSTONES_ENABLED ? (
+          <MetricCard label="Pending Samagri orders" value={pendingProductBookings.length} note={`${lowStock.length} products need restock`} trend={getTrend(pendingProductBookings.length, priorPendingProductBookings.length)} icon={Package} accent={lowStock.length ? 'red' : 'green'} />
+        ) : (
+          <MetricCard label="सक्रिय कुंडली कार्य / Active Kundali queue" value={pendingKundaliBookings.length} note="Pending 6h & 7+ day reports" trend={getTrend(pendingKundaliBookings.length, priorPendingKundaliBookings.length)} icon={Compass} accent={pendingKundaliBookings.length ? 'red' : 'green'} />
+        )}
         <MetricCard label="कुल दक्षिणा व बिक्री / Confirmed revenue" value={formatCurrency(revenue)} note="Confirmed + completed bookings" icon={CircleDollarSign} accent="green" />
         <MetricCard label="प्रकाशित पाठ / Published library texts" value={publishedTexts.length} note={`${activeServices.length} active Pooja services`} icon={LibraryBig} accent="maroon" />
       </section>
@@ -433,7 +451,11 @@ export function BookingsPanel({
                 const waPhone = phoneDigits.startsWith('91') ? phoneDigits : phoneDigits.length === 10 ? `91${phoneDigits}` : '';
                 const items = Array.isArray(booking.items) ? booking.items : [];
                 const pujas = items.filter(item => item.type === 'puja');
-                const hasKundali = items.some(item => item.type === 'kundali');
+                const trackerInfo = getBookingTrackerInfo(booking);
+                const hasKundali = trackerInfo.hasKundali;
+                const kundaliBadgeLabel = trackerInfo.hasPanditWhatsappKundali
+                  ? `Kundali 7+ Days (${formatCurrency(booking.total)})`
+                  : `Instant Kundali (${formatCurrency(booking.total)})`;
                 const breakdown = getBookingPaymentBreakdown(booking);
                 const kundaliPreview = hasKundali ? getBasicKundaliPreview(customer.dob, customer.tob) : null;
                 const message = hasKundali && kundaliPreview
@@ -453,7 +475,7 @@ export function BookingsPanel({
                           <span className="font-mono text-xs font-extrabold text-[#7A1E2D]">{booking.order_code}</span>
                           <BookingStatus status={booking.status} />
                           <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${hasKundali ? 'bg-amber-200 text-amber-950' : customer.pujaMode === 'online' ? 'bg-[#7A1E2D]/25 text-[#F0A69D]' : 'bg-[#F5E9D1] text-[#6D5960]'}`}>
-                            {hasKundali ? 'Instant Kundali (₹101)' : customer.pujaMode === 'online' ? 'E-Pooja / ऑनलाइन' : 'At location / स्थल पर'}
+                            {hasKundali ? kundaliBadgeLabel : customer.pujaMode === 'online' ? 'E-Pooja / ऑनलाइन' : 'At location / स्थल पर'}
                           </span>
                         </div>
                         <h3 className="mt-3 text-lg font-extrabold text-[#3D1F2C]">{customer.name || 'Devotee'}</h3>
@@ -621,7 +643,7 @@ export function BookingsPanel({
                           const billEmailHref = customer.email
                             ? `mailto:${customer.email}?subject=${encodeURIComponent(`🙏 Payment Receipt / Bill — ${booking.order_code}`)}&body=${encodeURIComponent([
                               '॥ श्री गणेशाय नमः ॥',
-                              'माँ राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र',
+                              STORE_AND_GEMSTONES_ENABLED ? 'माँ राजराजेश्वरी ज्योतिष एवं राशि रत्न केंद्र' : 'माँ राजराजेश्वरी पूजा एवं ज्योतिष केंद्र',
                               '',
                               `Order Code: ${booking.order_code}`,
                               `Customer: ${customer.name || ''} (${customer.phone || ''})`,
@@ -1632,6 +1654,7 @@ export function SiteUpdatesPanel({ settings, instructions, saving, onSaveSetting
   const upiValue = settings.upi_payment && typeof settings.upi_payment === 'object'
     ? settings.upi_payment
     : {};
+  const savedKundaliPricing = normalizeKundaliPricing(settings.kundali_pricing);
   const defaultPanchang = {
     date: panchangValue.date || todayInIndia(),
     tithi: panchangValue.tithi || '',
@@ -1642,15 +1665,42 @@ export function SiteUpdatesPanel({ settings, instructions, saving, onSaveSetting
   const [tickerOverride, setTickerOverride] = useState(null);
   const [panchangOverride, setPanchangOverride] = useState(null);
   const [upiOverride, setUpiOverride] = useState(null);
+  const [kundaliPricingOverride, setKundaliPricingOverride] = useState(null);
+  const [kundaliError, setKundaliError] = useState('');
   const ticker = tickerOverride ?? tickerValue;
   const panchang = panchangOverride ?? defaultPanchang;
   const upi = upiOverride ?? {
     upiId: upiValue.upiId || '',
     payeeName: upiValue.payeeName || 'Maa Rajrajeshwari Puja'
   };
+  const kundaliPricing = kundaliPricingOverride ?? savedKundaliPricing;
   const [noticeDraft, setNoticeDraft] = useState(null);
   const [editingNoticeId, setEditingNoticeId] = useState(null);
   const [noticeError, setNoticeError] = useState('');
+
+  const updateKundaliField = (key, value) => {
+    setKundaliError('');
+    setKundaliPricingOverride(current => ({ ...(current || kundaliPricing), [key]: value }));
+  };
+
+  const saveKundaliPricing = async () => {
+    const instantNum = Math.round(Number(kundaliPricing.instantPrice));
+    const basicNum = Math.round(Number(kundaliPricing.basicPrice));
+    const detailedNum = Math.round(Number(kundaliPricing.detailedPrice));
+    if (!Number.isFinite(instantNum) || instantNum < 1 || !Number.isFinite(basicNum) || basicNum < 1 || !Number.isFinite(detailedNum) || detailedNum < 1) {
+      setKundaliError('कृपया तीनों कुंडली पैकेज के लिए मान्य शुल्क (कम से कम ₹1) दर्ज करें। / Please enter valid prices (at least ₹1) for all three Kundali plans.');
+      return;
+    }
+    setKundaliError('');
+    const cleanPayload = normalizeKundaliPricing({
+      ...kundaliPricing,
+      instantPrice: instantNum,
+      basicPrice: basicNum,
+      detailedPrice: detailedNum
+    });
+    const ok = await onSaveSetting('kundali_pricing', cleanPayload);
+    if (ok) setKundaliPricingOverride(null);
+  };
 
   const savePanchang = async () => {
     if (!panchang.date || !panchang.tithi.trim() || !panchang.nakshatra.trim()) return;
@@ -1689,6 +1739,72 @@ export function SiteUpdatesPanel({ settings, instructions, saving, onSaveSetting
 
   return (
     <div className="space-y-5">
+      <Panel
+        title="कुंडली शुल्क एवं पैकेज / Kundali Pricing & Packages"
+        subtitle="Edit prices, titles, and delivery notes shown in the Homepage Kundali Calculator and Packages. Changes update Supabase live."
+        icon={Compass}
+        action={(
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              setKundaliError('');
+              setKundaliPricingOverride({ ...DEFAULT_KUNDALI_PRICING });
+            }}
+            className={SECONDARY_BUTTON}
+          >
+            Reset Defaults (₹101 / ₹2,100 / ₹4,100)
+          </button>
+        )}
+      >
+        {kundaliError && <p role="alert" className="mb-4 rounded-xl border border-[#EF4444]/35 bg-[#FCE8E6] px-3 py-2 text-xs font-semibold text-[#B42318]">{kundaliError}</p>}
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4 space-y-3">
+            <p className="text-xs font-extrabold text-[#7A1E2D]">1. Instant Kundali (6-Hr WA + Preview)</p>
+            <Field label="शुल्क (₹) / Fee (INR)">
+              <input type="number" min="1" step="1" value={kundaliPricing.instantPrice} onChange={event => updateKundaliField('instantPrice', event.target.value)} className={INPUT_CLASS} />
+            </Field>
+            <Field label="शीर्षक / Option Title">
+              <input value={kundaliPricing.instantTitle} onChange={event => updateKundaliField('instantTitle', event.target.value)} className={INPUT_CLASS} />
+            </Field>
+            <Field label="विवरण / Delivery Description">
+              <textarea value={kundaliPricing.instantDeliveryNote} onChange={event => updateKundaliField('instantDeliveryNote', event.target.value)} className={`${TEXTAREA_CLASS} min-h-20`} />
+            </Field>
+          </div>
+
+          <div className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4 space-y-3">
+            <p className="text-xs font-extrabold text-[#7A1E2D]">2. Basic Kundali (Min 7 Days · Not AI)</p>
+            <Field label="शुल्क (₹) / Fee (INR)">
+              <input type="number" min="1" step="1" value={kundaliPricing.basicPrice} onChange={event => updateKundaliField('basicPrice', event.target.value)} className={INPUT_CLASS} />
+            </Field>
+            <Field label="शीर्षक / Option Title">
+              <input value={kundaliPricing.basicTitle} onChange={event => updateKundaliField('basicTitle', event.target.value)} className={INPUT_CLASS} />
+            </Field>
+            <Field label="विवरण / Delivery Description">
+              <textarea value={kundaliPricing.basicDeliveryNote} onChange={event => updateKundaliField('basicDeliveryNote', event.target.value)} className={`${TEXTAREA_CLASS} min-h-20`} />
+            </Field>
+          </div>
+
+          <div className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4 space-y-3">
+            <p className="text-xs font-extrabold text-[#7A1E2D]">3. Detailed Kundali (Min 7 Days · Remedies)</p>
+            <Field label="शुल्क (₹) / Fee (INR)">
+              <input type="number" min="1" step="1" value={kundaliPricing.detailedPrice} onChange={event => updateKundaliField('detailedPrice', event.target.value)} className={INPUT_CLASS} />
+            </Field>
+            <Field label="शीर्षक / Option Title">
+              <input value={kundaliPricing.detailedTitle} onChange={event => updateKundaliField('detailedTitle', event.target.value)} className={INPUT_CLASS} />
+            </Field>
+            <Field label="विवरण / Delivery Description">
+              <textarea value={kundaliPricing.detailedDeliveryNote} onChange={event => updateKundaliField('detailedDeliveryNote', event.target.value)} className={`${TEXTAREA_CLASS} min-h-20`} />
+            </Field>
+          </div>
+        </div>
+        <div className="mt-4 flex justify-end">
+          <button type="button" disabled={saving} onClick={saveKundaliPricing} className={PRIMARY_BUTTON}>
+            <Save className="h-4 w-4" /> कुंडली शुल्क सेव करें / Save Kundali Pricing
+          </button>
+        </div>
+      </Panel>
+
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel title="ऊपर चलने वाली सूचना / Top ticker" subtitle="The saved message appears in the scrolling strip on the public homepage." icon={Megaphone}>
           <Field label="Ticker संदेश / Announcement">

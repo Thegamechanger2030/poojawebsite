@@ -169,7 +169,7 @@ function BookingTrackerCard({
           </div>
         ) : (
           <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-            ₹101 भुगतान सत्यापन के बाद आपकी Instant Kundali यहीं अनलॉक हो जाएगी।
+            ₹{Number(booking?.total || 101).toLocaleString('en-IN')} भुगतान सत्यापन के बाद आपकी Instant Kundali यहीं अनलॉक हो जाएगी।
           </p>
         )
       )}
