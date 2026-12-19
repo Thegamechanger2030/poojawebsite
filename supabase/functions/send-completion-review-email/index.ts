@@ -106,7 +106,7 @@ Deno.serve(async (req: Request) => {
       reviewUrl,
       ``,
       `धन्यवाद एवं सद्भाव सहित,`,
-      `आचार्य अंकित मिश्रा · बरेली (+91 9410202087)`,
+      `आचार्य अंकित मिश्रा · बरेली (+91 9410202087 · contact@maarajrajeshwaripooja.in)`,
     ].join("\n");
 
     const resendKey = Deno.env.get("RESEND_API_KEY");
@@ -153,7 +153,7 @@ Deno.serve(async (req: Request) => {
           </p>
           <p style="font-size:12px; color:#6D5960;">यदि बटन काम न करे तो यह लिंक खोलें: <br/><a href="${escapeHtml(reviewUrl)}">${escapeHtml(reviewUrl)}</a></p>
           <hr style="border:none; border-top:1px solid #E4D4B8; margin:20px 0;"/>
-          <p style="font-size:12px; color:#7A1E2D; margin:0;">आचार्य अंकित मिश्रा · बरेली (+91 9410202087)</p>
+          <p style="font-size:12px; color:#7A1E2D; margin:0;">आचार्य अंकित मिश्रा · बरेली (+91 9410202087 · contact@maarajrajeshwaripooja.in)</p>
         </div>
       </div>
     `;
@@ -166,6 +166,7 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         from: fromEmail,
+        reply_to: "support@maarajrajeshwaripooja.in",
         to: [toEmail],
         subject,
         html: htmlBody,

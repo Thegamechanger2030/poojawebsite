@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
-import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK } from '../config/contact';
+import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, SUPPORT_EMAIL } from '../config/contact';
 import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
 
 const POLICY_PAGES = {
@@ -18,7 +18,7 @@ const POLICY_PAGES = {
       'Third-Party Services & Confidentiality: We never sell, rent, or trade your personal information to third-party advertisers or marketing brokers. Data is shared only with essential service infrastructure (Razorpay for payments, Supabase for encrypted storage/authentication, and transactional email/courier partners strictly for order fulfillment).',
       'Cookies & Local Storage: We use browser local storage and essential session tokens only to preserve your shopping cart items, prevent duplicate Kundali submissions, and keep your authenticated "My Bookings" session active.',
       'Data Retention, Correction & Deletion: You may update your saved profile inside My Bookings or request correction/deletion of personal records (subject to statutory billing/tax retention requirements) by writing to our Grievance Officer below.',
-      `Grievance & Privacy Contact: Acharya Ankit Mishra · Email: ${CONTACT_EMAIL} · Phone/WhatsApp: ${CONTACT_PHONE_DISPLAY} (Responses within 24–48 business hours).`
+      `Grievance & Privacy Contact: Acharya Ankit Mishra · Support Email: ${SUPPORT_EMAIL} · Contact: ${CONTACT_EMAIL} · Phone/WhatsApp: ${CONTACT_PHONE_DISPLAY} (Responses within 24–48 business hours).`
     ]
   },
   terms: {
@@ -101,7 +101,7 @@ const POLICY_PAGES = {
       'Founder & Authorized Signatory: Acharya Ankit Mishra',
       'Operating Location: Bareilly, Uttar Pradesh, India (Pujas across Bareilly & nearby cities + Worldwide E-Pooja)',
       `Official Phone & WhatsApp Support: ${CONTACT_PHONE_DISPLAY}`,
-      `Official Support Email: ${CONTACT_EMAIL}`,
+      `Official Contact Email: ${CONTACT_EMAIL} (Support & Refunds: ${SUPPORT_EMAIL})`,
       'Support Working Hours: Daily (Monday – Sunday), 7:00 AM to 9:00 PM IST (Response within 24 hours)'
     ]
   }
@@ -170,9 +170,13 @@ export default function PolicyPage({ activePolicyKey = 'privacy-policy', onNavig
             <a href={`tel:${CONTACT_PHONE_LINK}`} className="font-semibold text-[#b91c1c] underline">
               {CONTACT_PHONE_DISPLAY}
             </a>{' '}
-            · Email:{' '}
+            · Contact:{' '}
             <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-[#b91c1c] underline">
               {CONTACT_EMAIL}
+            </a>{' '}
+            · Support:{' '}
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-[#b91c1c] underline">
+              {SUPPORT_EMAIL}
             </a>
           </p>
         </div>

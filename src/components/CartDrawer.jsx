@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { X, Trash2, CheckCircle2, Phone, MapPin, AlertCircle, LockKeyhole, Mail, MessageCircle, Minus, Plus, CalendarCheck2, CreditCard, ShieldCheck, BellPlus } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, WHATSAPP_NUMBER } from '../config/contact';
+import { BOOKINGS_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, SUPPORT_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
 import { useAuth } from '../context/AuthContext';
 import { calculateOrderPaymentBreakdown } from '../utils/bookingPayment';
 import { buildCustomerPaymentReceiptWhatsAppUrl, downloadCalendarReminderIcs } from '../utils/bookingReminder';
@@ -950,7 +950,7 @@ export default function CartDrawer({
                     Confirm price on WhatsApp
                   </a>
                   <a
-                    href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(priceConfirmationSubject)}&body=${encodeURIComponent(priceConfirmationMessage)}`}
+                    href={`mailto:${BOOKINGS_EMAIL}?subject=${encodeURIComponent(priceConfirmationSubject)}&body=${encodeURIComponent(priceConfirmationMessage)}`}
                     className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-amber-700 bg-white px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-50"
                   >
                     <Mail className="h-4 w-4" />
@@ -976,7 +976,7 @@ export default function CartDrawer({
                 <span>Need help?</span>
                 <a href={`tel:${CONTACT_PHONE_LINK}`} className="underline hover:text-white">Call {CONTACT_PHONE_DISPLAY}</a>
                 <span>or email</span>
-                <a href={`mailto:${CONTACT_EMAIL}`} className="break-all underline hover:text-white">{CONTACT_EMAIL}</a>
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="break-all underline hover:text-white">{SUPPORT_EMAIL}</a>
               </div>
             </div>
 

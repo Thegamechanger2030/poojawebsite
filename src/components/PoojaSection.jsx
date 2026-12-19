@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import DevotionalArtwork from './DevotionalArtwork';
 import PujaPhoto from './PujaPhoto';
-import { CONTACT_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
+import { BOOKINGS_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
 
 const MONTH_INDEX = new Map([
   ['january', 0], ['february', 1], ['march', 2], ['april', 3],
@@ -213,7 +213,7 @@ export default function PoojaSection({
                     `Namaste Pandit ji, mujhe ${pooja.name} (${pooja.nameHindi}) ke baare mein jankari chahiye. Kripya vidhi aur muhurat ke saath puja ka final price bhi confirm karein.`
                   )}`;
                   const priceMessage = `Namaste Pandit ji, kripya ${pooja.name} (${pooja.nameHindi}) ki vidhi aur muhurat batayein aur booking se pehle iska final price confirm karein.`;
-                  const emailUrl = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Price confirmation - ${pooja.name}`)}&body=${encodeURIComponent(priceMessage)}`;
+                  const emailUrl = `mailto:${BOOKINGS_EMAIL}?subject=${encodeURIComponent(`Price confirmation - ${pooja.name}`)}&body=${encodeURIComponent(priceMessage)}`;
 
                   return (
                     <article

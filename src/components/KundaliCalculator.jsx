@@ -13,7 +13,7 @@ import {
   Sun,
   User
 } from 'lucide-react';
-import { CONTACT_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
+import { BOOKINGS_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
 import { getBasicKundaliPreview } from '../data/panchang';
 import { INSTANT_KUNDALI_FEE } from '../utils/bookingPayment';
 import { buildCustomerPaymentReceiptWhatsAppUrl, downloadCalendarReminderIcs } from '../utils/bookingReminder';
@@ -635,7 +635,7 @@ export default function KundaliCalculator({
       ].join('\n')
     : '';
   const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(requestMessage)}`;
-  const emailUrl = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Vedic Kundali request')}&body=${encodeURIComponent(requestMessage)}`;
+  const emailUrl = `mailto:${BOOKINGS_EMAIL}?subject=${encodeURIComponent('Vedic Kundali request')}&body=${encodeURIComponent(requestMessage)}`;
 
   if (compact) {
     const compactInputClass = 'w-full rounded-lg border border-[#d5a84e] bg-[#fff9ed] px-3 py-2.5 text-sm text-[#452017] placeholder-[#9b8174] outline-none transition focus:border-amber-300 focus:ring-2 focus:ring-amber-300/30';

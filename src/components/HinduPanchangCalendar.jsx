@@ -12,7 +12,7 @@ import {
   Sunrise,
   Sunset
 } from 'lucide-react';
-import { CONTACT_EMAIL } from '../config/contact';
+import { INFO_EMAIL } from '../config/contact';
 import {
   getNextEkadashi,
   getPanchangForMonth,
@@ -166,7 +166,7 @@ export default function HinduPanchangCalendar({
     '',
     'मेरा सवाल:'
   ].join('\n');
-  const panchangEmailUrl = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
+  const panchangEmailUrl = `mailto:${INFO_EMAIL}?subject=${encodeURIComponent(
     `पंचांग प्रश्न - ${HINDI_DATE_FORMAT.format(selectedDate)}`
   )}&body=${encodeURIComponent(panchangEmailBody)}`;
   const monthObservances = monthPanchang.flatMap((panchang, dayIndex) => (
