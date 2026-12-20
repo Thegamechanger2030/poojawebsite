@@ -444,33 +444,68 @@ export default function AdminDashboard() {
   const [lastSyncAt, setLastSyncAt] = useState('');
   const [syncingBookings, setSyncingBookings] = useState(false);
   const [soundAlertsEnabled, setSoundAlertsEnabled] = useState(true);
+  const [bellRinging, setBellRinging] = useState(false);
   const knownBookingStatesRef = useRef(new Map());
+  const bellTimersRef = useRef({ intervalId: null, timeoutId: null, ctx: null });
 
-  const playAlertChime = useCallback(() => {
+  const stopAlertChime = useCallback(() => {
+    const refs = bellTimersRef.current;
+    if (refs.intervalId) {
+      window.clearInterval(refs.intervalId);
+      refs.intervalId = null;
+    }
+    if (refs.timeoutId) {
+      window.clearTimeout(refs.timeoutId);
+      refs.timeoutId = null;
+    }
+    if (refs.ctx) {
+      refs.ctx.close().catch(() => {});
+      refs.ctx = null;
+    }
+    setBellRinging(false);
+  }, []);
+
+  const playAlertChime = useCallback((durationSeconds = 11) => {
     if (typeof window === 'undefined') return;
+    stopAlertChime();
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
-      const now = ctx.currentTime;
-      [660, 880, 1046.5].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
-        gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.28);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + idx * 0.14);
-        osc.stop(now + idx * 0.14 + 0.3);
-      });
-      window.setTimeout(() => ctx.close().catch(() => {}), 1000);
+      bellTimersRef.current.ctx = ctx;
+      setBellRinging(true);
+
+      const triggerRing = () => {
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        const now = ctx.currentTime;
+        [660, 880, 1046.5, 880].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.24, now + idx * 0.16 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.16);
+          osc.stop(now + idx * 0.16 + 0.36);
+        });
+      };
+
+      triggerRing();
+      bellTimersRef.current.intervalId = window.setInterval(triggerRing, 1050);
+      bellTimersRef.current.timeoutId = window.setTimeout(() => {
+        stopAlertChime();
+      }, Math.max(10, Number(durationSeconds) || 11) * 1000);
     } catch {
-      // Ignore autoplay blocks until first user tap
+      setBellRinging(false);
     }
-  }, []);
+  }, [stopAlertChime]);
+
+  useEffect(() => () => stopAlertChime(), [stopAlertChime]);
 
   const serviceRecords = useMemo(
     () => mergeCatalogRows(content.pujas || [], databaseServices, serviceRecordFromContent),
@@ -1348,14 +1383,17 @@ export default function AdminDashboard() {
     notificationPermission,
     onEnableNotifications: handleEnableNotifications,
     soundAlertsEnabled,
+    bellRinging,
     onToggleSoundAlerts: () => {
       setSoundAlertsEnabled(prev => {
         const next = !prev;
-        if (next) playAlertChime();
+        if (next) playAlertChime(10);
+        else stopAlertChime();
         return next;
       });
     },
-    onTestAlertSound: () => playAlertChime(),
+    onTestAlertSound: () => playAlertChime(10),
+    onStopAlertSound: stopAlertChime,
     lastSyncAt,
     syncingBookings,
     onRefreshBookings: () => refreshBookingsOnly({ silent: false })

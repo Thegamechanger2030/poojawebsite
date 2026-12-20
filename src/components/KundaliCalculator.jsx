@@ -4,6 +4,7 @@ import {
   BellPlus,
   CheckCircle2,
   Clock,
+  Copy,
   LoaderCircle,
   LockKeyhole,
   Mail,
@@ -171,6 +172,7 @@ function InstantKundaliPaymentBox({
   const [submitting, setSubmitting] = useState(false);
   const [savingUtr, setSavingUtr] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
   const [showAllOptions, setShowAllOptions] = useState(false);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState(initialReceipt);
@@ -187,6 +189,13 @@ function InstantKundaliPaymentBox({
 
   const upiId = upiPayment?.upiId || '';
   const payeeName = upiPayment?.payeeName || 'Maa Rajrajeshwari Puja';
+
+  const handleCopyBookingId = () => {
+    if (!receipt?.orderId) return;
+    navigator.clipboard?.writeText(receipt.orderId);
+    setCopiedId(true);
+    setTimeout(() => setCopiedId(false), 2000);
+  };
 
   const handleSubmitFeeBooking = async () => {
     setError('');
@@ -503,10 +512,17 @@ function InstantKundaliPaymentBox({
               <ShieldCheck className="h-4 w-4 text-emerald-700" />
               ✅ Your Payment is Confirmed! (₹{receipt.feeAmount.toLocaleString('en-IN')})
             </p>
-            <p className="text-[11px]">
-              Booking ID: <strong className="font-mono">{receipt.orderId}</strong>
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span>Booking ID: <strong className="font-mono">{receipt.orderId}</strong></span>
+              <button
+                type="button"
+                onClick={handleCopyBookingId}
+                className="inline-flex items-center gap-1 rounded border border-emerald-600/40 bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-950 hover:bg-emerald-50"
+              >
+                <Copy className="h-3 w-3" /> {copiedId ? 'Copied' : 'Copy ID'}
+              </button>
               {receipt.upiTxnRef ? <> · Payment ID: <strong className="font-mono">{receipt.upiTxnRef}</strong></> : null}
-            </p>
+            </div>
             <LiveCountdownBadge booking={receiptBookingObj} />
             {receipt.isPanditWhatsapp ? (
               <p className="flex items-start gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[11px] font-semibold text-amber-950">
@@ -550,10 +566,17 @@ function InstantKundaliPaymentBox({
             <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
             <div>
               <p className="font-bold text-sm">{receipt.optionTitle} (₹{receipt.feeAmount.toLocaleString('en-IN')}) — बुकिंग सुरक्षित!</p>
-              <p className="mt-0.5 text-[11px]">
-                Booking ID: <strong className="font-mono">{receipt.orderId}</strong>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px]">
+                <span>Booking ID: <strong className="font-mono">{receipt.orderId}</strong></span>
+                <button
+                  type="button"
+                  onClick={handleCopyBookingId}
+                  className="inline-flex items-center gap-1 rounded border border-emerald-600/40 bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-950 hover:bg-emerald-50"
+                >
+                  <Copy className="h-3 w-3" /> {copiedId ? 'Copied' : 'Copy ID'}
+                </button>
                 {receipt.upiTxnRef ? <> · UTR: <strong className="font-mono text-emerald-800">{receipt.upiTxnRef}</strong></> : null}
-              </p>
+              </div>
             </div>
           </div>
           {onResetSession && (

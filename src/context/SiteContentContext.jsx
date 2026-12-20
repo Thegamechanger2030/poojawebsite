@@ -403,6 +403,9 @@ export function SiteContentProvider({ children }) {
       if (!data || typeof data !== 'string') {
         throw new Error('Booking submission returned an unexpected result. Please contact support.');
       }
+      supabase.functions.invoke('send-booking-confirmation-email', {
+        body: { orderCode: data }
+      }).catch(() => {});
       return data;
     }
   }), [resolvedContent, homepageInstructions, loadError, refreshContent, refreshSiteUpdates, siteSettings, siteUpdatesError]);
