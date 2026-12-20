@@ -11,7 +11,12 @@ import PoojaSection from './components/PoojaSection';
 import Shop from './components/Shop';
 import Footer from './components/Footer';
 import { WHATSAPP_NUMBER } from './config/contact';
-import { STORE_AND_GEMSTONES_ENABLED, STORE_RELATED_SERVICE_IDS } from './config/features';
+import {
+  DONATION_SERVICES_ENABLED,
+  DONATION_SERVICE_IDS,
+  STORE_AND_GEMSTONES_ENABLED,
+  STORE_RELATED_SERVICE_IDS,
+} from './config/features';
 import { applyPageSeo } from './utils/seo';
 
 const PoojaDetailView = lazy(() => import('./components/PoojaDetailView'));
@@ -290,9 +295,15 @@ export default function App() {
     window.requestAnimationFrame(scrollToTarget);
   };
 
-  const visibleServices = STORE_AND_GEMSTONES_ENABLED
-    ? content.services
-    : content.services.filter(service => !STORE_RELATED_SERVICE_IDS.has(service.id));
+  const visibleServices = content.services.filter((service) => {
+    if (!STORE_AND_GEMSTONES_ENABLED && STORE_RELATED_SERVICE_IDS.has(service.id)) {
+      return false;
+    }
+    if (!DONATION_SERVICES_ENABLED && DONATION_SERVICE_IDS.has(service.id)) {
+      return false;
+    }
+    return true;
+  });
 
   const handleSelectService = (serviceId) => {
     const service = visibleServices.find(item => item.id === serviceId);

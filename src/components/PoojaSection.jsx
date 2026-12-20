@@ -383,7 +383,7 @@ export default function PoojaSection({
                     <div className="space-y-1.5 text-xs text-stone-700 font-medium">
                       <div className="flex items-center gap-2">
                         <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                        <span>{isEpooja ? 'आचार्य जी द्वारा वैदिक विधि से पूजा' : 'Includes complete Ghee & Hawan Samagri'}</span>
+                        <span>{isEpooja ? 'आचार्य जी द्वारा वैदिक विधि से पूजा' : 'Authentic Vedic Vidhi by Verified Pandits'}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />

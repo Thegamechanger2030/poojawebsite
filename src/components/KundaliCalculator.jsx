@@ -17,7 +17,6 @@ import { BOOKINGS_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
 import { getBasicKundaliPreview } from '../data/panchang';
 import { getKundaliOptions } from '../utils/kundaliPricing';
 import { buildCustomerPaymentReceiptWhatsAppUrl, downloadCalendarReminderIcs } from '../utils/bookingReminder';
-import { runRazorpayCheckout } from '../utils/razorpay';
 import { useAuth } from '../context/AuthContext';
 import { useSiteContent } from '../context/SiteContentContext';
 import { supabase } from '../lib/supabase';
@@ -190,7 +189,7 @@ function InstantKundaliPaymentBox({
         timeSlot: isPanditWhatsapp ? 'WhatsApp Delivery (Min 7 Days)' : 'Instant Preview + WA (Within 6 Hrs)',
         language: 'Hindi (हिंदी)',
         pujaMode: 'online',
-        paymentMode: trimmedTxn ? 'upi' : 'razorpay',
+        paymentMode: 'upi',
         upiTxnRef: trimmedTxn
       };
       const bookingItems = [{
@@ -210,31 +209,14 @@ function InstantKundaliPaymentBox({
 
       saveRecentKundaliLookup(dedupKey, authoritativeOrderId);
 
-      let paidViaGateway = false;
-      let paymentId = '';
-      if (!trimmedTxn) {
-        try {
-          const payRes = await runRazorpayCheckout({
-            orderCode: authoritativeOrderId,
-            description: `${selectedOption.title} (₹${feeAmount.toLocaleString('en-IN')})`
-          });
-          if (payRes.status === 'paid' || payRes.status === 'already_paid') {
-            paidViaGateway = true;
-            paymentId = payRes.paymentId || '';
-          }
-        } catch (payErr) {
-          setError(payErr.message || 'Online payment could not be completed. Use your Booking ID below to retry.');
-        }
-      }
-
       const savedReceipt = {
         orderId: authoritativeOrderId,
         optionId: selectedOption.id,
         optionTitle: selectedOption.title,
         feeAmount,
         isPanditWhatsapp,
-        upiTxnRef: paymentId || trimmedTxn,
-        paidOnline: paidViaGateway,
+        upiTxnRef: trimmedTxn,
+        paidOnline: false,
         name: requestDetails.name.trim(),
         phone: normalizedPhone,
         dob: requestDetails.dob,
@@ -246,33 +228,6 @@ function InstantKundaliPaymentBox({
       if (onBookingCreated) onBookingCreated();
     } catch (err) {
       setError(err.message || 'कुंडली अनुरोध सहेजा नहीं जा सका। कृपया पुनः प्रयास करें।');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleRetryInstantPay = async () => {
-    if (!receipt || submitting) return;
-    setError('');
-    setSubmitting(true);
-    try {
-      const payRes = await runRazorpayCheckout({
-        orderCode: receipt.orderId,
-        description: `${receipt.optionTitle} (₹${receipt.feeAmount.toLocaleString('en-IN')})`
-      });
-      if (payRes.status === 'paid' || payRes.status === 'already_paid') {
-        setReceipt(current => current ? {
-          ...current,
-          paidOnline: true,
-          paidAt: new Date().toISOString(),
-          upiTxnRef: payRes.paymentId || current.upiTxnRef
-        } : current);
-        if (onBookingCreated) onBookingCreated();
-      } else if (payRes.status === 'not_configured') {
-        setError('Razorpay keys abhi Admin dwara configured nahi hain — kripya UPI QR / WhatsApp se bhugtan karein.');
-      }
-    } catch (err) {
-      setError(err.message || 'Payment retry failed.');
     } finally {
       setSubmitting(false);
     }
@@ -377,19 +332,29 @@ function InstantKundaliPaymentBox({
         )}
         <p className="text-[11px] leading-relaxed text-emerald-900">
           {receipt.isPanditWhatsapp
-            ? 'ऑनलाइन भुगतान पूरा होते ही आपकी "Payment Confirmed" रसीद जारी होगी और पंडित जी कम से कम 7 दिनों के भीतर WhatsApp पर विस्तृत कुंडली भेजेंगे।'
-            : `ऑनलाइन भुगतान पूरा होते ही आपकी प्राथमिक झलक अनलॉक हो जाएगी और 6 घंटे के भीतर WhatsApp पर Instant कुंडली भेजी जाएगी।`}
+            ? 'Direct UPI / WhatsApp से ₹' + receipt.feeAmount.toLocaleString('en-IN') + ' भुगतान सत्यापित होते ही आपकी "Payment Confirmed" रसीद जारी होगी और पंडित जी कम से कम 7 दिनों के भीतर WhatsApp पर विस्तृत कुंडली भेजेंगे।'
+            : 'Direct UPI / WhatsApp से ₹' + receipt.feeAmount.toLocaleString('en-IN') + ' भुगतान सत्यापित होते ही आपकी प्राथमिक झलक अनलॉक हो जाएगी और 6 घंटे के भीतर WhatsApp पर Instant कुंडली भेजी जाएगी।'}
         </p>
-        {!receipt.upiTxnRef && (
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={handleRetryInstantPay}
-            className="btn-primary w-full justify-center py-2.5 text-xs disabled:opacity-60"
-          >
-            {submitting ? 'Opening Razorpay…' : `Pay ₹${receipt.feeAmount.toLocaleString('en-IN')} Online Now (Razorpay)`}
-          </button>
-        )}
+        {upiId ? (
+          <div className="space-y-2 rounded-lg border border-amber-300 bg-white p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-bold text-rose-950">{upiId}</span>
+              <button
+                type="button"
+                onClick={handleCopyUpi}
+                className="inline-flex items-center gap-1 rounded border border-amber-400 bg-amber-50 px-2 py-1 text-[10px] font-bold text-rose-950 hover:bg-amber-100"
+              >
+                <Copy className="h-3 w-3" /> {copiedUpi ? 'Copied' : 'Copy UPI'}
+              </button>
+            </div>
+            <a
+              href={`upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${receipt.feeAmount}&cu=INR&tn=${encodeURIComponent(`Kundali ${receipt.orderId}`)}`}
+              className="btn-primary w-full justify-center py-2 text-[11px]"
+            >
+              UPI App से ₹{receipt.feeAmount.toLocaleString('en-IN')} भुगतान करें
+            </a>
+          </div>
+        ) : null}
         <a
           href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(receiptWhatsAppText)}`}
           target="_blank"
@@ -397,7 +362,7 @@ function InstantKundaliPaymentBox({
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#287447] px-3 py-2.5 text-xs font-bold text-white hover:bg-[#1d6038]"
         >
           <MessageCircle className="h-4 w-4" />
-          WhatsApp पर ₹{receipt.feeAmount.toLocaleString('en-IN')} रसीद / UTR भेजें
+          WhatsApp पर ₹{receipt.feeAmount.toLocaleString('en-IN')} रसीद / UTR व QR भेजें
         </a>
       </div>
     );
@@ -469,8 +434,8 @@ function InstantKundaliPaymentBox({
       ) : (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-950">
           {isPanditWhatsapp
-            ? 'ऑनलाइन भुगतान पूरा होते ही "Your Payment is Confirmed" रसीद ईमेल/WhatsApp पर आएगी और आचार्य जी कम से कम 7 दिनों में विस्तृत कुंडली भेजेंगे।'
-            : `₹${feeAmount.toLocaleString('en-IN')} भुगतान करते ही स्क्रीन झलक तुरंत अनलॉक होगी व 6 घंटे में WhatsApp पर कुंडली भेजी जाएगी।`}
+            ? 'कुंडली शुल्क Direct UPI / WhatsApp QR से लिया जाता है। भुगतान सत्यापन के बाद "Your Payment is Confirmed" रसीद ईमेल/WhatsApp पर आएगी और आचार्य जी कम से कम 7 दिनों में विस्तृत कुंडली भेजेंगे।'
+            : `कुंडली शुल्क (₹${feeAmount.toLocaleString('en-IN')}) Direct UPI / WhatsApp QR से लिया जाता है। सत्यापन होते ही स्क्रीन झलक अनलॉक होगी व 6 घंटे में WhatsApp पर कुंडली भेजी जाएगी।`}
         </p>
       )}
 
@@ -506,11 +471,11 @@ function InstantKundaliPaymentBox({
       </div>
 
       <label className="block text-[11px] font-semibold text-stone-700">
-        UPI UTR / Transaction Reference (सीधे UPI से किया हो तो — वैकल्पिक)
+        UPI UTR / Transaction Reference (सीधे UPI से भुगतान करने पर दर्ज करें)
         <input
           type="text"
           maxLength={40}
-          placeholder="e.g., 432198765432 (Razorpay से देने पर खाली छोड़ें)"
+          placeholder="e.g., 432198765432 (या सबमिट करके WhatsApp पर QR पाएं)"
           value={upiTxnRef}
           onChange={e => setUpiTxnRef(e.target.value)}
           className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-xs text-stone-900"
@@ -528,8 +493,8 @@ function InstantKundaliPaymentBox({
           {submitting
             ? 'सहेजा जा रहा है…'
             : isPanditWhatsapp
-              ? `₹${feeAmount.toLocaleString('en-IN')} Pay & Get Detailed Kundali (7+ Days WA)`
-              : `₹${feeAmount.toLocaleString('en-IN')} Pay · Unlock + 6h WhatsApp Kundali`}
+              ? `₹${feeAmount.toLocaleString('en-IN')} Detailed Kundali Request (UPI / WhatsApp)`
+              : `₹${feeAmount.toLocaleString('en-IN')} Instant Kundali Request (UPI / WhatsApp)`}
         </span>
       </button>
     </div>

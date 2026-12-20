@@ -148,8 +148,8 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-700" />
               <div>
-                <span className="text-[10px] text-stone-500 block uppercase font-semibold">Samagri Status</span>
-                <span className="font-bold text-emerald-800">100% Supplied</span>
+                <span className="text-[10px] text-stone-500 block uppercase font-semibold">Samagri</span>
+                <span className="font-bold text-emerald-800">Host Arranged (Checklist)</span>
               </div>
             </div>
 
@@ -243,35 +243,40 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
 
           {/* TAB 3: SAMAGRI */}
           {activeTab === 'samagri' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fadeIn">
-              <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl space-y-3 shadow-sm">
-                <h4 className="font-bold text-emerald-900 flex items-center gap-2 text-sm">
-                  <CheckCircle className="w-5 h-5 text-emerald-700" />
-                  <span>Items Supplied by Pandit Ji (पंडित जी द्वारा)</span>
-                </h4>
-                <ul className="space-y-2 text-xs text-stone-700">
-                  {(puja.details?.samagriByPandit || ['Desi Cow Ghee', 'Hawan Herbs & Wood', 'Kumkum, Akshat, Chandan', 'Mouli & Janeyu', 'Gangajal']).map((item, i) => (
-                    <li key={i} className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-emerald-100 font-medium">
-                      <span className="text-emerald-600 font-bold">•</span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+            <div className="space-y-4 animate-fadeIn">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 font-medium">
+                पूजा बुकिंग शुल्क केवल आचार्य / पंडित जी की दक्षिणा व वैदिक अनुष्ठान मार्गदर्शन के लिए है। पूजा सामग्री यजमान (Host) द्वारा नीचे दी गई सूची के अनुसार स्वयं व्यवस्थित की जाती है।
               </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-amber-50 border border-amber-300/80 p-4 rounded-2xl space-y-3 shadow-sm">
+                  <h4 className="font-bold text-[#A83200] flex items-center gap-2 text-sm">
+                    <CheckCircle className="w-5 h-5 text-[#D94E1F]" />
+                    <span>Vedic Poojan & Hawan Samagri (यजमान द्वारा)</span>
+                  </h4>
+                  <ul className="space-y-2 text-xs text-stone-700">
+                    {(puja.details?.samagriByPandit || ['Desi Cow Ghee', 'Hawan Herbs & Wood', 'Kumkum, Akshat, Chandan', 'Mouli & Janeyu', 'Gangajal']).map((item, i) => (
+                      <li key={i} className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-amber-200/80 font-medium">
+                        <span className="text-[#D94E1F] font-bold">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-              <div className="bg-amber-50 border border-amber-300/80 p-4 rounded-2xl space-y-3 shadow-sm">
-                <h4 className="font-bold text-amber-900 flex items-center gap-2 text-sm">
-                  <AlertCircle className="w-5 h-5 text-amber-700" />
-                  <span>Items Arranged by the Host (यजमान द्वारा)</span>
-                </h4>
-                <ul className="space-y-2 text-xs text-stone-700">
-                  {(puja.details?.samagriByHost || ['Fresh Flowers & Garland', 'Fresh Fruits & Bananas', 'Coconut', 'Clean Utensils & Diya Lamps']).map((item, i) => (
-                    <li key={i} className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-amber-200/80 font-medium">
-                      <span className="text-amber-600 font-bold">•</span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="bg-amber-50 border border-amber-300/80 p-4 rounded-2xl space-y-3 shadow-sm">
+                  <h4 className="font-bold text-amber-900 flex items-center gap-2 text-sm">
+                    <AlertCircle className="w-5 h-5 text-amber-700" />
+                    <span>Fresh Fruits, Flowers & Setup (यजमान द्वारा)</span>
+                  </h4>
+                  <ul className="space-y-2 text-xs text-stone-700">
+                    {(puja.details?.samagriByHost || ['Fresh Flowers & Garland', 'Fresh Fruits & Bananas', 'Coconut', 'Clean Utensils & Diya Lamps']).map((item, i) => (
+                      <li key={i} className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-amber-200/80 font-medium">
+                        <span className="text-amber-600 font-bold">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
           )}
@@ -285,7 +290,7 @@ export default function PoojaDetailView({ puja, pujas, onClose, onBookPackage, o
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {(puja.packages || [
-                  { name: 'Standard Package', price: puja.startingPrice, pandits: puja.panditCount, desc: 'Complete Shastra Vidhi with verified Pandits and samagri.' }
+                  { name: 'Standard Package', price: puja.startingPrice, pandits: puja.panditCount, desc: 'Complete Shastra Vidhi with verified Vedic Pandits (ritual guidance included).' }
                 ]).map((pkg, idx) => (
                   <div 
                     key={idx}

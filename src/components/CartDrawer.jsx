@@ -96,9 +96,10 @@ export default function CartDrawer({
   const paymentBreakdown = calculateOrderPaymentBreakdown(cartItems);
   const totalPrice = paymentBreakdown.total;
   const hasPujaBooking = paymentBreakdown.hasPuja;
+  const isRazorpayAllowed = paymentBreakdown.isPujaOnly;
   const effectivePaymentMode = hasPujaBooking
-    ? (bookingDetails.paymentMode === 'upi' ? 'upi' : 'razorpay')
-    : bookingDetails.paymentMode;
+    ? ((isRazorpayAllowed && bookingDetails.paymentMode === 'razorpay') ? 'razorpay' : 'upi')
+    : (bookingDetails.paymentMode === 'razorpay' ? 'upi' : bookingDetails.paymentMode);
   const confirmedBreakdown = confirmedOrder ? calculateOrderPaymentBreakdown(confirmedOrder.items) : null;
   const confirmedPujas = confirmedOrder?.items.filter(item => item.type === 'puja') || [];
   const priceConfirmationMessage = confirmedOrder && confirmedPujas.length > 0
@@ -251,7 +252,7 @@ export default function CartDrawer({
     }
 
     let nextGatewayState = null;
-    if (effectivePaymentMode === 'razorpay') {
+    if (effectivePaymentMode === 'razorpay' && isRazorpayAllowed) {
       try {
         const result = await runRazorpayCheckout({
           orderCode: orderData.orderId,
@@ -292,7 +293,7 @@ export default function CartDrawer({
   };
 
   const handleRetryRazorpay = async () => {
-    if (!confirmedOrder || retryingPayment) return;
+    if (!confirmedOrder || retryingPayment || !confirmedBreakdown?.isPujaOnly) return;
     setRetryingPayment(true);
     try {
       const result = await runRazorpayCheckout({
@@ -754,17 +755,13 @@ export default function CartDrawer({
                     )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 font-medium">
-                    <label className={`flex items-center gap-1.5 p-2 rounded-lg border cursor-pointer ${bookingDetails.paymentMode === 'razorpay' ? 'border-amber-600 bg-amber-50' : 'border-amber-300 bg-white'}`}>
-                      <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'razorpay'} onChange={() => updateField('paymentMode', 'razorpay')} />
-                      <span>Online (UPI / Card)</span>
-                    </label>
-                    <label className={`flex items-center gap-1.5 p-2 rounded-lg border cursor-pointer ${bookingDetails.paymentMode === 'upi' ? 'border-amber-600 bg-amber-50' : 'border-amber-300 bg-white'}`}>
-                      <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'upi'} onChange={() => updateField('paymentMode', 'upi')} />
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 font-medium">
+                    <label className={`flex items-center gap-1.5 p-2 rounded-lg border cursor-pointer ${effectivePaymentMode === 'upi' ? 'border-amber-600 bg-amber-50' : 'border-amber-300 bg-white'}`}>
+                      <input type="radio" name="pay" checked={effectivePaymentMode === 'upi'} onChange={() => updateField('paymentMode', 'upi')} />
                       <span>Direct UPI / QR</span>
                     </label>
-                    <label className={`flex items-center gap-1.5 p-2 rounded-lg border cursor-pointer ${bookingDetails.paymentMode === 'cash' ? 'border-amber-600 bg-amber-50' : 'border-amber-300 bg-white'}`}>
-                      <input type="radio" name="pay" checked={bookingDetails.paymentMode === 'cash'} onChange={() => updateField('paymentMode', 'cash')} />
+                    <label className={`flex items-center gap-1.5 p-2 rounded-lg border cursor-pointer ${effectivePaymentMode === 'cash' ? 'border-amber-600 bg-amber-50' : 'border-amber-300 bg-white'}`}>
+                      <input type="radio" name="pay" checked={effectivePaymentMode === 'cash'} onChange={() => updateField('paymentMode', 'cash')} />
                       <span>Cash on Delivery</span>
                     </label>
                   </div>
@@ -892,7 +889,7 @@ export default function CartDrawer({
                     </span>
                   )}
                 </div>
-                {confirmedOrder.customer.paymentMode === 'razorpay' && gatewayState?.status !== 'not_configured' && (
+                {confirmedOrder.customer.paymentMode === 'razorpay' && confirmedBreakdown?.isPujaOnly && gatewayState?.status !== 'not_configured' && (
                   <button
                     type="button"
                     disabled={retryingPayment}

@@ -795,7 +795,7 @@ export function PoojaServicesPanel({ records, search, saving, onSave, onDelete }
       duration: '2.5 Hours',
       shortDesc: 'A guided Vedic Shiva ritual performed by experienced Pandit ji.',
       benefits: 'परंपरा में यह पूजा शांति, श्रद्धा और मंगलकामना के लिए की जाती है।',
-      samagriIncluded: true,
+      samagriIncluded: false,
       prePoojaInstructions: 'Please keep a clean space, flowers and a water vessel ready.',
       packages: [{ name: 'Standard Vidhi', price: '3100', pandits: 1, desc: 'Abhishek, mantra path and aarti.' }]
     }));

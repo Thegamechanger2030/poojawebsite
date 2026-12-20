@@ -322,8 +322,8 @@ export function SiteContentProvider({ children }) {
         if (String(customer.pob || '').trim().length < 2) {
           throw new Error('Please enter your place of birth.');
         }
-        if (!['razorpay', 'upi'].includes(customer.paymentMode)) {
-          throw new Error('Kundali booking requires online payment.');
+        if (customer.paymentMode !== 'upi') {
+          throw new Error('Kundali bookings use Direct UPI / WhatsApp payment verification.');
         }
       } else {
         if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(bookingDate)) {
@@ -339,6 +339,9 @@ export function SiteContentProvider({ children }) {
         if (!['razorpay', 'upi', 'cash'].includes(customer.paymentMode)) throw new Error('Please select a payment method.');
 
         const hasPuja = breakdown.hasPuja;
+        if (customer.paymentMode === 'razorpay' && !breakdown.isPujaOnly) {
+          throw new Error('Razorpay online payment is available for Pooja bookings only. Please choose Direct UPI.');
+        }
         if (hasPuja && !['razorpay', 'upi'].includes(customer.paymentMode)) {
           throw new Error('Pooja bookings require ₹1,100 advance online payment; remaining balance is payable on the pooja day.');
         }

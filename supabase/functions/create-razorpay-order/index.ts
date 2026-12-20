@@ -93,6 +93,17 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const items = Array.isArray(booking?.items) ? booking.items : [];
+    const isPoojaOnlyOrder = items.length > 0 && items.every((item: { type?: string }) => item?.type === "puja");
+    if (!isPoojaOnlyOrder) {
+      return new Response(
+        JSON.stringify({
+          error: "Online Razorpay payments are enabled only for Pooja bookings. Please use Direct UPI / WhatsApp for Kundali consultations.",
+        }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     const payableNow = computeAuthoritativePayableNow(booking);
     const amountPaise = Math.round(payableNow * 100);
     if (amountPaise < 100) {

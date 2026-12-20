@@ -185,7 +185,7 @@ function BookingTrackerCard({
             <ShieldCheck className="h-3.5 w-3.5" /> Payment Confirmed WA Receipt
           </a>
         )}
-        {booking.payment_status !== 'paid' && booking.status !== 'cancelled' && (breakdown.hasPuja || breakdown.isKundaliOnly || customer.paymentMode !== 'cash') && (
+        {booking.payment_status !== 'paid' && booking.status !== 'cancelled' && breakdown.isPujaOnly && (
           <button
             type="button"
             disabled={payingId === booking.id}
@@ -193,8 +193,13 @@ function BookingTrackerCard({
             className="inline-flex items-center gap-1.5 rounded-full bg-[#A83200] px-4 py-2 text-xs font-bold text-white hover:bg-[#812800] disabled:opacity-50"
           >
             <CreditCard className="h-3.5 w-3.5" />
-            {payingId === booking.id ? 'Opening…' : `Pay ₹${breakdown.payableNow.toLocaleString('en-IN')} Now`}
+            {payingId === booking.id ? 'Opening…' : `Pay ₹${breakdown.payableNow.toLocaleString('en-IN')} Now (Razorpay)`}
           </button>
+        )}
+        {booking.payment_status !== 'paid' && booking.status !== 'cancelled' && breakdown.isKundaliOnly && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-950">
+            UPI / WhatsApp Verification Pending (₹{breakdown.payableNow.toLocaleString('en-IN')})
+          </span>
         )}
         <a
           href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`}
@@ -377,6 +382,11 @@ export default function MyBookingsPage({ onOpenAuth, onNavigatePooja }) {
   };
 
   const handlePayBookingOnline = async (booking, payableNow) => {
+    const breakdown = getBookingPaymentBreakdown(booking);
+    if (!breakdown.isPujaOnly) {
+      setBookingsError('Online Razorpay payments are enabled for Pooja bookings only. Please use Direct UPI / WhatsApp for Kundali payments.');
+      return;
+    }
     setPayingId(booking.id);
     setBookingsError('');
     try {

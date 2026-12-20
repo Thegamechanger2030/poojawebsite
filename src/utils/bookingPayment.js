@@ -30,6 +30,7 @@ export function calculateOrderPaymentBreakdown(items = []) {
   const hasPuja = poojaSubtotal > 0;
   const hasKundali = list.some(item => item?.type === 'kundali');
   const isKundaliOnly = list.length > 0 && list.every(item => item?.type === 'kundali');
+  const isPujaOnly = list.length > 0 && list.every(item => item?.type === 'puja');
   const advanceAmount = hasPuja ? Math.min(poojaSubtotal, PUJA_ADVANCE_AMOUNT) : 0;
   const balanceOnPoojaDay = Math.max(poojaSubtotal - advanceAmount, 0);
   const payableNow = advanceAmount + otherSubtotal;
@@ -41,6 +42,7 @@ export function calculateOrderPaymentBreakdown(items = []) {
     hasPuja,
     hasKundali,
     isKundaliOnly,
+    isPujaOnly,
     advanceAmount,
     balanceOnPoojaDay,
     payableNow

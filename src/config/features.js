@@ -10,3 +10,14 @@ export const STORE_RELATED_SERVICE_IDS = new Set([
   'yagyopaveet',
   'herbal-kumkum',
 ]);
+
+/**
+ * Feature flag for donation / charity services (e.g., Gau Seva & Daan).
+ * Kept disabled unless required charity / 12A / 80G documentation is enabled
+ * for payment-gateway compliance; flip to `true` to restore cleanly.
+ */
+export const DONATION_SERVICES_ENABLED = false;
+
+export const DONATION_SERVICE_IDS = new Set([
+  'gau-seva',
+]);

@@ -12,10 +12,14 @@ const POLICY_PAGES = {
     updated: 'Last Updated: December 2026',
     points: [
       'Entity & Scope: This website is operated by Maa Rajrajeshwari Jyotish & Rashi Ratna Kendra (Founder: Acharya Ankit Mishra, Bareilly, Uttar Pradesh, India). By accessing or booking services on this website, you consent to the practices described in this Privacy Policy in accordance with the Information Technology Act, 2000 and applicable Indian data protection rules.',
-      'Information We Collect: During booking, checkout, account creation, or Kundali requests, we collect your full name, 10-digit mobile/WhatsApp number, email address, gotra (optional), birth details (date, time, and place of birth), and residential/delivery address (street, locality, city, state, and PIN code).',
+      STORE_AND_GEMSTONES_ENABLED
+        ? 'Information We Collect: During booking, checkout, account creation, or Kundali requests, we collect your full name, 10-digit mobile/WhatsApp number, email address, gotra (optional), birth details (date, time, and place of birth), and residential/delivery address (street, locality, city, state, and PIN code).'
+        : 'Information We Collect: During booking, checkout, account creation, or Kundali requests, we collect your full name, 10-digit mobile/WhatsApp number, email address, gotra (optional), birth details (date, time, and place of birth), and residential/pooja venue address (street, locality, city, state, and PIN code).',
       'How We Use Your Information: Your details are used strictly to schedule and conduct Vedic pujas, prepare personalized Kundalis, issue official payment receipts/bills, send booking status or completion review links, and provide customer support.',
-      'Payment Security (Razorpay PCI-DSS): Online payments are processed securely through Razorpay. We never collect, view, or store your debit/credit card numbers, CVV, net-banking passwords, or UPI PINs on our website or database. Transaction reference IDs are retained solely for verification and billing.',
-      'Third-Party Services & Confidentiality: We never sell, rent, or trade your personal information to third-party advertisers or marketing brokers. Data is shared only with essential service infrastructure (Razorpay for payments, Supabase for encrypted storage/authentication, and transactional email/courier partners strictly for order fulfillment).',
+      'Payment Security (Razorpay PCI-DSS): Online Pooja booking advance payments are processed securely through Razorpay (while Kundali consultations are settled via Direct UPI / WhatsApp verification). We never collect, view, or store your debit/credit card numbers, CVV, net-banking passwords, or UPI PINs on our website or database. Transaction reference IDs are retained solely for verification and billing.',
+      STORE_AND_GEMSTONES_ENABLED
+        ? 'Third-Party Services & Confidentiality: We never sell, rent, or trade your personal information to third-party advertisers or marketing brokers. Data is shared only with essential service infrastructure (Razorpay for payments, Supabase for encrypted storage/authentication, and transactional email/courier partners strictly for order fulfillment).'
+        : 'Third-Party Services & Confidentiality: We never sell, rent, or trade your personal information to third-party advertisers or marketing brokers. Data is shared only with essential service infrastructure (Razorpay for Pooja advance payments, Supabase for encrypted storage/authentication, and transactional email service strictly for booking receipts and notifications).',
       'Cookies & Local Storage: We use browser local storage and essential session tokens only to preserve your shopping cart items, prevent duplicate Kundali submissions, and keep your authenticated "My Bookings" session active.',
       'Data Retention, Correction & Deletion: You may update your saved profile inside My Bookings or request correction/deletion of personal records (subject to statutory billing/tax retention requirements) by writing to our Grievance Officer below.',
       `Grievance & Privacy Contact: Acharya Ankit Mishra · Support Email: ${SUPPORT_EMAIL} · Contact: ${CONTACT_EMAIL} · Phone/WhatsApp: ${CONTACT_PHONE_DISPLAY} (Responses within 24–48 business hours).`
@@ -46,12 +50,12 @@ const POLICY_PAGES = {
     updated: 'Last Updated: December 2026',
     points: [
       'Pending Booking Cancellations: Pending ("new") puja booking requests can be cancelled directly from My Bookings at zero cancellation fee.',
-      'Confirmed Pooja Cancellations: Cancellations requested at least 24 hours prior to the scheduled muhurat slot qualify for a 100% refund of advance dakshina paid. Cancellations within 24 hours of the ritual may deduct samagri preparation or travel expenses already incurred.',
+      'Confirmed Pooja Cancellations: Cancellations requested at least 24 hours prior to the scheduled muhurat slot qualify for a 100% refund of advance dakshina paid. Cancellations within 24 hours of the ritual may deduct slot reservation or travel expenses already incurred.',
       'Instant & Detailed Kundali Policy: The ₹101 Instant Kundali preview unlocks digitally immediately upon payment and is non-refundable once unlocked. Custom Basic (₹2,100) or Detailed (₹4,100) Kundali bookings (min. 7-day preparation) are eligible for a full refund if cancelled before preparation begins; once analysis has commenced, refunds are evaluated pro-rata.',
       ...(STORE_AND_GEMSTONES_ENABLED
         ? ['Physical Samagri & Gemstones: Unopened, sealed Samagri items damaged in transit or delivered incorrectly can be returned or replaced within 7 days of delivery (unboxing video/photo requested). Custom-energized gemstones are verified via lab certification details prior to dispatch.']
         : []),
-      'Refund Processing Timeline: Approved refunds are credited back to your original payment method (UPI/Card/NetBanking via Razorpay) within 5–7 business days.'
+      'Refund Processing Timeline: Approved refunds for Razorpay Pooja advance bookings are credited back to your original payment method (UPI/Card/NetBanking via Razorpay) within 5–7 business days; Direct UPI consultation refunds are returned to the source UPI/bank account within 5–7 business days.',
     ]
   },
   'shipping-policy': {
