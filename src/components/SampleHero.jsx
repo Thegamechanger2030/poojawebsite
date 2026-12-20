@@ -90,7 +90,7 @@ export default function SampleHero({ onNavigate }) {
             <span className="ml-auto font-serif text-xl font-bold text-[#a52b1c]">₹ {detailedOpt.price.toLocaleString('en-IN')}</span>
           </div>
           <ul className="mt-3 space-y-1.5 pl-1 text-sm text-[#4d382f]">
-            {['Basic Kundali की सभी सुविधाएं', 'विस्तृत जन्म कुंडली विश्लेषण', 'करियर, विवाह, वित्त एवं स्वास्थ्य विवरण', 'विशेष योग/दोष एवं उपाय', 'कम से कम 7 दिनों में हस्त-विश्लेषित WhatsApp डिलीवरी'].map(item => (
+            {['Basic Kundali की सभी सुविधाएं', 'विस्तृत जन्म कुंडली विश्लेषण', 'करियर, विवाह, वित्त एवं स्वास्थ्य विवरण', 'विशेष योग/दोष एवं उपाय', 'कम से कम 7 दिनों में WhatsApp + डाक/कूरियर डिलीवरी'].map(item => (
               <li key={item} className="flex items-center gap-2">
                 <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 fill-[#d94e1f] text-white" />
                 {item}

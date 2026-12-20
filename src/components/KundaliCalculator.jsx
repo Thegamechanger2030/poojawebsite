@@ -49,6 +49,45 @@ function saveRecentKundaliLookup(dedupKey, orderId) {
   }
 }
 
+const ACTIVE_KUNDALI_STORAGE_KEY = 'maa-rajrajeshwari-active-kundali';
+const ACTIVE_KUNDALI_TTL_MS = 24 * 60 * 60 * 1000;
+
+function readActiveKundaliSession(expectedSource) {
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_KUNDALI_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (Date.now() - Number(parsed.savedAt || 0) > ACTIVE_KUNDALI_TTL_MS) {
+      window.localStorage.removeItem(ACTIVE_KUNDALI_STORAGE_KEY);
+      return null;
+    }
+    if (parsed.source && expectedSource && parsed.source !== expectedSource) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveActiveKundaliSession(payload) {
+  try {
+    window.localStorage.setItem(ACTIVE_KUNDALI_STORAGE_KEY, JSON.stringify({
+      ...payload,
+      savedAt: Date.now()
+    }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearActiveKundaliSession() {
+  try {
+    window.localStorage.removeItem(ACTIVE_KUNDALI_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function createKundaliOrderCode() {
   const randomPart = Math.floor(100000 + Math.random() * 900000);
   return `MRP-${randomPart}`;
@@ -108,15 +147,18 @@ function InstantKundaliPaymentBox({
   selectedPackage = '',
   upiPayment,
   kundaliOptions,
+  initialReceipt = null,
+  sessionSource = 'full',
+  onResetSession,
   onBookingCreated
 }) {
   const { user, profile } = useAuth();
   const { createBooking } = useSiteContent();
   const [selectedOptionId, setSelectedOptionId] = useState(() => (
-    getInitialKundaliOptionId(selectedPackage || requestDetails.packageName)
+    initialReceipt?.optionId || getInitialKundaliOptionId(selectedPackage || requestDetails.packageName)
   ));
   const [lastPkgProp, setLastPkgProp] = useState(selectedPackage);
-  const [phone, setPhone] = useState(requestDetails.phone || profile?.phone || '');
+  const [phone, setPhone] = useState(initialReceipt?.phone || requestDetails.phone || profile?.phone || '');
   const [email, setEmail] = useState(requestDetails.email || profile?.email || user?.email || '');
   const [house, setHouse] = useState(profile?.house || '');
   const [streetAddress, setStreetAddress] = useState(profile?.address || '');
@@ -124,11 +166,14 @@ function InstantKundaliPaymentBox({
   const [city, setCity] = useState(profile?.city || '');
   const [stateName, setStateName] = useState(profile?.state || 'Uttar Pradesh');
   const [pincode, setPincode] = useState(profile?.pincode || '');
-  const [upiTxnRef, setUpiTxnRef] = useState('');
+  const [upiTxnRef, setUpiTxnRef] = useState(initialReceipt?.upiTxnRef || '');
+  const [utrSubmittedMsg, setUtrSubmittedMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [savingUtr, setSavingUtr] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const [showAllOptions, setShowAllOptions] = useState(false);
   const [error, setError] = useState('');
-  const [receipt, setReceipt] = useState(null);
+  const [receipt, setReceipt] = useState(initialReceipt);
   if (selectedPackage !== lastPkgProp) {
     setLastPkgProp(selectedPackage);
     if (selectedPackage && !receipt) {
@@ -271,11 +316,61 @@ function InstantKundaliPaymentBox({
         items: bookingItems
       };
       setReceipt(savedReceipt);
+      saveActiveKundaliSession({
+        source: sessionSource,
+        requestDetails,
+        receipt: savedReceipt
+      });
       if (onBookingCreated) onBookingCreated();
     } catch (err) {
       setError(err.message || 'कुंडली अनुरोध सहेजा नहीं जा सका। कृपया पुनः प्रयास करें।');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSubmitUtr = async (event) => {
+    event?.preventDefault();
+    if (!receipt || savingUtr) return;
+    setError('');
+    setUtrSubmittedMsg('');
+    const cleanUtr = String(upiTxnRef || '').trim();
+    if (cleanUtr.length < 6 || cleanUtr.length > 40) {
+      setError('कृपया भुगतान के बाद प्राप्त सही 6 से 40 अक्षरों का UPI UTR / Transaction नंबर दर्ज करें।');
+      return;
+    }
+    if (!supabase) {
+      setError('Database connection unavailable.');
+      return;
+    }
+    setSavingUtr(true);
+    try {
+      const { data, error: rpcError } = await supabase.rpc('submit_kundali_utr', {
+        p_order_code: receipt.orderId,
+        p_phone: receipt.phone,
+        p_upi_txn_ref: cleanUtr
+      });
+      if (rpcError) throw rpcError;
+      const updatedBooking = data?.booking;
+      const isNowPaid = updatedBooking?.payment_status === 'paid';
+      const nextReceipt = {
+        ...receipt,
+        upiTxnRef: cleanUtr,
+        paidOnline: isNowPaid,
+        paidAt: updatedBooking?.paid_at || receipt.paidAt
+      };
+      setReceipt(nextReceipt);
+      saveActiveKundaliSession({
+        source: sessionSource,
+        requestDetails,
+        receipt: nextReceipt
+      });
+      setUtrSubmittedMsg('✅ UTR नंबर दर्ज हो गया! एडमिन सत्यापन होते ही यहीं ऑटो-अनलॉक होगा।');
+      if (onBookingCreated) onBookingCreated();
+    } catch (err) {
+      setError(err.message || 'UTR सहेजा नहीं जा सका। कृपया WhatsApp पर रसीद भेजें।');
+    } finally {
+      setSavingUtr(false);
     }
   };
 
@@ -310,12 +405,21 @@ function InstantKundaliPaymentBox({
       if (rpcError) throw rpcError;
       if (data?.found && data?.booking?.payment_status === 'paid') {
         const b = data.booking;
-        setReceipt(current => current ? {
-          ...current,
-          paidOnline: true,
-          paidAt: b.paid_at || current.paidAt || new Date().toISOString(),
-          upiTxnRef: b.razorpay_payment_id || b.customer?.upiTxnRef || current.upiTxnRef
-        } : current);
+        setReceipt(current => {
+          if (!current) return current;
+          const next = {
+            ...current,
+            paidOnline: true,
+            paidAt: b.paid_at || current.paidAt || new Date().toISOString(),
+            upiTxnRef: b.razorpay_payment_id || b.customer?.upiTxnRef || current.upiTxnRef
+          };
+          saveActiveKundaliSession({
+            source: sessionSource,
+            requestDetails,
+            receipt: next
+          });
+          return next;
+        });
         if (onBookingCreated) onBookingCreated();
       }
     } catch (err) {
@@ -336,24 +440,41 @@ function InstantKundaliPaymentBox({
         });
         if (!cancelled && data?.found && data?.booking?.payment_status === 'paid') {
           const b = data.booking;
-          setReceipt(current => current ? {
-            ...current,
-            paidOnline: true,
-            paidAt: b.paid_at || current.paidAt || new Date().toISOString(),
-            upiTxnRef: b.razorpay_payment_id || b.customer?.upiTxnRef || current.upiTxnRef
-          } : current);
+          setReceipt(current => {
+            if (!current) return current;
+            const next = {
+              ...current,
+              paidOnline: true,
+              paidAt: b.paid_at || current.paidAt || new Date().toISOString(),
+              upiTxnRef: b.razorpay_payment_id || b.customer?.upiTxnRef || current.upiTxnRef
+            };
+            saveActiveKundaliSession({
+              source: sessionSource,
+              requestDetails,
+              receipt: next
+            });
+            return next;
+          });
           if (onBookingCreated) onBookingCreated();
         }
       } catch {
         // Ignore transient network poll failures
       }
     };
+    const onWake = () => {
+      if (document.visibilityState !== 'hidden') poll();
+    };
+    poll();
     const interval = window.setInterval(poll, 5000);
+    window.addEventListener('focus', onWake);
+    document.addEventListener('visibilitychange', onWake);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      window.removeEventListener('focus', onWake);
+      document.removeEventListener('visibilitychange', onWake);
     };
-  }, [onBookingCreated, receiptOrderId, receiptPaidOnline, receiptPhone]);
+  }, [onBookingCreated, receiptOrderId, receiptPaidOnline, receiptPhone, requestDetails, sessionSource]);
 
   if (receipt) {
     const receiptBookingObj = {
@@ -424,24 +545,41 @@ function InstantKundaliPaymentBox({
     }
     return (
       <div className="rounded-xl border border-emerald-400/70 bg-emerald-50 p-4 text-xs text-emerald-950 space-y-3">
-        <div className="flex items-start gap-2">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
-          <div>
-            <p className="font-bold text-sm">{receipt.optionTitle} (₹{receipt.feeAmount.toLocaleString('en-IN')}) अनुरोध दर्ज हो गया!</p>
-            <p className="mt-0.5 text-[11px]">
-              Booking ID: <strong className="font-mono">{receipt.orderId}</strong>
-            </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-start gap-2">
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
+            <div>
+              <p className="font-bold text-sm">{receipt.optionTitle} (₹{receipt.feeAmount.toLocaleString('en-IN')}) — बुकिंग सुरक्षित!</p>
+              <p className="mt-0.5 text-[11px]">
+                Booking ID: <strong className="font-mono">{receipt.orderId}</strong>
+                {receipt.upiTxnRef ? <> · UTR: <strong className="font-mono text-emerald-800">{receipt.upiTxnRef}</strong></> : null}
+              </p>
+            </div>
           </div>
+          {onResetSession && (
+            <button
+              type="button"
+              onClick={onResetSession}
+              className="rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[10px] font-bold text-[#7c261c] hover:bg-amber-50"
+            >
+              नई कुंडली / Reset
+            </button>
+          )}
         </div>
         {error && (
           <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-[11px] font-semibold text-rose-800">
             {error}
           </p>
         )}
+        {utrSubmittedMsg && (
+          <p className="rounded-lg border border-emerald-400 bg-emerald-100 p-2 text-[11px] font-bold text-emerald-950">
+            {utrSubmittedMsg}
+          </p>
+        )}
         <p className="text-[11px] leading-relaxed text-emerald-900">
           {receipt.isPanditWhatsapp
-            ? 'Direct UPI / WhatsApp से ₹' + receipt.feeAmount.toLocaleString('en-IN') + ' भुगतान सत्यापित होते ही आपकी "Payment Confirmed" रसीद जारी होगी और पंडित जी कम से कम 7 दिनों के भीतर WhatsApp पर विस्तृत कुंडली भेजेंगे।'
-            : 'Direct UPI / WhatsApp से ₹' + receipt.feeAmount.toLocaleString('en-IN') + ' भुगतान सत्यापित होते ही आपकी प्राथमिक झलक अनलॉक हो जाएगी और 6 घंटे के भीतर WhatsApp पर Instant कुंडली भेजी जाएगी।'}
+            ? 'अब नीचे QR स्कैन करके ₹' + receipt.feeAmount.toLocaleString('en-IN') + ' भुगतान करें व UTR दर्ज करें। भुगतान सत्यापित होते ही "Payment Confirmed" रसीद जारी होगी और विस्तृत कुंडली कम से कम 7 दिनों में भेजी जाएगी।'
+            : 'अब नीचे QR स्कैन करके ₹' + receipt.feeAmount.toLocaleString('en-IN') + ' भुगतान करें व UTR दर्ज करें। भुगतान सत्यापित होते ही यहीं ऑटो-अनलॉक होगी और 6 घंटे में WhatsApp पर कुंडली भेजी जाएगी।'}
         </p>
         {upiId ? (
           <UpiQrCode
@@ -449,9 +587,30 @@ function InstantKundaliPaymentBox({
             payeeName={payeeName}
             amount={receipt.feeAmount}
             note={`Kundali ${receipt.orderId}`}
-            title="Scan & Pay Exact Kundali Fee via UPI"
+            title="Step 2: Scan QR & Pay Exact Amount"
           />
         ) : null}
+        <form onSubmit={handleSubmitUtr} className="space-y-2 rounded-xl border border-amber-300 bg-white p-3">
+          <label className="block text-[11px] font-bold text-[#7c261c]">
+            भुगतान के बाद 12-अंकीय UPI UTR / Transaction ID यहाँ दर्ज करें:
+            <input
+              type="text"
+              maxLength={40}
+              placeholder="e.g., 432198765432"
+              value={upiTxnRef}
+              onChange={e => setUpiTxnRef(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-amber-300 bg-[#fffaf0] px-2.5 py-2 text-xs text-stone-900"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={savingUtr}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#A83200] px-3 py-2 text-xs font-bold text-white hover:bg-[#8C2700] disabled:opacity-60"
+          >
+            {savingUtr ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+            <span>{savingUtr ? 'UTR सहेजा जा रहा है…' : '✅ UTR सबमिट करें / Verify Payment'}</span>
+          </button>
+        </form>
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-[11px] font-semibold text-emerald-900">
           <span>🔄 लाइव भुगतान जाँच चालू है — एडमिन कन्फर्म करते ही यहीं ऑटो-अनलॉक होगा</span>
           <button
@@ -482,7 +641,7 @@ function InstantKundaliPaymentBox({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-bold text-[#7c261c]">
           <LockKeyhole className="h-4 w-4 text-[#d97706]" />
-          <span>कुंडली सेवा विकल्प चुनें (Repeat Booking से सुरक्षित)</span>
+          <span>{showAllOptions ? 'कुंडली सेवा विकल्प चुनें' : `चयनित सेवा: ${selectedOption.title}`}</span>
         </div>
         <span className="rounded-full bg-[#A83200] px-2.5 py-0.5 text-[10px] font-bold text-white">
           ₹{feeAmount.toLocaleString('en-IN')}
@@ -490,7 +649,7 @@ function InstantKundaliPaymentBox({
       </div>
 
       <div className="space-y-2" role="radiogroup" aria-label="Kundali delivery option">
-        {kundaliOptions.map(opt => {
+        {(showAllOptions ? kundaliOptions : kundaliOptions.filter(opt => opt.id === selectedOption.id)).map(opt => {
           const active = opt.id === selectedOption.id;
           return (
             <label
@@ -520,22 +679,21 @@ function InstantKundaliPaymentBox({
           );
         })}
       </div>
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setShowAllOptions(v => !v)}
+          className="text-[11px] font-bold text-[#A83200] underline underline-offset-2 hover:text-[#7c261c]"
+        >
+          {showAllOptions ? 'केवल चयनित पैकेज दिखाएँ' : 'अन्य कुंडली विकल्प देखें / पैकेज बदलें'}
+        </button>
+      </div>
 
-      {upiId ? (
-        <UpiQrCode
-          upiId={upiId}
-          payeeName={payeeName}
-          amount={feeAmount}
-          note={`${selectedOption.title} - ${requestDetails.name}`}
-          title={`Scan QR — ${selectedOption.title}`}
-        />
-      ) : (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-950">
-          {isPanditWhatsapp
-            ? 'कुंडली शुल्क Direct UPI / WhatsApp QR से लिया जाता है। भुगतान सत्यापन के बाद "Your Payment is Confirmed" रसीद ईमेल/WhatsApp पर आएगी और आचार्य जी कम से कम 7 दिनों में विस्तृत कुंडली भेजेंगे।'
-            : `कुंडली शुल्क (₹${feeAmount.toLocaleString('en-IN')}) Direct UPI / WhatsApp QR से लिया जाता है। सत्यापन होते ही स्क्रीन झलक अनलॉक होगी व 6 घंटे में WhatsApp पर कुंडली भेजी जाएगी।`}
-        </p>
-      )}
+      <p className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-950">
+        {isPanditWhatsapp
+          ? `Step 1: नीचे "Proceed to Pay (₹${feeAmount.toLocaleString('en-IN')})" दबाकर बुकिंग सुरक्षित करें। अगले ही स्टेप में आपका Booking ID व Exact Amount UPI QR कोड खुलेगा।`
+          : `Step 1: नीचे "Proceed to Pay (₹${feeAmount.toLocaleString('en-IN')})" दबाकर बुकिंग सुरक्षित करें। अगले ही स्टेप में Exact ₹${feeAmount.toLocaleString('en-IN')} का UPI QR कोड व भुगतान बटन खुलेगा।`}
+      </p>
 
       {error && (
         <p role="alert" className="flex items-start gap-1.5 rounded-lg border border-rose-300 bg-rose-50 p-2 text-[11px] font-semibold text-rose-800">
@@ -663,10 +821,8 @@ function InstantKundaliPaymentBox({
         {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
         <span>
           {submitting
-            ? 'सहेजा जा रहा है…'
-            : isPanditWhatsapp
-              ? `₹${feeAmount.toLocaleString('en-IN')} Detailed Kundali Request (UPI / WhatsApp)`
-              : `₹${feeAmount.toLocaleString('en-IN')} Instant Kundali Request (UPI / WhatsApp)`}
+            ? 'बुकिंग सुरक्षित हो रही है…'
+            : `₹${feeAmount.toLocaleString('en-IN')} बुकिंग सुरक्षित करें व UPI QR पाएं`}
         </span>
       </button>
     </div>
@@ -686,7 +842,9 @@ export default function KundaliCalculator({
   const instantFeeText = instantFee.toLocaleString('en-IN');
   const basicFeeText = basicOpt.price.toLocaleString('en-IN');
   const detailedFeeText = detailedOpt.price.toLocaleString('en-IN');
-  const [formData, setFormData] = useState({
+  const sessionSource = compact ? 'compact' : 'full';
+  const [restoredSession] = useState(() => readActiveKundaliSession(sessionSource));
+  const [formData, setFormData] = useState(() => restoredSession?.requestDetails || {
     name: '',
     dob: '',
     tob: '',
@@ -695,9 +853,18 @@ export default function KundaliCalculator({
     phone: profile?.phone || '',
     email: profile?.email || user?.email || ''
   });
-  const [requestDetails, setRequestDetails] = useState(null);
+  const [requestDetails, setRequestDetails] = useState(() => restoredSession?.requestDetails || null);
+  const [restoredReceipt, setRestoredReceipt] = useState(() => restoredSession?.receipt || null);
   const [paidKundalis, setPaidKundalis] = useState([]);
   const [refreshTick, setRefreshTick] = useState(0);
+
+  useEffect(() => {
+    if (!restoredReceipt || restoredReceipt.paidOnline) return undefined;
+    const timer = window.setTimeout(() => {
+      document.getElementById('kundali-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [restoredReceipt]);
 
   useEffect(() => {
     if (!supabase || !user) return undefined;
@@ -734,11 +901,19 @@ export default function KundaliCalculator({
 
   const handleRequest = (e) => {
     e.preventDefault();
+    clearActiveKundaliSession();
+    setRestoredReceipt(null);
     setRequestDetails({
       ...formData,
       gender: compact ? '' : formData.gender,
       packageName: compact ? selectedPackage : ''
     });
+  };
+
+  const handleResetSession = () => {
+    clearActiveKundaliSession();
+    setRestoredReceipt(null);
+    setRequestDetails(null);
   };
 
   const requestMessage = requestDetails
@@ -757,6 +932,12 @@ export default function KundaliCalculator({
     : '';
   const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(requestMessage)}`;
   const emailUrl = `mailto:${BOOKINGS_EMAIL}?subject=${encodeURIComponent('Vedic Kundali request')}&body=${encodeURIComponent(requestMessage)}`;
+
+  const activeFormOpt = kundaliOptions.find(opt => opt.id === getInitialKundaliOptionId(selectedPackage)) || instantOpt;
+  const activeFormFeeText = activeFormOpt.price.toLocaleString('en-IN');
+  const submitButtonLabel = selectedPackage
+    ? `${activeFormOpt.id === 'pandit-whatsapp-detailed' ? 'Detailed Kundali' : activeFormOpt.id === 'pandit-whatsapp-basic' ? 'Basic Kundali' : 'Instant Kundali'} (₹${activeFormFeeText}) — आगे बढ़ें`
+    : `Instant Kundali (₹${instantFeeText}) / अनुरोध देखें`;
 
   if (compact) {
     const compactInputClass = 'w-full rounded-lg border border-[#d5a84e] bg-[#fff9ed] px-3 py-2.5 text-sm text-[#452017] placeholder-[#9b8174] outline-none transition focus:border-amber-300 focus:ring-2 focus:ring-amber-300/30';
@@ -862,7 +1043,7 @@ export default function KundaliCalculator({
               className="kundali-home-submit mt-1 inline-flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
             >
               <Sun className="h-4 w-4" />
-              Instant Kundali (₹{instantFeeText}) / अनुरोध देखें
+              {submitButtonLabel}
             </button>
             {selectedPackage && onSelectPackage && (
               <button
@@ -878,11 +1059,14 @@ export default function KundaliCalculator({
           {requestDetails && (
             <div className="mt-4 space-y-3">
               <InstantKundaliPaymentBox
-                key={`${requestDetails.name}-${requestDetails.dob}-${requestDetails.tob}-${requestDetails.pob}`}
+                key={`${requestDetails.name}-${requestDetails.dob}-${requestDetails.tob}-${requestDetails.pob}-${restoredReceipt?.orderId || 'new'}`}
                 requestDetails={requestDetails}
                 selectedPackage={selectedPackage}
                 upiPayment={siteSettings.upi_payment}
                 kundaliOptions={kundaliOptions}
+                initialReceipt={restoredReceipt}
+                sessionSource={sessionSource}
+                onResetSession={handleResetSession}
                 onBookingCreated={() => setRefreshTick(v => v + 1)}
               />
               <div className="grid grid-cols-2 gap-2">
@@ -1028,7 +1212,7 @@ export default function KundaliCalculator({
                 type="submit"
                 className="w-full justify-center py-3 text-sm mt-4 rounded-xl bg-[#A83200] text-white font-bold shadow-sm transition-colors hover:bg-[#8C2700] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D6A13C]"
               >
-                Instant Kundali (₹{instantFeeText}) / अनुरोध देखें
+                {submitButtonLabel}
               </button>
             </form>
           </div>
@@ -1051,11 +1235,14 @@ export default function KundaliCalculator({
               {requestDetails && (
                 <div className="w-full max-w-lg text-left space-y-3">
                   <InstantKundaliPaymentBox
-                    key={`${requestDetails.name}-${requestDetails.dob}-${requestDetails.tob}-${requestDetails.pob}`}
+                    key={`${requestDetails.name}-${requestDetails.dob}-${requestDetails.tob}-${requestDetails.pob}-${restoredReceipt?.orderId || 'new'}`}
                     requestDetails={requestDetails}
                     selectedPackage={selectedPackage}
                     upiPayment={siteSettings.upi_payment}
                     kundaliOptions={kundaliOptions}
+                    initialReceipt={restoredReceipt}
+                    sessionSource={sessionSource}
+                    onResetSession={handleResetSession}
                     onBookingCreated={() => setRefreshTick(v => v + 1)}
                   />
                 </div>

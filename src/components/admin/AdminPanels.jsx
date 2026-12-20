@@ -260,6 +260,16 @@ export function OverviewPanel({
                 <Bell className="h-3.5 w-3.5" /> Alerts ON
               </span>
             )}
+            {liveMeta.onToggleSoundAlerts && (
+              <button type="button" onClick={liveMeta.onToggleSoundAlerts} className={SECONDARY_BUTTON}>
+                <span>{liveMeta.soundAlertsEnabled ? '🔊 Bell Sound ON' : '🔇 Sound Muted'}</span>
+              </button>
+            )}
+            {liveMeta.onTestAlertSound && (
+              <button type="button" onClick={liveMeta.onTestAlertSound} className={SECONDARY_BUTTON}>
+                <span>Test Bell</span>
+              </button>
+            )}
             {liveMeta.onRefreshBookings && (
               <button type="button" onClick={liveMeta.onRefreshBookings} className={SECONDARY_BUTTON}>
                 <RefreshCw className={`h-3.5 w-3.5 ${liveMeta.syncingBookings ? 'animate-spin' : ''}`} />

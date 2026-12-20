@@ -443,7 +443,34 @@ export default function AdminDashboard() {
   ));
   const [lastSyncAt, setLastSyncAt] = useState('');
   const [syncingBookings, setSyncingBookings] = useState(false);
-  const knownBookingIdsRef = useRef(new Set());
+  const [soundAlertsEnabled, setSoundAlertsEnabled] = useState(true);
+  const knownBookingStatesRef = useRef(new Map());
+
+  const playAlertChime = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      [660, 880, 1046.5].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.14);
+        osc.stop(now + idx * 0.14 + 0.3);
+      });
+      window.setTimeout(() => ctx.close().catch(() => {}), 1000);
+    } catch {
+      // Ignore autoplay blocks until first user tap
+    }
+  }, []);
 
   const serviceRecords = useMemo(
     () => mergeCatalogRows(content.pujas || [], databaseServices, serviceRecordFromContent),
@@ -570,7 +597,9 @@ export default function AdminDashboard() {
       const connectionRows = read(7, 'Supabase connection');
 
       if (bookingRows) {
-        knownBookingIdsRef.current = new Set(bookingRows.map(item => item.id));
+        knownBookingStatesRef.current = new Map(
+          bookingRows.map(item => [item.id, `${item.payment_status || 'unpaid'}|${item.customer?.upiTxnRef || ''}`])
+        );
         setBookings(bookingRows);
         setHasMoreBookings(bookingRows.length === 1000);
         setLastSyncAt(new Date().toISOString());
@@ -623,27 +652,43 @@ export default function AdminDashboard() {
     };
   }, []);
 
-  const announceNewBooking = useCallback((booking) => {
+  const announceNewBooking = useCallback((booking, reason = 'new') => {
     const customerName = booking?.customer?.name || 'Devotee';
     const orderCode = booking?.order_code || '';
     const amountText = `₹${Number(booking?.total || 0).toLocaleString('en-IN')}`;
     const utrText = booking?.customer?.upiTxnRef ? ` · UTR: ${booking.customer.upiTxnRef}` : '';
+    const title = reason === 'utr'
+      ? `💳 UPI UTR प्राप्त हुआ (${orderCode})`
+      : `🔔 नई बुकिंग / अनुरोध (${orderCode})`;
+    const bodyText = `${customerName} · ${amountText}${utrText}`;
+
+    if (soundAlertsEnabled) {
+      playAlertChime();
+    }
     setToast({
       type: 'success',
-      title: `🔔 नई बुकिंग / अनुरोध (${orderCode})`,
-      message: `${customerName} · ${amountText}${utrText}`
+      title,
+      message: bodyText
     });
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      try {
-        new Notification(`🔔 नई बुकिंग: ${customerName} (${amountText})`, {
-          body: `${orderCode}${utrText} — Confirm karne ke liye Admin kholein.`,
-          icon: '/icon-192.png'
-        });
-      } catch {
-        // Ignore browsers blocking Notification constructor without SW
+      const showViaSw = navigator.serviceWorker?.ready
+        ?.then(reg => reg.showNotification(title, {
+          body: `${bodyText} — Confirm karne ke liye Admin kholein.`,
+          icon: '/icon-192.png',
+          badge: '/icon-192.png',
+          tag: orderCode || 'mrr-admin-booking',
+          renotify: true
+        }))
+        .catch(() => null);
+      if (!showViaSw) {
+        try {
+          new Notification(title, { body: bodyText, icon: '/icon-192.png' });
+        } catch {
+          // Ignore Android browsers that disallow direct Notification constructor
+        }
       }
     }
-  }, []);
+  }, [playAlertChime, soundAlertsEnabled]);
 
   const refreshBookingsOnly = useCallback(async ({ silent = true } = {}) => {
     if (!isAdmin || !supabase) return;
@@ -656,12 +701,25 @@ export default function AdminDashboard() {
         .limit(1000);
       if (error) throw error;
       if (Array.isArray(data)) {
-        const known = knownBookingIdsRef.current;
-        const incomingNew = data.filter(row => !known.has(row.id));
-        if (known.size > 0 && incomingNew.length > 0) {
-          announceNewBooking(incomingNew[0]);
+        const knownMap = knownBookingStatesRef.current;
+        if (knownMap.size > 0) {
+          const incomingNew = data.find(row => !knownMap.has(row.id));
+          if (incomingNew) {
+            announceNewBooking(incomingNew, 'new');
+          } else {
+            const updatedUtr = data.find(row => {
+              const prevState = knownMap.get(row.id);
+              const nextState = `${row.payment_status || 'unpaid'}|${row.customer?.upiTxnRef || ''}`;
+              return prevState && prevState !== nextState && (row.payment_status === 'pending_verification' || Boolean(row.customer?.upiTxnRef));
+            });
+            if (updatedUtr) {
+              announceNewBooking(updatedUtr, 'utr');
+            }
+          }
         }
-        knownBookingIdsRef.current = new Set(data.map(row => row.id));
+        knownBookingStatesRef.current = new Map(
+          data.map(row => [row.id, `${row.payment_status || 'unpaid'}|${row.customer?.upiTxnRef || ''}`])
+        );
         setBookings(data);
         setHasMoreBookings(data.length === 1000);
         setLastSyncAt(new Date().toISOString());
@@ -985,8 +1043,16 @@ export default function AdminDashboard() {
       const nextPaidAmount = nextPaymentStatus === 'paid'
         ? (Number(booking.paid_amount) > 0 ? Number(booking.paid_amount) : breakdown.payableNow)
         : booking.paid_amount;
+      const nextStatus = nextPaymentStatus === 'paid' && booking.status === 'new'
+        ? 'confirmed'
+        : booking.status;
       const updatePayload = nextPaymentStatus === 'paid'
-        ? { payment_status: nextPaymentStatus, paid_at: nextPaidAt, paid_amount: nextPaidAmount }
+        ? {
+            payment_status: nextPaymentStatus,
+            paid_at: nextPaidAt,
+            paid_amount: nextPaidAmount,
+            status: nextStatus
+          }
         : { payment_status: nextPaymentStatus };
 
       const { error } = await supabase
@@ -1281,6 +1347,15 @@ export default function AdminDashboard() {
     isStandalone,
     notificationPermission,
     onEnableNotifications: handleEnableNotifications,
+    soundAlertsEnabled,
+    onToggleSoundAlerts: () => {
+      setSoundAlertsEnabled(prev => {
+        const next = !prev;
+        if (next) playAlertChime();
+        return next;
+      });
+    },
+    onTestAlertSound: () => playAlertChime(),
     lastSyncAt,
     syncingBookings,
     onRefreshBookings: () => refreshBookingsOnly({ silent: false })
