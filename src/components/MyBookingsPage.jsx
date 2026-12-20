@@ -14,6 +14,7 @@ import {
   getBookingTrackerInfo
 } from '../utils/bookingReminder';
 import LiveCountdownBadge from './LiveCountdownBadge';
+import KundaliReportBox from './KundaliReportBox';
 import { runRazorpayCheckout } from '../utils/razorpay';
 
 const STATUS_BADGE = {
@@ -184,6 +185,12 @@ function BookingTrackerCard({
         )
       )}
 
+      {hasKundaliItem && booking.payment_status === 'paid' && (
+        <div className="mt-3">
+          <KundaliReportBox booking={booking} />
+        </div>
+      )}
+
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-amber-100 pt-3">
         {booking.payment_status === 'paid' && (
           <a
@@ -344,22 +351,39 @@ export default function MyBookingsPage({ onOpenAuth, onNavigatePooja }) {
   const hasPendingPayment = bookings.some(
     b => b.status !== 'cancelled' && b.payment_status !== 'paid'
   );
+  const hasPaidKundaliAwaitingReport = bookings.some(
+    b => b.status !== 'cancelled'
+      && b.payment_status === 'paid'
+      && Array.isArray(b.items)
+      && b.items.some(item => item?.type === 'kundali')
+      && !b.customer?.kundaliReportPath
+      && !b.customer?.hasKundaliReport
+  );
 
   useEffect(() => {
-    if (!supabase || !user || !hasPendingPayment) return undefined;
+    if (!supabase || !user || (!hasPendingPayment && !hasPaidKundaliAwaitingReport)) return undefined;
+    const intervalMs = hasPendingPayment ? 10000 : 15000;
     const timer = window.setInterval(() => {
       setRefreshTick(v => v + 1);
-    }, 10000);
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [user, hasPendingPayment]);
+  }, [user, hasPendingPayment, hasPaidKundaliAwaitingReport]);
 
   const quickCode = quickResult?.order_code || '';
   const quickResPhone = quickResult?.customer?.phone || '';
   const quickPaid = quickResult?.payment_status === 'paid';
+  const quickKundaliPendingReport = Boolean(
+    quickPaid
+    && Array.isArray(quickResult?.items)
+    && quickResult.items.some(item => item?.type === 'kundali')
+    && !quickResult?.customer?.hasKundaliReport
+    && !quickResult?.customer?.kundaliReportPath
+  );
 
   useEffect(() => {
-    if (!supabase || !quickCode || !quickResPhone || quickPaid) return undefined;
+    if (!supabase || !quickCode || !quickResPhone || (quickPaid && !quickKundaliPendingReport)) return undefined;
     let cancelled = false;
+    const intervalMs = quickPaid ? 12000 : 6000;
     const timer = window.setInterval(async () => {
       try {
         const { data } = await supabase.rpc('track_my_booking', {
@@ -372,12 +396,12 @@ export default function MyBookingsPage({ onOpenAuth, onNavigatePooja }) {
       } catch {
         // Ignore transient poll error
       }
-    }, 6000);
+    }, intervalMs);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [quickCode, quickResPhone, quickPaid]);
+  }, [quickCode, quickResPhone, quickPaid, quickKundaliPendingReport]);
 
   const handleSubmitBookingReview = async (event) => {
     event.preventDefault();

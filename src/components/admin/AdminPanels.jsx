@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react';
 import {
   AlertCircle, ArrowDownRight, ArrowUpRight, Bell, BookOpen, CalendarDays, Check, Compass,
-  ChevronDown, CircleDollarSign, Copy, Download, Eye, EyeOff, FilePlus2, Gem,
+  ChevronDown, CircleDollarSign, Copy, Download, Eye, EyeOff, FilePlus2, FileText, Gem,
   Hourglass, LibraryBig, Mail, MessageCircle, Package, Pencil, Plus, RefreshCw, Save,
-  Flame, Megaphone, ShoppingBag, Smartphone, Star, Trash2, TrendingUp, X
+  Flame, Megaphone, ShoppingBag, Smartphone, Star, Trash2, TrendingUp, Upload, X
 } from 'lucide-react';
 import { PRODUCT_IMAGE_OPTIONS } from '../../data/productImageOptions';
 import { getBasicKundaliPreview } from '../../data/panchang';
@@ -262,17 +262,17 @@ export function OverviewPanel({
             )}
             {liveMeta.bellRinging && liveMeta.onStopAlertSound && (
               <button type="button" onClick={liveMeta.onStopAlertSound} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#EF4444] px-3 py-2 text-xs font-extrabold text-white shadow-md animate-pulse hover:bg-[#DC2626]">
-                <span>🔕 Stop Bell (10s)</span>
+                <span>🔕 Stop Bell</span>
               </button>
             )}
             {liveMeta.onToggleSoundAlerts && (
-              <button type="button" onClick={liveMeta.onToggleSoundAlerts} className={SECONDARY_BUTTON}>
-                <span>{liveMeta.soundAlertsEnabled ? '🔊 Bell Sound ON (10s)' : '🔇 Sound Muted'}</span>
+              <button type="button" onClick={liveMeta.onToggleSoundAlerts} className={SECONDARY_BUTTON} title="Tap to mute or unmute booking bell sound">
+                <span>{liveMeta.soundAlertsEnabled ? '🔊 Sound: ON (Tap to Mute)' : '🔇 Sound: OFF (Tap to Enable)'}</span>
               </button>
             )}
             {liveMeta.onTestAlertSound && (
-              <button type="button" onClick={liveMeta.onTestAlertSound} className={SECONDARY_BUTTON}>
-                <span>Test Bell (10s)</span>
+              <button type="button" onClick={liveMeta.onTestAlertSound} className={PRIMARY_BUTTON}>
+                <span>🔔 Test Bell (12s)</span>
               </button>
             )}
             {liveMeta.onRefreshBookings && (
@@ -522,7 +522,10 @@ export function BookingsPanel({
   onStatusChange,
   onPaymentStatusChange,
   onSendRatingEmail,
-  onSendBillEmail
+  onSendBillEmail,
+  onUploadKundaliReport,
+  onRemoveKundaliReport,
+  onPreviewKundaliReport
 }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const query = search.trim().toLowerCase();
@@ -606,6 +609,12 @@ export function BookingsPanel({
                       `Tithi & Yoga: ${kundaliPreview.paksha} ${kundaliPreview.tithi}, ${kundaliPreview.yoga}`
                     ].join('\n')
                   : `Namaste ${customer.name || ''}, your puja booking ${booking.order_code} for ${customer.date || 'your selected date'} is now ${booking.status === 'new' ? 'pending confirmation' : booking.status}.${breakdown.hasPuja && breakdown.balanceOnPoojaDay > 0 ? ` Advance: Rs.${breakdown.payableNow}, Balance on Pooja Day: Rs.${breakdown.balanceOnPoojaDay}.` : ''}`;
+                const hasKundaliReport = Boolean(customer.kundaliReportPath || customer.hasKundaliReport);
+                const myBookingsUrl = `${window.location.origin}/my-bookings`;
+                const kundaliReadyMessage = `प्रणाम ${customer.name || ''} जी,\n\nआपकी वैदिक कुंडली रिपोर्ट (${booking.order_code}) तैयार होकर वेबसाइट पर अपलोड कर दी गई है।\n\nडाउनलोड करने के लिए नीचे दिए लिंक पर जाकर अपना Booking Code (${booking.order_code}) और मोबाइल नंबर डालें:\n${myBookingsUrl}\n\n— आचार्य अंकित मिश्रा (+91 9410202087)`;
+                const customerUpdateEmailHref = customer.email
+                  ? `mailto:${customer.email}?subject=${encodeURIComponent(`🙏 ${hasKundali ? 'Kundali' : 'Booking'} Update — ${booking.order_code}`)}&body=${encodeURIComponent(hasKundali && hasKundaliReport ? kundaliReadyMessage : `${message}\n\nTrack booking: ${myBookingsUrl}\n\n— आचार्य अंकित मिश्रा (+91 9410202087)`)}`
+                  : '';
                 return (
                   <article key={booking.id} className="rounded-2xl border border-[#E4D4B8] bg-[#FBF3E5] p-4 sm:p-5">
                     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -678,6 +687,88 @@ export function BookingsPanel({
                             </p>
                           </div>
                         </div>
+                        {hasKundali && onUploadKundaliReport && (
+                          <div className="mt-3 rounded-xl border border-[#D6A13C]/70 bg-[#FFF8EC] p-3 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="flex items-center gap-1.5 font-bold text-[#7A1E2D]">
+                                  <FileText className="h-3.5 w-3.5 shrink-0 text-[#A83200]" />
+                                  <span>Kundali Report (Devotee Download)</span>
+                                </p>
+                                {hasKundaliReport ? (
+                                  <p className="mt-0.5 truncate text-[11px] font-medium text-[#166534]">
+                                    ✓ Uploaded: <strong>{customer.kundaliReportName || 'Kundali-Report.pdf'}</strong>
+                                    {customer.kundaliReportUploadedAt && ` · ${new Date(customer.kundaliReportUploadedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}`}
+                                  </p>
+                                ) : (
+                                  <p className="mt-0.5 text-[11px] text-[#765D64]">
+                                    PDF / JPG / PNG अपलोड करें — पेमेंट कन्फर्म यजमान My Bookings व Kundali पेज से डाउनलोड कर सकेंगे।
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {hasKundaliReport && onPreviewKundaliReport && (
+                                  <button
+                                    type="button"
+                                    disabled={saving === 'Preview Kundali report'}
+                                    onClick={() => onPreviewKundaliReport(booking)}
+                                    className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#166534]/40 bg-[#DCFCE7] px-2.5 text-[11px] font-bold text-[#166534] hover:bg-[#BBF7D0] disabled:opacity-50"
+                                  >
+                                    <Download className="h-3 w-3" /> View / PDF
+                                  </button>
+                                )}
+                                <label className={`inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg bg-[#A83200] px-2.5 text-[11px] font-bold text-white hover:bg-[#8C2700] ${saving === 'Upload Kundali report' ? 'pointer-events-none opacity-60' : ''}`}>
+                                  <Upload className="h-3 w-3" />
+                                  <span>{saving === 'Upload Kundali report' ? 'Uploading…' : (hasKundaliReport ? 'Replace File' : 'Upload PDF / Image')}</span>
+                                  <input
+                                    type="file"
+                                    accept=".pdf,image/jpeg,image/png,image/webp,application/pdf"
+                                    className="hidden"
+                                    disabled={saving === 'Upload Kundali report'}
+                                    onChange={(event) => {
+                                      const selected = event.target.files?.[0];
+                                      event.target.value = '';
+                                      if (selected) onUploadKundaliReport(booking, selected);
+                                    }}
+                                  />
+                                </label>
+                                {hasKundaliReport && onRemoveKundaliReport && (
+                                  <button
+                                    type="button"
+                                    disabled={saving === 'Remove Kundali report'}
+                                    onClick={() => onRemoveKundaliReport(booking)}
+                                    className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-300 bg-white px-2 text-[11px] font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                                    title="Remove report"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            {hasKundaliReport && (waPhone || customer.email) && (
+                              <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[#E4D4B8] pt-2">
+                                {waPhone && (
+                                  <a
+                                    href={`https://wa.me/${waPhone}?text=${encodeURIComponent(kundaliReadyMessage)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#166534] px-2.5 text-[11px] font-bold text-white hover:bg-[#15803D]"
+                                  >
+                                    <MessageCircle className="h-3 w-3" /> WA: Report Ready Link
+                                  </a>
+                                )}
+                                {customer.email && (
+                                  <a
+                                    href={`mailto:${customer.email}?subject=${encodeURIComponent(`✅ आपकी कुंडली रिपोर्ट तैयार है — ${booking.order_code}`)}&body=${encodeURIComponent(kundaliReadyMessage)}`}
+                                    className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#7A1E2D]/35 bg-white px-2.5 text-[11px] font-bold text-[#7A1E2D] hover:bg-[#F5E9D1]"
+                                  >
+                                    <Mail className="h-3 w-3" /> Email Report Link
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div className="flex flex-col gap-2 xl:w-56">
                         <label className="text-[10px] font-bold text-[#765D64]">
@@ -733,6 +824,14 @@ export function BookingsPanel({
                           </div>
                         ) : (
                           <span className="rounded-xl border border-[#E4D4B8] px-3 py-2 text-center text-[10px] text-[#90777D]">Phone number missing</span>
+                        )}
+                        {customerUpdateEmailHref && (
+                          <a
+                            href={customerUpdateEmailHref}
+                            className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[#7A1E2D]/35 bg-white px-3 text-[11px] font-bold text-[#7A1E2D] hover:bg-[#F5E9D1]"
+                          >
+                            <Mail className="h-3.5 w-3.5" /> Email Customer
+                          </a>
                         )}
                         {['confirmed', 'completed'].includes(booking.status) && booking.review_token && (() => {
                           const reviewUrl = `${window.location.origin}/?rate=${encodeURIComponent(booking.order_code)}&token=${encodeURIComponent(booking.review_token)}#reviews-section`;

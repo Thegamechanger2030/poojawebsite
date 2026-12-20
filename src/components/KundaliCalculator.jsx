@@ -19,6 +19,7 @@ import { getBasicKundaliPreview } from '../data/panchang';
 import { getKundaliOptions } from '../utils/kundaliPricing';
 import { buildCustomerPaymentReceiptWhatsAppUrl, downloadCalendarReminderIcs } from '../utils/bookingReminder';
 import LiveCountdownBadge from './LiveCountdownBadge';
+import KundaliReportBox from './KundaliReportBox';
 import UpiQrCode from './UpiQrCode';
 import { useAuth } from '../context/AuthContext';
 import { useSiteContent } from '../context/SiteContentContext';
@@ -112,10 +113,11 @@ function normalizePhone(phone) {
   return digits;
 }
 
-function PaidKundaliCard({ booking, defaultFee = 101 }) {
+function PaidKundaliCard({ booking, defaultFee = 101, showReport = true }) {
   const c = booking?.customer || {};
   const preview = getBasicKundaliPreview(c.dob, c.tob);
-  if (!preview) return null;
+  const hasReport = Boolean(c.hasKundaliReport || c.kundaliReportPath);
+  if (!preview && !hasReport) return null;
   const paidFee = Number(booking?.paid_amount || booking?.total || defaultFee);
 
   return (
@@ -133,12 +135,15 @@ function PaidKundaliCard({ booking, defaultFee = 101 }) {
         {c.name} · {c.dob} · {c.tob} · {c.pob}
       </p>
       <LiveCountdownBadge booking={booking} compact />
-      <div className="grid grid-cols-1 gap-1.5 text-[11px] sm:grid-cols-2">
-        <div><span className="text-stone-500">चन्द्र राशि:</span> <strong>{preview.moonRashiHindi}</strong> ({preview.moonRashiEnglish})</div>
-        <div><span className="text-stone-500">जन्म नक्षत्र:</span> <strong>{preview.nakshatra}</strong> (चरण {preview.pada})</div>
-        <div><span className="text-stone-500">सूर्य राशि:</span> <strong>{preview.sunRashiHindi}</strong></div>
-        <div><span className="text-stone-500">तिथि व योग:</span> <strong>{preview.paksha} {preview.tithi}</strong> · {preview.yoga}</div>
-      </div>
+      {preview && (
+        <div className="grid grid-cols-1 gap-1.5 text-[11px] sm:grid-cols-2">
+          <div><span className="text-stone-500">चन्द्र राशि:</span> <strong>{preview.moonRashiHindi}</strong> ({preview.moonRashiEnglish})</div>
+          <div><span className="text-stone-500">जन्म नक्षत्र:</span> <strong>{preview.nakshatra}</strong> (चरण {preview.pada})</div>
+          <div><span className="text-stone-500">सूर्य राशि:</span> <strong>{preview.sunRashiHindi}</strong></div>
+          <div><span className="text-stone-500">तिथि व योग:</span> <strong>{preview.paksha} {preview.tithi}</strong> · {preview.yoga}</div>
+        </div>
+      )}
+      {showReport && <KundaliReportBox booking={{ payment_status: 'paid', ...booking }} compact />}
     </div>
   );
 }
@@ -402,9 +407,10 @@ function InstantKundaliPaymentBox({
   const receiptOrderId = receipt?.orderId || '';
   const receiptPhone = receipt?.phone || '';
   const receiptPaidOnline = Boolean(receipt?.paidOnline);
+  const receiptHasReport = Boolean(receipt?.hasKundaliReport);
 
   const checkLiveUnlockStatus = async ({ silent = false } = {}) => {
-    if (!supabase || !receiptOrderId || !receiptPhone || receiptPaidOnline) return;
+    if (!supabase || !receiptOrderId || !receiptPhone || (receiptPaidOnline && receiptHasReport)) return;
     if (!silent) setCheckingStatus(true);
     try {
       const { data, error: rpcError } = await supabase.rpc('track_my_booking', {
@@ -414,13 +420,17 @@ function InstantKundaliPaymentBox({
       if (rpcError) throw rpcError;
       if (data?.found && data?.booking?.payment_status === 'paid') {
         const b = data.booking;
+        const hasReport = Boolean(b.customer?.hasKundaliReport || b.customer?.kundaliReportPath);
         setReceipt(current => {
           if (!current) return current;
           const next = {
             ...current,
             paidOnline: true,
             paidAt: b.paid_at || current.paidAt || new Date().toISOString(),
-            upiTxnRef: b.razorpay_payment_id || b.customer?.upiTxnRef || current.upiTxnRef
+            upiTxnRef: b.razorpay_payment_id || b.customer?.upiTxnRef || current.upiTxnRef,
+            hasKundaliReport: hasReport,
+            kundaliReportName: b.customer?.kundaliReportName || current.kundaliReportName || '',
+            kundaliReportUploadedAt: b.customer?.kundaliReportUploadedAt || current.kundaliReportUploadedAt || ''
           };
           saveActiveKundaliSession({
             source: sessionSource,
@@ -439,7 +449,7 @@ function InstantKundaliPaymentBox({
   };
 
   useEffect(() => {
-    if (!supabase || !receiptOrderId || !receiptPhone || receiptPaidOnline) return undefined;
+    if (!supabase || !receiptOrderId || !receiptPhone || (receiptPaidOnline && receiptHasReport)) return undefined;
     let cancelled = false;
     const poll = async () => {
       try {
@@ -449,13 +459,17 @@ function InstantKundaliPaymentBox({
         });
         if (!cancelled && data?.found && data?.booking?.payment_status === 'paid') {
           const b = data.booking;
+          const hasReport = Boolean(b.customer?.hasKundaliReport || b.customer?.kundaliReportPath);
           setReceipt(current => {
             if (!current) return current;
             const next = {
               ...current,
               paidOnline: true,
               paidAt: b.paid_at || current.paidAt || new Date().toISOString(),
-              upiTxnRef: b.razorpay_payment_id || b.customer?.upiTxnRef || current.upiTxnRef
+              upiTxnRef: b.razorpay_payment_id || b.customer?.upiTxnRef || current.upiTxnRef,
+              hasKundaliReport: hasReport,
+              kundaliReportName: b.customer?.kundaliReportName || current.kundaliReportName || '',
+              kundaliReportUploadedAt: b.customer?.kundaliReportUploadedAt || current.kundaliReportUploadedAt || ''
             };
             saveActiveKundaliSession({
               source: sessionSource,
@@ -474,7 +488,7 @@ function InstantKundaliPaymentBox({
       if (document.visibilityState !== 'hidden') poll();
     };
     poll();
-    const interval = window.setInterval(poll, 5000);
+    const interval = window.setInterval(poll, receiptPaidOnline ? 12000 : 5000);
     window.addEventListener('focus', onWake);
     document.addEventListener('visibilitychange', onWake);
     return () => {
@@ -483,11 +497,12 @@ function InstantKundaliPaymentBox({
       window.removeEventListener('focus', onWake);
       document.removeEventListener('visibilitychange', onWake);
     };
-  }, [onBookingCreated, receiptOrderId, receiptPaidOnline, receiptPhone, requestDetails, sessionSource]);
+  }, [onBookingCreated, receiptHasReport, receiptOrderId, receiptPaidOnline, receiptPhone, requestDetails, sessionSource]);
 
   if (receipt) {
     const receiptBookingObj = {
       order_code: receipt.orderId,
+      payment_status: receipt.paidOnline ? 'paid' : 'pending_verification',
       items: receipt.items,
       total: receipt.feeAmount,
       paid_amount: receipt.feeAmount,
@@ -499,7 +514,10 @@ function InstantKundaliPaymentBox({
         dob: receipt.dob,
         tob: receipt.tob,
         pob: receipt.pob,
-        kundaliDeliveryMode: receipt.isPanditWhatsapp ? 'whatsapp_pandit_7days' : 'whatsapp_instant_6hr'
+        kundaliDeliveryMode: receipt.isPanditWhatsapp ? 'whatsapp_pandit_7days' : 'whatsapp_instant_6hr',
+        hasKundaliReport: Boolean(receipt.hasKundaliReport),
+        kundaliReportName: receipt.kundaliReportName || '',
+        kundaliReportUploadedAt: receipt.kundaliReportUploadedAt || ''
       }
     };
     const confirmedWaHref = buildCustomerPaymentReceiptWhatsAppUrl(receiptBookingObj);
@@ -555,7 +573,8 @@ function InstantKundaliPaymentBox({
               </button>
             </div>
           </div>
-          {!receipt.isPanditWhatsapp && <PaidKundaliCard booking={receiptBookingObj} defaultFee={kundaliOptions[0].price} />}
+          <KundaliReportBox booking={receiptBookingObj} compact />
+          {!receipt.isPanditWhatsapp && <PaidKundaliCard booking={receiptBookingObj} defaultFee={kundaliOptions[0].price} showReport={false} />}
         </div>
       );
     }
@@ -908,6 +927,18 @@ export default function KundaliCalculator({
     loadPaidKundalis();
     return () => { active = false; };
   }, [user, refreshTick]);
+
+  const hasAwaitingKundaliReport = paidKundalis.some(
+    row => !row.customer?.kundaliReportPath && !row.customer?.hasKundaliReport
+  );
+
+  useEffect(() => {
+    if (!supabase || !user || !hasAwaitingKundaliReport) return undefined;
+    const timer = window.setInterval(() => {
+      setRefreshTick(v => v + 1);
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [user, hasAwaitingKundaliReport]);
 
   const visiblePaidKundalis = (() => {
     if (!user) return [];

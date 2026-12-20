@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase';
 import { useSiteContent } from '../context/SiteContentContext';
 import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
 import { getBookingPaymentBreakdown } from '../utils/bookingPayment';
+import { downloadKundaliReport } from '../utils/kundaliReportDownload';
 import {
   BookingsPanel, LibraryPanel, OverviewPanel, ProductsPanel,
   PoojaServicesPanel, ReviewsPanel, ServiceCatalogPanel, SiteUpdatesPanel
@@ -443,10 +444,46 @@ export default function AdminDashboard() {
   ));
   const [lastSyncAt, setLastSyncAt] = useState('');
   const [syncingBookings, setSyncingBookings] = useState(false);
-  const [soundAlertsEnabled, setSoundAlertsEnabled] = useState(true);
+  const [soundAlertsEnabled, setSoundAlertsEnabled] = useState(() => {
+    try {
+      return window.localStorage.getItem('mrr-admin-sound-alerts') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [bellRinging, setBellRinging] = useState(false);
   const knownBookingStatesRef = useRef(new Map());
-  const bellTimersRef = useRef({ intervalId: null, timeoutId: null, ctx: null });
+  const bellTimersRef = useRef({ intervalId: null, timeoutId: null });
+  const sharedAudioCtxRef = useRef(null);
+
+  const ensureUnlockedAudioCtx = useCallback(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!sharedAudioCtxRef.current || sharedAudioCtxRef.current.state === 'closed') {
+        sharedAudioCtxRef.current = new AudioCtx();
+      }
+      const ctx = sharedAudioCtxRef.current;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAdmin || typeof document === 'undefined') return undefined;
+    const unlock = () => { ensureUnlockedAudioCtx(); };
+    document.addEventListener('pointerdown', unlock, { passive: true });
+    document.addEventListener('keydown', unlock, { passive: true });
+    return () => {
+      document.removeEventListener('pointerdown', unlock);
+      document.removeEventListener('keydown', unlock);
+    };
+  }, [ensureUnlockedAudioCtx, isAdmin]);
 
   const stopAlertChime = useCallback(() => {
     const refs = bellTimersRef.current;
@@ -458,21 +495,15 @@ export default function AdminDashboard() {
       window.clearTimeout(refs.timeoutId);
       refs.timeoutId = null;
     }
-    if (refs.ctx) {
-      refs.ctx.close().catch(() => {});
-      refs.ctx = null;
-    }
     setBellRinging(false);
   }, []);
 
-  const playAlertChime = useCallback((durationSeconds = 11) => {
+  const playAlertChime = useCallback((durationSeconds = 12) => {
     if (typeof window === 'undefined') return;
     stopAlertChime();
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      bellTimersRef.current.ctx = ctx;
+      const ctx = ensureUnlockedAudioCtx();
+      if (!ctx) return;
       setBellRinging(true);
 
       const triggerRing = () => {
@@ -483,29 +514,35 @@ export default function AdminDashboard() {
         [660, 880, 1046.5, 880].forEach((freq, idx) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          osc.type = 'sine';
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
           osc.frequency.setValueAtTime(freq, now + idx * 0.16);
           gain.gain.setValueAtTime(0.001, now + idx * 0.16);
-          gain.gain.exponentialRampToValueAtTime(0.24, now + idx * 0.16 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.34);
+          gain.gain.exponentialRampToValueAtTime(0.28, now + idx * 0.16 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.36);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now + idx * 0.16);
-          osc.stop(now + idx * 0.16 + 0.36);
+          osc.stop(now + idx * 0.16 + 0.38);
         });
       };
 
       triggerRing();
-      bellTimersRef.current.intervalId = window.setInterval(triggerRing, 1050);
+      bellTimersRef.current.intervalId = window.setInterval(triggerRing, 1000);
       bellTimersRef.current.timeoutId = window.setTimeout(() => {
         stopAlertChime();
-      }, Math.max(10, Number(durationSeconds) || 11) * 1000);
+      }, Math.max(10, Number(durationSeconds) || 12) * 1000);
     } catch {
       setBellRinging(false);
     }
-  }, [stopAlertChime]);
+  }, [ensureUnlockedAudioCtx, stopAlertChime]);
 
-  useEffect(() => () => stopAlertChime(), [stopAlertChime]);
+  useEffect(() => () => {
+    stopAlertChime();
+    if (sharedAudioCtxRef.current && sharedAudioCtxRef.current.state !== 'closed') {
+      sharedAudioCtxRef.current.close().catch(() => {});
+      sharedAudioCtxRef.current = null;
+    }
+  }, [stopAlertChime]);
 
   const serviceRecords = useMemo(
     () => mergeCatalogRows(content.pujas || [], databaseServices, serviceRecordFromContent),
@@ -539,9 +576,15 @@ export default function AdminDashboard() {
       if (event === 'PASSWORD_RECOVERY') {
         setRecoveryMode(true);
       }
-      setSession(nextSession);
-      setAdminChecked(!nextSession);
-      setIsAdmin(false);
+      setSession(prev => {
+        const prevUid = prev?.user?.id || '';
+        const nextUid = nextSession?.user?.id || '';
+        if (prevUid !== nextUid) {
+          setAdminChecked(!nextSession);
+          setIsAdmin(false);
+        }
+        return nextSession;
+      });
       setAuthError('');
     });
 
@@ -551,8 +594,10 @@ export default function AdminDashboard() {
     };
   }, []);
 
+  const sessionUserId = session?.user?.id || '';
+
   useEffect(() => {
-    if (!session || !supabase) return undefined;
+    if (!sessionUserId || !supabase) return undefined;
     let active = true;
 
     async function checkAdminAccess() {
@@ -560,7 +605,7 @@ export default function AdminDashboard() {
       const { data, error } = await supabase
         .from('admin_users')
         .select('user_id')
-        .eq('user_id', session.user.id)
+        .eq('user_id', sessionUserId)
         .maybeSingle();
       if (!active) return;
       setAdminChecked(true);
@@ -585,7 +630,7 @@ export default function AdminDashboard() {
       }
     });
     return () => { active = false; };
-  }, [session]);
+  }, [sessionUserId]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -698,7 +743,12 @@ export default function AdminDashboard() {
     const bodyText = `${customerName} · ${amountText}${utrText}`;
 
     if (soundAlertsEnabled) {
-      playAlertChime();
+      playAlertChime(12);
+    }
+    try {
+      navigator.vibrate?.([300, 150, 300, 150, 300]);
+    } catch {
+      // Ignore unsupported vibrate
     }
     setToast({
       type: 'success',
@@ -1135,6 +1185,114 @@ export default function AdminDashboard() {
     }
   };
 
+  const uploadKundaliReport = async (booking, file) => {
+    if (!supabase || !booking?.id || !file) return;
+    const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
+    const ext = String(file.name || '').split('.').pop()?.toLowerCase() || '';
+    const allowedExt = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
+    if (!allowedTypes.has(file.type) && !allowedExt.has(ext)) {
+      showError('Invalid file format', new Error('केवल PDF, JPG, PNG या WEBP फ़ाइल ही अपलोड करें।'));
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      showError('File too large', new Error('फ़ाइल का आकार 25 MB से कम होना चाहिए।'));
+      return;
+    }
+
+    const safeName = (file.name || `kundali-report.${ext || 'pdf'}`)
+      .replace(/[^a-zA-Z0-9._-]+/g, '-')
+      .replace(/-+/g, '-')
+      .slice(-80);
+    const storagePath = `${booking.order_code}/${Date.now()}-${safeName}`;
+    const previousPath = booking.customer?.kundaliReportPath || '';
+
+    setSavingAction('Upload Kundali report');
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from('kundali-reports')
+        .upload(storagePath, file, {
+          upsert: true,
+          contentType: file.type || (ext === 'pdf' ? 'application/pdf' : undefined)
+        });
+      if (uploadError) throw uploadError;
+
+      const nextCustomer = {
+        ...(booking.customer || {}),
+        kundaliReportPath: storagePath,
+        kundaliReportName: file.name || safeName,
+        kundaliReportUploadedAt: new Date().toISOString()
+      };
+      const { error: updateError } = await supabase
+        .from('bookings')
+        .update({ customer: nextCustomer })
+        .eq('id', booking.id);
+      if (updateError) {
+        await supabase.storage.from('kundali-reports').remove([storagePath]);
+        throw updateError;
+      }
+
+      if (previousPath && previousPath !== storagePath) {
+        await supabase.storage.from('kundali-reports').remove([previousPath]);
+      }
+
+      setBookings(current => current.map(item => (
+        item.id === booking.id ? { ...item, customer: nextCustomer } : item
+      )));
+      setToast({
+        type: 'success',
+        title: 'Kundali report uploaded',
+        message: `${file.name || safeName} अब यजमान के My Bookings / Kundali पेज पर डाउनलोड के लिए उपलब्ध है।`
+      });
+    } catch (error) {
+      showError('Kundali upload failed', error);
+    } finally {
+      setSavingAction('');
+    }
+  };
+
+  const removeKundaliReport = (booking) => requestConfirmation({
+    title: 'कुंडली रिपोर्ट हटाएँ? / Remove Kundali report?',
+    message: `${booking.order_code} से अपलोड की गई कुंडली रिपोर्ट स्थायी रूप से हटाई जाएगी।`,
+    danger: true,
+    confirmLabel: 'हटाएँ / Remove',
+    actionLabel: 'Remove Kundali report',
+    successTitle: 'Kundali report removed',
+    action: async () => {
+      const currentCustomer = { ...(booking.customer || {}) };
+      const existingPath = currentCustomer.kundaliReportPath;
+      delete currentCustomer.kundaliReportPath;
+      delete currentCustomer.kundaliReportName;
+      delete currentCustomer.kundaliReportUploadedAt;
+
+      const { error: updateError } = await supabase
+        .from('bookings')
+        .update({ customer: currentCustomer })
+        .eq('id', booking.id);
+      if (updateError) throw updateError;
+
+      if (existingPath) {
+        await supabase.storage.from('kundali-reports').remove([existingPath]);
+      }
+      setBookings(current => current.map(item => (
+        item.id === booking.id ? { ...item, customer: currentCustomer } : item
+      )));
+    }
+  });
+
+  const previewKundaliReport = async (booking) => {
+    setSavingAction('Preview Kundali report');
+    try {
+      await downloadKundaliReport({
+        orderCode: booking.order_code,
+        phone: booking.customer?.phone || ''
+      });
+    } catch (error) {
+      showError('Report download failed', error);
+    } finally {
+      setSavingAction('');
+    }
+  };
+
   const deleteService = (record) => requestConfirmation({
     title: 'पूजा सेवा हटाएँ? / Delete Pooja service?',
     message: `“${record.name}” को डेटाबेस से स्थायी रूप से हटाया जाएगा।`,
@@ -1387,12 +1545,17 @@ export default function AdminDashboard() {
     onToggleSoundAlerts: () => {
       setSoundAlertsEnabled(prev => {
         const next = !prev;
-        if (next) playAlertChime(10);
+        try {
+          window.localStorage.setItem('mrr-admin-sound-alerts', String(next));
+        } catch {
+          // Ignore storage error
+        }
+        if (next) playAlertChime(12);
         else stopAlertChime();
         return next;
       });
     },
-    onTestAlertSound: () => playAlertChime(10),
+    onTestAlertSound: () => playAlertChime(12),
     onStopAlertSound: stopAlertChime,
     lastSyncAt,
     syncingBookings,
@@ -1401,7 +1564,7 @@ export default function AdminDashboard() {
 
   const visiblePanel = {
     overview: <OverviewPanel bookings={bookings} products={productRecords} libraryEntries={libraryEntries} services={serviceRecords} onNavigate={setActiveView} onConfirmBooking={booking => updateBookingStatus(booking, 'confirmed')} onMarkPaid={booking => updateBookingPaymentStatus(booking, 'paid')} onRestock={restockProduct} liveMeta={liveMeta} />,
-    bookings: <BookingsPanel bookings={bookings} hasMoreBookings={hasMoreBookings} onLoadMoreBookings={loadMoreBookings} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onPaymentStatusChange={updateBookingPaymentStatus} onSendRatingEmail={booking => executeAction('Send rating email', () => sendRatingInviteEmail(booking), 'Rating link processed')} onSendBillEmail={handleManualSendBillEmail} />,
+    bookings: <BookingsPanel bookings={bookings} hasMoreBookings={hasMoreBookings} onLoadMoreBookings={loadMoreBookings} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onPaymentStatusChange={updateBookingPaymentStatus} onSendRatingEmail={booking => executeAction('Send rating email', () => sendRatingInviteEmail(booking), 'Rating link processed')} onSendBillEmail={handleManualSendBillEmail} onUploadKundaliReport={uploadKundaliReport} onRemoveKundaliReport={removeKundaliReport} onPreviewKundaliReport={previewKundaliReport} />,
     poojas: <PoojaServicesPanel records={serviceRecords} search={globalSearch} saving={savingAction.includes('Save Pooja') || savingAction.includes('Delete Pooja')} onSave={saveService} onDelete={deleteService} />,
     services: <ServiceCatalogPanel records={content.services || []} search={globalSearch} saving={savingAction.includes('Save service') || savingAction.includes('Delete service')} onSave={saveServiceCatalog} onDelete={deleteServiceCatalogItem} />,
     library: <LibraryPanel entries={libraryEntries} search={globalSearch} saving={savingAction.includes('library') || savingAction.includes('Shlok') || savingAction.includes('popularity')} onSave={saveLibraryEntry} onDelete={deleteLibraryEntry} onTogglePopular={togglePopular} onSetDailyShlok={setDailyShlok} />,
