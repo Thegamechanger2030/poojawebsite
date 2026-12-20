@@ -13,6 +13,7 @@ import {
   downloadCalendarReminderIcs,
   getBookingTrackerInfo
 } from '../utils/bookingReminder';
+import LiveCountdownBadge from './LiveCountdownBadge';
 import { runRazorpayCheckout } from '../utils/razorpay';
 
 const STATUS_BADGE = {
@@ -107,6 +108,7 @@ function BookingTrackerCard({
               Save Reminder (.ics)
             </button>
           </div>
+          <LiveCountdownBadge booking={booking} className="w-full justify-between sm:w-auto" />
         </div>
       )}
 
@@ -128,6 +130,14 @@ function BookingTrackerCard({
               <p className="font-semibold text-stone-900">
                 Birth Details: {customer.dob} · {customer.tob} · {customer.pob}
               </p>
+              {(customer.address || customer.pincode) && (
+                <p className="flex items-start gap-1.5 text-[11px] text-stone-800">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A83200]" />
+                  <span>
+                    Delivery Address: <strong>{customer.address || [customer.house, customer.locality, customer.city, customer.state, customer.pincode].filter(Boolean).join(', ')}</strong>
+                  </span>
+                </p>
+              )}
               {tracker.hasPanditWhatsappKundali ? (
                 <p className="text-[11px] font-medium text-amber-900">
                   Acharya Ankit Mishra · Non-AI Hand-Analyzed Kundali · WhatsApp in Min 7 Days
@@ -330,6 +340,44 @@ export default function MyBookingsPage({ onOpenAuth, onNavigatePooja }) {
     fetchMyBookings();
     return () => { active = false; };
   }, [user, refreshTick]);
+
+  const hasPendingPayment = bookings.some(
+    b => b.status !== 'cancelled' && b.payment_status !== 'paid'
+  );
+
+  useEffect(() => {
+    if (!supabase || !user || !hasPendingPayment) return undefined;
+    const timer = window.setInterval(() => {
+      setRefreshTick(v => v + 1);
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [user, hasPendingPayment]);
+
+  const quickCode = quickResult?.order_code || '';
+  const quickResPhone = quickResult?.customer?.phone || '';
+  const quickPaid = quickResult?.payment_status === 'paid';
+
+  useEffect(() => {
+    if (!supabase || !quickCode || !quickResPhone || quickPaid) return undefined;
+    let cancelled = false;
+    const timer = window.setInterval(async () => {
+      try {
+        const { data } = await supabase.rpc('track_my_booking', {
+          p_order_code: quickCode,
+          p_phone: quickResPhone
+        });
+        if (!cancelled && data?.found && data?.booking) {
+          setQuickResult(data.booking);
+        }
+      } catch {
+        // Ignore transient poll error
+      }
+    }, 6000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [quickCode, quickResPhone, quickPaid]);
 
   const handleSubmitBookingReview = async (event) => {
     event.preventDefault();

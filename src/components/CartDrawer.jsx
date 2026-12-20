@@ -7,6 +7,7 @@ import { calculateOrderPaymentBreakdown } from '../utils/bookingPayment';
 import { buildCustomerPaymentReceiptWhatsAppUrl, downloadCalendarReminderIcs } from '../utils/bookingReminder';
 import { runRazorpayCheckout } from '../utils/razorpay';
 import ProductImage from './ProductImage';
+import UpiQrCode from './UpiQrCode';
 
 function getTodayInIndia() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -901,27 +902,13 @@ export default function CartDrawer({
                   </button>
                 )}
                 {upiPayment?.upiId ? (
-                  <>
-                    <p className="text-[11px] text-stone-600">
-                      Or pay directly via UPI to: <strong>{upiPayment.payeeName || 'Maa Rajrajeshwari Puja'}</strong>
-                    </p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2">
-                      <span className="font-mono text-xs font-bold text-rose-950">{upiPayment.upiId}</span>
-                      <button
-                        type="button"
-                        onClick={() => navigator.clipboard?.writeText(upiPayment.upiId)}
-                        className="rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-950 hover:bg-amber-100"
-                      >
-                        Copy UPI ID
-                      </button>
-                    </div>
-                    <a
-                      href={`upi://pay?pa=${encodeURIComponent(upiPayment.upiId)}&pn=${encodeURIComponent(upiPayment.payeeName || 'Maa Rajrajeshwari Puja')}&am=${encodeURIComponent(String(confirmedBreakdown?.payableNow ?? confirmedOrder.total))}&cu=INR&tn=${encodeURIComponent(`Order ${confirmedOrder.orderId}`)}`}
-                      className="inline-flex w-full items-center justify-center rounded-full border border-amber-500 bg-amber-50 py-2 text-xs font-bold text-rose-950 hover:bg-amber-100"
-                    >
-                      Open UPI App to Pay ₹{Number(confirmedBreakdown?.payableNow ?? confirmedOrder.total).toLocaleString('en-IN')}
-                    </a>
-                  </>
+                  <UpiQrCode
+                    upiId={upiPayment.upiId}
+                    payeeName={upiPayment.payeeName || 'Maa Rajrajeshwari Puja'}
+                    amount={Number(confirmedBreakdown?.payableNow ?? confirmedOrder.total)}
+                    note={`Order ${confirmedOrder.orderId}`}
+                    title={`Or Pay via Direct UPI (${upiPayment.payeeName || 'Maa Rajrajeshwari Puja'})`}
+                  />
                 ) : (
                   <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-950">
                     ₹{Number(confirmedBreakdown?.payableNow ?? confirmedOrder.total).toLocaleString('en-IN')} के UPI / QR भुगतान के लिए नीचे दिए WhatsApp बटन पर क्लिक करके पंडित जी से QR प्राप्त करें और बुकिंग नंबर <strong>{confirmedOrder.orderId}</strong> साझा करें।

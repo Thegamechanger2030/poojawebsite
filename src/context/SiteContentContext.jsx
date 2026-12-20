@@ -325,6 +325,19 @@ export function SiteContentProvider({ children }) {
         if (customer.paymentMode !== 'upi') {
           throw new Error('Kundali bookings use Direct UPI / WhatsApp payment verification.');
         }
+        const isDetailedKundali = Array.isArray(order.items) && order.items.some(item => item?.id === 'pandit-whatsapp-detailed');
+        if (isDetailedKundali) {
+          if (!String(customer.house || '').trim()) throw new Error('House or flat details are required for Detailed Kundali delivery.');
+          if (!String(customer.address || '').trim() || customer.address.trim().length < 8) {
+            throw new Error('Complete delivery street address is required for Detailed Kundali.');
+          }
+          if (!String(customer.locality || '').trim() || !String(customer.city || '').trim()) {
+            throw new Error('Locality and city are required for Detailed Kundali delivery.');
+          }
+          if (!/^[1-9][0-9]{5}$/.test(String(customer.pincode || '').trim())) {
+            throw new Error('A valid 6-digit PIN code is required for Detailed Kundali delivery.');
+          }
+        }
       } else {
         if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(bookingDate)) {
           throw new Error('Please select a valid booking date.');

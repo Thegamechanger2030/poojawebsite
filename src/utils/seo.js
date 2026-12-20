@@ -129,6 +129,18 @@ function upsertCanonical(href) {
   el.setAttribute('href', href);
 }
 
+function upsertManifest(href) {
+  let el = document.head.querySelector('link[rel="manifest"]');
+  if (!el) {
+    el = document.createElement('link');
+    el.setAttribute('rel', 'manifest');
+    document.head.appendChild(el);
+  }
+  if (el.getAttribute('href') !== href) {
+    el.setAttribute('href', href);
+  }
+}
+
 function formatSlugTitle(slug) {
   return String(slug || '')
     .replace(/[-_]+/g, ' ')
@@ -161,6 +173,8 @@ export function applyPageSeo(activeTab, librarySlug = null) {
 
   document.title = title;
   upsertCanonical(canonicalUrl);
+  upsertManifest(activeTab === 'admin' ? '/admin-manifest.webmanifest' : '/manifest.webmanifest');
+  upsertMeta('name', 'apple-mobile-web-app-title', activeTab === 'admin' ? 'MRR Admin' : 'Maa Rajrajeshwari');
   upsertMeta('name', 'description', description);
   upsertMeta('name', 'robots', robots);
   upsertMeta('property', 'og:title', title);

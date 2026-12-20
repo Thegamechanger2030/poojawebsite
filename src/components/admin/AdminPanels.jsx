@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react';
 import {
-  AlertCircle, ArrowDownRight, ArrowUpRight, BookOpen, CalendarDays, Check, Compass,
+  AlertCircle, ArrowDownRight, ArrowUpRight, Bell, BookOpen, CalendarDays, Check, Compass,
   ChevronDown, CircleDollarSign, Copy, Download, Eye, EyeOff, FilePlus2, Gem,
-  LibraryBig, Mail, MessageCircle, Package, Pencil, Plus, Save,
-  Flame, Megaphone, ShoppingBag, Star, Trash2, TrendingUp, X
+  Hourglass, LibraryBig, Mail, MessageCircle, Package, Pencil, Plus, RefreshCw, Save,
+  Flame, Megaphone, ShoppingBag, Smartphone, Star, Trash2, TrendingUp, X
 } from 'lucide-react';
 import { PRODUCT_IMAGE_OPTIONS } from '../../data/productImageOptions';
 import { getBasicKundaliPreview } from '../../data/panchang';
@@ -11,6 +11,7 @@ import { STORE_AND_GEMSTONES_ENABLED } from '../../config/features';
 import { getBookingPaymentBreakdown } from '../../utils/bookingPayment';
 import { buildCustomerPaymentReceiptWhatsAppUrl, getBookingTrackerInfo } from '../../utils/bookingReminder';
 import { DEFAULT_KUNDALI_PRICING, normalizeKundaliPricing } from '../../utils/kundaliPricing';
+import LiveCountdownBadge from '../LiveCountdownBadge';
 
 const INPUT_CLASS = 'mt-2 min-h-11 w-full rounded-xl border border-[#E4D4B8] bg-[#F5E9D1] px-3 py-2.5 text-sm text-[#3D1F2C] outline-none placeholder:text-[#90777D] focus:border-[#F57C00] focus:ring-2 focus:ring-[#F57C00]/20';
 const TEXTAREA_CLASS = `${INPUT_CLASS} min-h-28 resize-y leading-6`;
@@ -156,7 +157,17 @@ function getTrend(current, previous) {
   return Math.round(((current - previous) / previous) * 100);
 }
 
-export function OverviewPanel({ bookings, products, libraryEntries, services, onNavigate, onConfirmBooking, onRestock }) {
+export function OverviewPanel({
+  bookings,
+  products,
+  libraryEntries,
+  services,
+  onNavigate,
+  onConfirmBooking,
+  onMarkPaid,
+  onRestock,
+  liveMeta = {}
+}) {
   const [todayLabel] = useState(() => new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeZone: 'Asia/Kolkata' }).format(new Date()));
   const today = todayInIndia();
   const yesterdayDate = new Date(`${today}T12:00:00+05:30`);
@@ -206,9 +217,122 @@ export function OverviewPanel({ bookings, products, libraryEntries, services, on
   const maxBookings = Math.max(1, ...days.map(day => day.bookings));
   const maxRevenue = Math.max(1, ...days.map(day => day.revenue));
   const pendingBookings = bookings.filter(item => ['new', 'pending'].includes(item.status)).slice(0, 5);
+  const liveCountdownBookings = bookings
+    .filter(item => !['cancelled', 'completed'].includes(item.status))
+    .filter(item => {
+      const info = getBookingTrackerInfo(item);
+      return info.hasKundali || ['rose', 'amber', 'emerald'].includes(info.reminderTone);
+    })
+    .slice(0, 6);
 
   return (
     <div className="space-y-5">
+      <section className="rounded-2xl border border-[#F57C00]/35 bg-gradient-to-r from-[#FFF3D6] via-[#FFFCF5] to-[#FFF3D6] p-4 shadow-sm">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#7A1E2D] text-[#FFD6A0]">
+              <Smartphone className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-sm font-extrabold text-[#3D1F2C]">
+                📱 फ़ोन मेन स्क्रीन ऐप &amp; लाइव अलर्ट / Admin Phone App
+              </h2>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-[#6D5960]">
+                {liveMeta.isStandalone
+                  ? '✅ यह Admin App आपके फ़ोन की मेन स्क्रीन से चल रहा है · बुकिंग हर 12 सेकंड में ऑटो-सिंक होती है।'
+                  : 'Android Chrome में ⋮ → "Add to Home screen / Install app" या iPhone Safari में Share → "Add to Home Screen" दबाकर इसे फ़ोन की मुख्य स्क्रीन पर लगाएँ।'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {liveMeta.installPrompt && !liveMeta.isStandalone && (
+              <button type="button" onClick={liveMeta.onInstallApp} className={PRIMARY_BUTTON}>
+                <Smartphone className="h-4 w-4" /> Install Admin App
+              </button>
+            )}
+            {liveMeta.notificationPermission !== 'unsupported' && liveMeta.notificationPermission !== 'granted' && (
+              <button type="button" onClick={liveMeta.onEnableNotifications} className={SECONDARY_BUTTON}>
+                <Bell className="h-4 w-4" /> Live Alerts ऑन करें
+              </button>
+            )}
+            {liveMeta.notificationPermission === 'granted' && (
+              <span className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#22C55E]/30 bg-[#22C55E]/10 px-3 text-[11px] font-bold text-[#166534]">
+                <Bell className="h-3.5 w-3.5" /> Alerts ON
+              </span>
+            )}
+            {liveMeta.onRefreshBookings && (
+              <button type="button" onClick={liveMeta.onRefreshBookings} className={SECONDARY_BUTTON}>
+                <RefreshCw className={`h-3.5 w-3.5 ${liveMeta.syncingBookings ? 'animate-spin' : ''}`} />
+                Sync Now
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {liveCountdownBookings.length > 0 && (
+        <section className="rounded-2xl border border-[#E4D4B8] bg-[#FFFCF5] p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#3D1F2C]">
+              <Hourglass className="h-4 w-4 text-[#F57C00]" />
+              <span>लाइव काउंटडाउन व रिमाइंडर / Live Kundali &amp; Pooja Countdowns ({liveCountdownBookings.length})</span>
+            </h2>
+            <button type="button" onClick={() => onNavigate('bookings')} className="text-xs font-bold text-[#7A1E2D] hover:underline">
+              सभी बुकिंग देखें →
+            </button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {liveCountdownBookings.map(item => {
+              const customer = item.customer || {};
+              const phoneDigits = String(customer.phone || '').replace(/\D/g, '');
+              const waPhone = phoneDigits.startsWith('91') ? phoneDigits : phoneDigits.length === 10 ? `91${phoneDigits}` : '';
+              return (
+                <div key={item.id} className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#E4D4B8] bg-[#FBF3E5] p-3">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-extrabold text-[#7A1E2D]">{item.order_code}</span>
+                      <span className="text-xs font-bold text-[#3D1F2C]">{formatCurrency(item.total)}</span>
+                    </div>
+                    <p className="truncate text-xs font-bold text-[#3D1F2C]">
+                      {customer.name || 'Devotee'}{customer.phone ? ` · ${customer.phone}` : ''}
+                    </p>
+                    {customer.upiTxnRef && (
+                      <p className="font-mono text-[10px] font-bold text-[#7A1E2D]">UTR: {customer.upiTxnRef}</p>
+                    )}
+                    {(customer.address || customer.pincode) && (item.items || []).some(cartItem => cartItem?.type === 'kundali') && (
+                      <p className="truncate text-[10px] font-semibold text-[#6D5960]">
+                        📦 {customer.city || ''} {customer.pincode ? `- ${customer.pincode}` : ''}
+                      </p>
+                    )}
+                    <LiveCountdownBadge booking={item} compact className="w-full justify-between" />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {item.payment_status !== 'paid' && onMarkPaid && (
+                      <button
+                        type="button"
+                        onClick={() => onMarkPaid(item)}
+                        className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-[#22C55E] px-2.5 text-[11px] font-bold text-white hover:bg-[#16A34A]"
+                      >
+                        <Check className="h-3.5 w-3.5" /> Confirm Paid &amp; Unlock
+                      </button>
+                    )}
+                    {item.payment_status === 'paid' && waPhone && (
+                      <a
+                        href={buildCustomerPaymentReceiptWhatsAppUrl(item, { toPhoneDigits: waPhone })}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-[#166534] px-2.5 text-[11px] font-bold text-white hover:bg-[#15803D]"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> WA Receipt
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <section>
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
@@ -428,16 +552,16 @@ export function BookingsPanel({
             return (
               <div className="mb-4 rounded-2xl border border-[#F57C00]/45 bg-[#FFF3D6] p-3 text-xs text-[#7A1E2D]">
                 <p className="font-bold">🔔 Active Reminders · 6-Hr Instant &amp; 7-Day Detailed Kundali ({reminderBookings.length})</p>
-                <div className="mt-1.5 flex flex-wrap gap-2">
-                  {reminderBookings.slice(0, 6).map(item => {
-                    const info = getBookingTrackerInfo(item);
-                    return (
-                      <span key={item.id} className="rounded-full border border-[#E4D4B8] bg-white px-2.5 py-1 text-[10px] font-semibold">
-                        <strong className="font-mono">{item.order_code}</strong> · {item.customer?.name || 'Devotee'} · {info.reminderText}
-                      </span>
-                    );
-                  })}
-                </div>
+                    <div className="mt-1.5 space-y-1.5">
+                      {reminderBookings.slice(0, 6).map(item => (
+                        <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E4D4B8] bg-white px-2.5 py-1.5 text-[10px]">
+                          <span className="font-semibold">
+                            <strong className="font-mono">{item.order_code}</strong> · {item.customer?.name || 'Devotee'}
+                          </span>
+                          <LiveCountdownBadge booking={item} compact />
+                        </div>
+                      ))}
+                    </div>
               </div>
             );
           })()}
@@ -477,6 +601,7 @@ export function BookingsPanel({
                           <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${hasKundali ? 'bg-amber-200 text-amber-950' : customer.pujaMode === 'online' ? 'bg-[#7A1E2D]/25 text-[#F0A69D]' : 'bg-[#F5E9D1] text-[#6D5960]'}`}>
                             {hasKundali ? kundaliBadgeLabel : customer.pujaMode === 'online' ? 'E-Pooja / ऑनलाइन' : 'At location / स्थल पर'}
                           </span>
+                          <LiveCountdownBadge booking={booking} compact />
                         </div>
                         <h3 className="mt-3 text-lg font-extrabold text-[#3D1F2C]">{customer.name || 'Devotee'}</h3>
                         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#6D5960]">
@@ -497,9 +622,16 @@ export function BookingsPanel({
                                 </p>
                               ))}
                               {hasKundali && (
-                                <p className="text-[11px] text-[#6D5960]">
-                                  DOB: {customer.dob} · Time: {customer.tob} · Place: {customer.pob}
-                                </p>
+                                <>
+                                  <p className="text-[11px] text-[#6D5960]">
+                                    DOB: {customer.dob} · Time: {customer.tob} · Place: {customer.pob}
+                                  </p>
+                                  {(customer.address || customer.pincode) && (
+                                    <p className="mt-1.5 rounded-lg border border-amber-300/70 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-[#7A1E2D]">
+                                      📦 Delivery Address: {customer.address || [customer.house, customer.locality, customer.city, customer.state, customer.pincode].filter(Boolean).join(', ')}
+                                    </p>
+                                  )}
+                                </>
                               )}
                             </div>
                           </div>
@@ -1829,7 +1961,7 @@ export function SiteUpdatesPanel({ settings, instructions, saving, onSaveSetting
         </Panel>
       </div>
 
-      <Panel title="UPI भुगतान विवरण / Direct UPI Payment" subtitle="Optional: Set your official UPI ID so devotees paying by UPI see a copyable ID & UPI app button after booking." icon={CircleDollarSign}>
+      <Panel title="UPI भुगतान विवरण / Direct UPI Payment & Auto QR" subtitle="Save your official UPI ID here to automatically generate exact-amount UPI QR codes in Kundali (₹101 / ₹2,100 / ₹4,100) and Checkout." icon={CircleDollarSign}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="UPI ID (e.g. name@okaxis)"><input value={upi.upiId} onChange={event => setUpiOverride(current => ({ ...(current || upi), upiId: event.target.value }))} className={INPUT_CLASS} placeholder="yourname@upi" /></Field>
           <Field label="Payee Name / प्राप्तकर्ता"><input value={upi.payeeName} onChange={event => setUpiOverride(current => ({ ...(current || upi), payeeName: event.target.value }))} className={INPUT_CLASS} placeholder="Maa Rajrajeshwari Puja" /></Field>

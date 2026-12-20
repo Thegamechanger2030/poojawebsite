@@ -1,12 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronRight,
   CircleHelp, Compass, ExternalLink, Home, LoaderCircle, LogOut,
-  Flame, Menu, Package, Search, Settings2, ShieldCheck, Star, X
+  Flame, Menu, Package, RefreshCw, Search, Settings2, ShieldCheck, Star, X
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useSiteContent } from '../context/SiteContentContext';
 import { STORE_AND_GEMSTONES_ENABLED } from '../config/features';
+import { getBookingPaymentBreakdown } from '../utils/bookingPayment';
 import {
   BookingsPanel, LibraryPanel, OverviewPanel, ProductsPanel,
   PoojaServicesPanel, ReviewsPanel, ServiceCatalogPanel, SiteUpdatesPanel
@@ -432,6 +433,17 @@ export default function AdminDashboard() {
   const [reviews, setReviews] = useState([]);
   const [settings, setSettings] = useState({});
   const [instructions, setInstructions] = useState([]);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isStandalone, setIsStandalone] = useState(() => (
+    typeof window !== 'undefined'
+    && (window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone === true)
+  ));
+  const [notificationPermission, setNotificationPermission] = useState(() => (
+    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
+  ));
+  const [lastSyncAt, setLastSyncAt] = useState('');
+  const [syncingBookings, setSyncingBookings] = useState(false);
+  const knownBookingIdsRef = useRef(new Set());
 
   const serviceRecords = useMemo(
     () => mergeCatalogRows(content.pujas || [], databaseServices, serviceRecordFromContent),
@@ -558,8 +570,10 @@ export default function AdminDashboard() {
       const connectionRows = read(7, 'Supabase connection');
 
       if (bookingRows) {
+        knownBookingIdsRef.current = new Set(bookingRows.map(item => item.id));
         setBookings(bookingRows);
         setHasMoreBookings(bookingRows.length === 1000);
+        setLastSyncAt(new Date().toISOString());
       }
       if (serviceRows) setDatabaseServices(serviceRows);
       if (productRows) setDatabaseProducts(productRows);
@@ -590,6 +604,123 @@ export default function AdminDashboard() {
 
     return () => { active = false; };
   }, [isAdmin]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onBeforeInstall = (event) => {
+      event.preventDefault();
+      setInstallPrompt(event);
+    };
+    const onAppInstalled = () => {
+      setInstallPrompt(null);
+      setIsStandalone(true);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  const announceNewBooking = useCallback((booking) => {
+    const customerName = booking?.customer?.name || 'Devotee';
+    const orderCode = booking?.order_code || '';
+    const amountText = `₹${Number(booking?.total || 0).toLocaleString('en-IN')}`;
+    const utrText = booking?.customer?.upiTxnRef ? ` · UTR: ${booking.customer.upiTxnRef}` : '';
+    setToast({
+      type: 'success',
+      title: `🔔 नई बुकिंग / अनुरोध (${orderCode})`,
+      message: `${customerName} · ${amountText}${utrText}`
+    });
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification(`🔔 नई बुकिंग: ${customerName} (${amountText})`, {
+          body: `${orderCode}${utrText} — Confirm karne ke liye Admin kholein.`,
+          icon: '/icon-192.png'
+        });
+      } catch {
+        // Ignore browsers blocking Notification constructor without SW
+      }
+    }
+  }, []);
+
+  const refreshBookingsOnly = useCallback(async ({ silent = true } = {}) => {
+    if (!isAdmin || !supabase) return;
+    if (!silent) setSyncingBookings(true);
+    try {
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(1000);
+      if (error) throw error;
+      if (Array.isArray(data)) {
+        const known = knownBookingIdsRef.current;
+        const incomingNew = data.filter(row => !known.has(row.id));
+        if (known.size > 0 && incomingNew.length > 0) {
+          announceNewBooking(incomingNew[0]);
+        }
+        knownBookingIdsRef.current = new Set(data.map(row => row.id));
+        setBookings(data);
+        setHasMoreBookings(data.length === 1000);
+        setLastSyncAt(new Date().toISOString());
+      }
+    } catch {
+      // Silent background sync error ignored so UI stays responsive
+    } finally {
+      if (!silent) setSyncingBookings(false);
+    }
+  }, [announceNewBooking, isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin || !supabase) return undefined;
+    const pollTimer = window.setInterval(() => {
+      refreshBookingsOnly({ silent: true });
+    }, 12000);
+
+    const channel = supabase
+      .channel('admin-live-bookings')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
+        refreshBookingsOnly({ silent: true });
+      })
+      .subscribe();
+
+    return () => {
+      window.clearInterval(pollTimer);
+      supabase.removeChannel(channel);
+    };
+  }, [isAdmin, refreshBookingsOnly]);
+
+  const handleInstallAdminApp = async () => {
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice?.outcome === 'accepted') {
+        setInstallPrompt(null);
+      }
+    } catch {
+      // Ignore user dismissed install prompt
+    }
+  };
+
+  const handleEnableNotifications = async () => {
+    if (typeof Notification === 'undefined') return;
+    try {
+      const result = await Notification.requestPermission();
+      setNotificationPermission(result);
+      if (result === 'granted') {
+        setToast({
+          type: 'success',
+          title: 'Phone/Browser Alerts Enabled',
+          message: 'जब भी Admin खुला रहेगा, नई बुकिंग/UTR आने पर तुरंत अलर्ट मिलेगा।'
+        });
+      }
+    } catch {
+      // Ignore notification permission failure
+    }
+  };
 
   const showError = (title, error) => {
     const message = error?.message || String(error);
@@ -847,12 +978,23 @@ export default function AdminDashboard() {
   const updateBookingPaymentStatus = async (booking, nextPaymentStatus) => {
     setSavingAction('Update payment');
     try {
+      const breakdown = getBookingPaymentBreakdown(booking);
+      const nextPaidAt = nextPaymentStatus === 'paid'
+        ? (booking.paid_at || new Date().toISOString())
+        : booking.paid_at;
+      const nextPaidAmount = nextPaymentStatus === 'paid'
+        ? (Number(booking.paid_amount) > 0 ? Number(booking.paid_amount) : breakdown.payableNow)
+        : booking.paid_amount;
+      const updatePayload = nextPaymentStatus === 'paid'
+        ? { payment_status: nextPaymentStatus, paid_at: nextPaidAt, paid_amount: nextPaidAmount }
+        : { payment_status: nextPaymentStatus };
+
       const { error } = await supabase
         .from('bookings')
-        .update({ payment_status: nextPaymentStatus })
+        .update(updatePayload)
         .eq('id', booking.id);
       if (error) throw error;
-      const updatedBooking = { ...booking, payment_status: nextPaymentStatus };
+      const updatedBooking = { ...booking, ...updatePayload };
       setBookings(current => current.map(item => item.id === booking.id ? updatedBooking : item));
 
       if (nextPaymentStatus === 'paid') {
@@ -1133,8 +1275,19 @@ export default function AdminDashboard() {
 
   const activeSection = NAV_ITEMS.find(item => item.id === activeView) || NAV_ITEMS[0];
   const ActiveIcon = activeSection.icon;
+  const liveMeta = {
+    installPrompt,
+    onInstallApp: handleInstallAdminApp,
+    isStandalone,
+    notificationPermission,
+    onEnableNotifications: handleEnableNotifications,
+    lastSyncAt,
+    syncingBookings,
+    onRefreshBookings: () => refreshBookingsOnly({ silent: false })
+  };
+
   const visiblePanel = {
-    overview: <OverviewPanel bookings={bookings} products={productRecords} libraryEntries={libraryEntries} services={serviceRecords} onNavigate={setActiveView} onConfirmBooking={booking => updateBookingStatus(booking, 'confirmed')} onRestock={restockProduct} />,
+    overview: <OverviewPanel bookings={bookings} products={productRecords} libraryEntries={libraryEntries} services={serviceRecords} onNavigate={setActiveView} onConfirmBooking={booking => updateBookingStatus(booking, 'confirmed')} onMarkPaid={booking => updateBookingPaymentStatus(booking, 'paid')} onRestock={restockProduct} liveMeta={liveMeta} />,
     bookings: <BookingsPanel bookings={bookings} hasMoreBookings={hasMoreBookings} onLoadMoreBookings={loadMoreBookings} search={globalSearch} saving={savingAction} onStatusChange={updateBookingStatus} onPaymentStatusChange={updateBookingPaymentStatus} onSendRatingEmail={booking => executeAction('Send rating email', () => sendRatingInviteEmail(booking), 'Rating link processed')} onSendBillEmail={handleManualSendBillEmail} />,
     poojas: <PoojaServicesPanel records={serviceRecords} search={globalSearch} saving={savingAction.includes('Save Pooja') || savingAction.includes('Delete Pooja')} onSave={saveService} onDelete={deleteService} />,
     services: <ServiceCatalogPanel records={content.services || []} search={globalSearch} saving={savingAction.includes('Save service') || savingAction.includes('Delete service')} onSave={saveServiceCatalog} onDelete={deleteServiceCatalogItem} />,
@@ -1220,6 +1373,15 @@ export default function AdminDashboard() {
               <span className="hidden sm:inline">{connected ? 'Supabase Connected' : 'Supabase not connected'}</span>
               <span className="sm:hidden">{connected ? 'Connected' : 'Offline'}</span>
             </div>
+            <button
+              type="button"
+              onClick={() => refreshBookingsOnly({ silent: false })}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E4D4B8] px-2.5 text-xs font-bold text-[#7A1E2D] transition hover:border-[#F57C00] hover:bg-[#F5E9D1]"
+              title="Refresh live bookings"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${syncingBookings ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Live Sync</span>
+            </button>
             <a href="/" target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E4D4B8] px-3 text-xs font-bold text-[#7A1E2D] transition hover:border-[#F57C00] hover:bg-[#F5E9D1]">
               <span className="hidden sm:inline">Live Site</span><ArrowUpRight className="h-4 w-4" />
             </a>

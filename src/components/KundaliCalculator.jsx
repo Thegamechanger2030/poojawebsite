@@ -4,11 +4,11 @@ import {
   BellPlus,
   CheckCircle2,
   Clock,
-  Copy,
   LoaderCircle,
   LockKeyhole,
   Mail,
   MessageCircle,
+  RefreshCw,
   ShieldCheck,
   Sun,
   User
@@ -17,6 +17,8 @@ import { BOOKINGS_EMAIL, WHATSAPP_NUMBER } from '../config/contact';
 import { getBasicKundaliPreview } from '../data/panchang';
 import { getKundaliOptions } from '../utils/kundaliPricing';
 import { buildCustomerPaymentReceiptWhatsAppUrl, downloadCalendarReminderIcs } from '../utils/bookingReminder';
+import LiveCountdownBadge from './LiveCountdownBadge';
+import UpiQrCode from './UpiQrCode';
 import { useAuth } from '../context/AuthContext';
 import { useSiteContent } from '../context/SiteContentContext';
 import { supabase } from '../lib/supabase';
@@ -90,6 +92,7 @@ function PaidKundaliCard({ booking, defaultFee = 101 }) {
       <p className="text-[11px] text-stone-600">
         {c.name} · {c.dob} · {c.tob} · {c.pob}
       </p>
+      <LiveCountdownBadge booking={booking} compact />
       <div className="grid grid-cols-1 gap-1.5 text-[11px] sm:grid-cols-2">
         <div><span className="text-stone-500">चन्द्र राशि:</span> <strong>{preview.moonRashiHindi}</strong> ({preview.moonRashiEnglish})</div>
         <div><span className="text-stone-500">जन्म नक्षत्र:</span> <strong>{preview.nakshatra}</strong> (चरण {preview.pada})</div>
@@ -115,8 +118,15 @@ function InstantKundaliPaymentBox({
   const [lastPkgProp, setLastPkgProp] = useState(selectedPackage);
   const [phone, setPhone] = useState(requestDetails.phone || profile?.phone || '');
   const [email, setEmail] = useState(requestDetails.email || profile?.email || user?.email || '');
+  const [house, setHouse] = useState(profile?.house || '');
+  const [streetAddress, setStreetAddress] = useState(profile?.address || '');
+  const [locality, setLocality] = useState(profile?.locality || '');
+  const [city, setCity] = useState(profile?.city || '');
+  const [stateName, setStateName] = useState(profile?.state || 'Uttar Pradesh');
+  const [pincode, setPincode] = useState(profile?.pincode || '');
   const [upiTxnRef, setUpiTxnRef] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState(null);
   if (selectedPackage !== lastPkgProp) {
@@ -125,30 +135,25 @@ function InstantKundaliPaymentBox({
       setSelectedOptionId(getInitialKundaliOptionId(selectedPackage));
     }
   }
-  const [copiedUpi, setCopiedUpi] = useState(false);
-
   const selectedOption = kundaliOptions.find(opt => opt.id === selectedOptionId) || kundaliOptions[0];
   const isPanditWhatsapp = selectedOption.id !== 'instant-kundali';
+  const isDetailedDelivery = selectedOption.id === 'pandit-whatsapp-detailed';
   const feeAmount = selectedOption.price;
 
   const upiId = upiPayment?.upiId || '';
   const payeeName = upiPayment?.payeeName || 'Maa Rajrajeshwari Puja';
-  const upiHref = upiId
-    ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${feeAmount}&cu=INR&tn=${encodeURIComponent(`${selectedOption.title} - ${requestDetails.name}`)}`
-    : '';
-
-  const handleCopyUpi = () => {
-    if (!upiId) return;
-    navigator.clipboard?.writeText(upiId);
-    setCopiedUpi(true);
-    setTimeout(() => setCopiedUpi(false), 2000);
-  };
 
   const handleSubmitFeeBooking = async () => {
     setError('');
     const normalizedPhone = normalizePhone(phone);
     const trimmedEmail = String(email || '').trim();
     const trimmedTxn = String(upiTxnRef || '').trim();
+    const cleanHouse = house.trim();
+    const cleanStreet = streetAddress.trim();
+    const cleanLocality = locality.trim();
+    const cleanCity = city.trim();
+    const cleanState = stateName.trim() || 'Uttar Pradesh';
+    const cleanPin = pincode.trim();
 
     if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
       setError('कृपया मान्य 10-अंकीय WhatsApp मोबाइल नंबर दर्ज करें।');
@@ -157,6 +162,24 @@ function InstantKundaliPaymentBox({
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
       setError('कृपया मान्य ईमेल पता दर्ज करें (बुकिंग ट्रैकिंग व रसीद के लिए आवश्यक)।');
       return;
+    }
+    if (isDetailedDelivery) {
+      if (cleanHouse.length < 2) {
+        setError('Detailed Kundali डिलीवरी के लिए मकान / फ्लैट नं. दर्ज करें।');
+        return;
+      }
+      if (cleanStreet.length < 8) {
+        setError('Detailed Kundali डिलीवरी के लिए पूरा गली / मोहल्ला / लैंडमार्क पता लिखें।');
+        return;
+      }
+      if (cleanLocality.length < 2 || cleanCity.length < 2) {
+        setError('कृपया डिलीवरी क्षेत्र (Locality) और शहर (City) दर्ज करें।');
+        return;
+      }
+      if (!/^[1-9][0-9]{5}$/.test(cleanPin)) {
+        setError('कृपया मान्य 6-अंकीय पिनकोड (PIN Code) दर्ज करें।');
+        return;
+      }
     }
     if (trimmedTxn && trimmedTxn.length < 6) {
       setError('कृपया कम से कम 6 अक्षरों का सही UPI Transaction / UTR नंबर दर्ज करें या खाली छोड़ें।');
@@ -176,6 +199,9 @@ function InstantKundaliPaymentBox({
       const existingLocal = recentMap[dedupKey];
       const generatedOrderId = existingLocal?.orderId || createKundaliOrderCode();
       const todayInIndia = getTodayInIndia();
+      const fullDeliveryAddress = isDetailedDelivery
+        ? `${cleanHouse}, ${cleanStreet}, ${cleanLocality}, ${cleanCity}, ${cleanState} - ${cleanPin}`
+        : '';
       const bookingCustomer = {
         name: requestDetails.name.trim(),
         phone: normalizedPhone,
@@ -184,9 +210,27 @@ function InstantKundaliPaymentBox({
         tob: requestDetails.tob,
         pob: requestDetails.pob.trim(),
         gender: requestDetails.gender || '',
-        kundaliDeliveryMode: isPanditWhatsapp ? 'whatsapp_pandit_7days' : 'whatsapp_instant_6hr',
+        ...(isDetailedDelivery
+          ? {
+              house: cleanHouse,
+              address: fullDeliveryAddress,
+              locality: cleanLocality,
+              city: cleanCity,
+              state: cleanState,
+              pincode: cleanPin
+            }
+          : {}),
+        kundaliDeliveryMode: isDetailedDelivery
+          ? 'whatsapp_and_physical_7days'
+          : isPanditWhatsapp
+            ? 'whatsapp_pandit_7days'
+            : 'whatsapp_instant_6hr',
         date: todayInIndia,
-        timeSlot: isPanditWhatsapp ? 'WhatsApp Delivery (Min 7 Days)' : 'Instant Preview + WA (Within 6 Hrs)',
+        timeSlot: isDetailedDelivery
+          ? 'WhatsApp + Physical Delivery (Min 7 Days)'
+          : isPanditWhatsapp
+            ? 'WhatsApp Delivery (Min 7 Days)'
+            : 'Instant Preview + WA (Within 6 Hrs)',
         language: 'Hindi (हिंदी)',
         pujaMode: 'online',
         paymentMode: 'upi',
@@ -222,6 +266,8 @@ function InstantKundaliPaymentBox({
         dob: requestDetails.dob,
         tob: requestDetails.tob,
         pob: requestDetails.pob.trim(),
+        deliveryAddress: fullDeliveryAddress,
+        isDetailedDelivery,
         items: bookingItems
       };
       setReceipt(savedReceipt);
@@ -241,12 +287,73 @@ function InstantKundaliPaymentBox({
         `Janm Tithi: ${receipt.dob}`,
         `Janm Samay: ${receipt.tob}`,
         `Janm Sthan: ${receipt.pob}`,
+        ...(receipt.deliveryAddress ? [`Delivery Address: ${receipt.deliveryAddress}`] : []),
         ...(receipt.upiTxnRef ? [`Payment / UTR Ref: ${receipt.upiTxnRef}`] : []),
         receipt.isPanditWhatsapp
           ? 'Kripya payment verify karke kam se kam 7 din mein meri Detailed Sampoorna (Non-AI) Kundali WhatsApp par bhejein.'
           : `Kripya ₹${receipt.feeAmount.toLocaleString('en-IN')} payment verify karke meri Instant Kundali unlock karein aur 6 ghante ke bhitar WhatsApp par bhejein.`
       ].join('\n')
     : '';
+
+  const receiptOrderId = receipt?.orderId || '';
+  const receiptPhone = receipt?.phone || '';
+  const receiptPaidOnline = Boolean(receipt?.paidOnline);
+
+  const checkLiveUnlockStatus = async ({ silent = false } = {}) => {
+    if (!supabase || !receiptOrderId || !receiptPhone || receiptPaidOnline) return;
+    if (!silent) setCheckingStatus(true);
+    try {
+      const { data, error: rpcError } = await supabase.rpc('track_my_booking', {
+        p_order_code: receiptOrderId,
+        p_phone: receiptPhone
+      });
+      if (rpcError) throw rpcError;
+      if (data?.found && data?.booking?.payment_status === 'paid') {
+        const b = data.booking;
+        setReceipt(current => current ? {
+          ...current,
+          paidOnline: true,
+          paidAt: b.paid_at || current.paidAt || new Date().toISOString(),
+          upiTxnRef: b.razorpay_payment_id || b.customer?.upiTxnRef || current.upiTxnRef
+        } : current);
+        if (onBookingCreated) onBookingCreated();
+      }
+    } catch (err) {
+      if (!silent) setError(err.message || 'Status could not be checked right now.');
+    } finally {
+      if (!silent) setCheckingStatus(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!supabase || !receiptOrderId || !receiptPhone || receiptPaidOnline) return undefined;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const { data } = await supabase.rpc('track_my_booking', {
+          p_order_code: receiptOrderId,
+          p_phone: receiptPhone
+        });
+        if (!cancelled && data?.found && data?.booking?.payment_status === 'paid') {
+          const b = data.booking;
+          setReceipt(current => current ? {
+            ...current,
+            paidOnline: true,
+            paidAt: b.paid_at || current.paidAt || new Date().toISOString(),
+            upiTxnRef: b.razorpay_payment_id || b.customer?.upiTxnRef || current.upiTxnRef
+          } : current);
+          if (onBookingCreated) onBookingCreated();
+        }
+      } catch {
+        // Ignore transient network poll failures
+      }
+    };
+    const interval = window.setInterval(poll, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [onBookingCreated, receiptOrderId, receiptPaidOnline, receiptPhone]);
 
   if (receipt) {
     const receiptBookingObj = {
@@ -279,6 +386,7 @@ function InstantKundaliPaymentBox({
               Booking ID: <strong className="font-mono">{receipt.orderId}</strong>
               {receipt.upiTxnRef ? <> · Payment ID: <strong className="font-mono">{receipt.upiTxnRef}</strong></> : null}
             </p>
+            <LiveCountdownBadge booking={receiptBookingObj} />
             {receipt.isPanditWhatsapp ? (
               <p className="flex items-start gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[11px] font-semibold text-amber-950">
                 <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
@@ -336,25 +444,26 @@ function InstantKundaliPaymentBox({
             : 'Direct UPI / WhatsApp से ₹' + receipt.feeAmount.toLocaleString('en-IN') + ' भुगतान सत्यापित होते ही आपकी प्राथमिक झलक अनलॉक हो जाएगी और 6 घंटे के भीतर WhatsApp पर Instant कुंडली भेजी जाएगी।'}
         </p>
         {upiId ? (
-          <div className="space-y-2 rounded-lg border border-amber-300 bg-white p-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[11px] font-bold text-rose-950">{upiId}</span>
-              <button
-                type="button"
-                onClick={handleCopyUpi}
-                className="inline-flex items-center gap-1 rounded border border-amber-400 bg-amber-50 px-2 py-1 text-[10px] font-bold text-rose-950 hover:bg-amber-100"
-              >
-                <Copy className="h-3 w-3" /> {copiedUpi ? 'Copied' : 'Copy UPI'}
-              </button>
-            </div>
-            <a
-              href={`upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${receipt.feeAmount}&cu=INR&tn=${encodeURIComponent(`Kundali ${receipt.orderId}`)}`}
-              className="btn-primary w-full justify-center py-2 text-[11px]"
-            >
-              UPI App से ₹{receipt.feeAmount.toLocaleString('en-IN')} भुगतान करें
-            </a>
-          </div>
+          <UpiQrCode
+            upiId={upiId}
+            payeeName={payeeName}
+            amount={receipt.feeAmount}
+            note={`Kundali ${receipt.orderId}`}
+            title="Scan & Pay Exact Kundali Fee via UPI"
+          />
         ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-[11px] font-semibold text-emerald-900">
+          <span>🔄 लाइव भुगतान जाँच चालू है — एडमिन कन्फर्म करते ही यहीं ऑटो-अनलॉक होगा</span>
+          <button
+            type="button"
+            disabled={checkingStatus}
+            onClick={() => checkLiveUnlockStatus({ silent: false })}
+            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-950 hover:bg-emerald-100 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3 w-3 ${checkingStatus ? 'animate-spin' : ''}`} />
+            {checkingStatus ? 'Checking…' : 'Check Now'}
+          </button>
+        </div>
         <a
           href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(receiptWhatsAppText)}`}
           target="_blank"
@@ -413,24 +522,13 @@ function InstantKundaliPaymentBox({
       </div>
 
       {upiId ? (
-        <div className="space-y-2 rounded-lg border border-amber-300 bg-white p-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-bold text-rose-950">{upiId}</span>
-            <button
-              type="button"
-              onClick={handleCopyUpi}
-              className="inline-flex items-center gap-1 rounded border border-amber-400 bg-amber-50 px-2 py-1 text-[10px] font-bold text-rose-950 hover:bg-amber-100"
-            >
-              <Copy className="h-3 w-3" /> {copiedUpi ? 'Copied' : 'Copy UPI'}
-            </button>
-          </div>
-          <a
-            href={upiHref}
-            className="btn-primary w-full justify-center py-2 text-[11px]"
-          >
-            UPI App से ₹{feeAmount.toLocaleString('en-IN')} भुगतान करें
-          </a>
-        </div>
+        <UpiQrCode
+          upiId={upiId}
+          payeeName={payeeName}
+          amount={feeAmount}
+          note={`${selectedOption.title} - ${requestDetails.name}`}
+          title={`Scan QR — ${selectedOption.title}`}
+        />
       ) : (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-950">
           {isPanditWhatsapp
@@ -481,6 +579,80 @@ function InstantKundaliPaymentBox({
           className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-xs text-stone-900"
         />
       </label>
+
+      {isDetailedDelivery && (
+        <div className="space-y-2 rounded-xl border border-amber-300 bg-white p-3">
+          <p className="text-[11px] font-bold text-[#7c261c]">
+            📦 विस्तृत कुंडली डिलीवरी पता / Full Delivery Address (Detailed Kundali हेतु अनिवार्य)
+          </p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className="block text-[10px] font-semibold text-stone-700">
+              House / Flat / Building *
+              <input
+                type="text"
+                placeholder="e.g., House No. 42, First Floor"
+                value={house}
+                onChange={e => setHouse(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-amber-300 bg-[#fffaf0] px-2.5 py-2 text-xs text-stone-900"
+              />
+            </label>
+            <label className="block text-[10px] font-semibold text-stone-700">
+              Locality / Area *
+              <input
+                type="text"
+                placeholder="e.g., Civil Lines"
+                value={locality}
+                onChange={e => setLocality(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-amber-300 bg-[#fffaf0] px-2.5 py-2 text-xs text-stone-900"
+              />
+            </label>
+          </div>
+          <label className="block text-[10px] font-semibold text-stone-700">
+            Street / Colony / Landmark *
+            <input
+              type="text"
+              placeholder="e.g., Near Hanuman Mandir Road, Prem Nagar"
+              value={streetAddress}
+              onChange={e => setStreetAddress(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-amber-300 bg-[#fffaf0] px-2.5 py-2 text-xs text-stone-900"
+            />
+          </label>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <label className="block text-[10px] font-semibold text-stone-700">
+              City *
+              <input
+                type="text"
+                placeholder="e.g., Bareilly"
+                value={city}
+                onChange={e => setCity(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-amber-300 bg-[#fffaf0] px-2.5 py-2 text-xs text-stone-900"
+              />
+            </label>
+            <label className="block text-[10px] font-semibold text-stone-700">
+              State *
+              <input
+                type="text"
+                placeholder="Uttar Pradesh"
+                value={stateName}
+                onChange={e => setStateName(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-amber-300 bg-[#fffaf0] px-2.5 py-2 text-xs text-stone-900"
+              />
+            </label>
+            <label className="block text-[10px] font-semibold text-stone-700">
+              PIN Code *
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="243001"
+                value={pincode}
+                onChange={e => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className="mt-1 w-full rounded-lg border border-amber-300 bg-[#fffaf0] px-2.5 py-2 text-xs text-stone-900"
+              />
+            </label>
+          </div>
+        </div>
+      )}
 
       <button
         type="button"

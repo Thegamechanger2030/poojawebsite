@@ -129,6 +129,99 @@ export function getBookingTrackerInfo(booking) {
   };
 }
 
+function parsePoojaSlotStartMs(dateStr, timeSlot) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim())) return null;
+  let hour24 = 8;
+  let minute = 0;
+  const match = String(timeSlot || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (match) {
+    let h = Number(match[1]);
+    minute = Number(match[2]);
+    const meridiem = match[3].toUpperCase();
+    if (meridiem === 'PM' && h < 12) h += 12;
+    if (meridiem === 'AM' && h === 12) h = 0;
+    hour24 = h;
+  }
+  const parsed = Date.parse(`${dateStr}T${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+05:30`);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+export function formatCountdownDuration(ms) {
+  const absSeconds = Math.max(0, Math.floor(Math.abs(ms) / 1000));
+  const days = Math.floor(absSeconds / 86400);
+  const hours = Math.floor((absSeconds % 86400) / 3600);
+  const minutes = Math.floor((absSeconds % 3600) / 60);
+  const seconds = absSeconds % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  if (days > 0) {
+    return `${days}d ${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
+  }
+  return `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
+}
+
+export function getBookingCountdown(booking, nowMs = Date.now()) {
+  if (!booking || ['cancelled', 'completed'].includes(booking.status)) return null;
+
+  const customer = booking.customer || {};
+  const items = Array.isArray(booking.items) ? booking.items : [];
+  const hasKundali = items.some(item => item?.type === 'kundali');
+  const hasPanditWhatsappKundali = items.some(isPanditWhatsappKundaliItem);
+  const isPaid = booking.payment_status === 'paid';
+
+  if (hasKundali && !isPaid) {
+    return {
+      kind: 'waiting_payment',
+      tone: 'amber',
+      isOverdue: false,
+      formatted: '',
+      label: 'भुगतान सत्यापन के बाद काउंटडाउन शुरू होगा'
+    };
+  }
+
+  if (hasKundali && isPaid) {
+    const startMs = Date.parse(booking.paid_at || booking.created_at || '') || nowMs;
+    const targetMs = startMs + (hasPanditWhatsappKundali ? 7 * 24 : 6) * 3600 * 1000;
+    const diffMs = targetMs - nowMs;
+    const isOverdue = diffMs <= 0;
+    const formatted = formatCountdownDuration(diffMs);
+    const tone = isOverdue
+      ? 'rose'
+      : (!hasPanditWhatsappKundali && diffMs <= 60 * 60 * 1000) || (hasPanditWhatsappKundali && diffMs <= 24 * 3600 * 1000)
+        ? 'rose'
+        : hasPanditWhatsappKundali
+          ? 'emerald'
+          : 'amber';
+
+    return {
+      kind: hasPanditWhatsappKundali ? 'kundali_7d' : 'kundali_6h',
+      tone,
+      targetMs,
+      diffMs,
+      isOverdue,
+      formatted,
+      label: isOverdue
+        ? (hasPanditWhatsappKundali ? '7 दिन पूर्ण — अभी WhatsApp पर भेजें' : '6 घंटे पूर्ण — अभी WhatsApp पर भेजें')
+        : (hasPanditWhatsappKundali ? 'विस्तृत कुंडली शेष समय (7+ दिन)' : 'WhatsApp डिलीवरी शेष समय (6 घंटे)')
+    };
+  }
+
+  const slotStartMs = parsePoojaSlotStartMs(customer.date, customer.timeSlot);
+  if (!slotStartMs) return null;
+
+  const diffMs = slotStartMs - nowMs;
+  if (diffMs <= -4 * 3600 * 1000) return null;
+  const isOverdue = diffMs <= 0;
+  return {
+    kind: 'pooja_schedule',
+    tone: isOverdue ? 'rose' : diffMs <= 24 * 3600 * 1000 ? 'amber' : 'emerald',
+    targetMs: slotStartMs,
+    diffMs,
+    isOverdue,
+    formatted: formatCountdownDuration(diffMs),
+    label: isOverdue ? 'पूजा समय चल रहा है / Muhurat Active' : 'पूजा मुहूर्त शेष समय'
+  };
+}
+
 export function buildPaymentConfirmedMessage({
   orderCode,
   customerName,
